@@ -27,6 +27,7 @@ class MainApplication : Application() {
     @OptIn(ExperimentalCoilApi::class)
     override fun onCreate() {
         super.onCreate()
+        com.billlocket.app.perf.PerfFlags.load(this)
 
         // Method 1: Using setSafe (recommended)
         SingletonImageLoader.setSafe {

@@ -6,6 +6,9 @@
  */
 package com.billlocket.app
 
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.ExperimentalComposeUiApi
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -78,10 +81,12 @@ class MainActivity : AppCompatActivity() {
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
+@OptIn(ExperimentalComposeUiApi::class)
 fun BillLocketApp(widgetLaunch: WidgetLaunch? = null, themeMode: com.billlocket.app.domain.model.ThemeMode = com.billlocket.app.domain.model.ThemeMode.DARK) {
     AppTheme(mode = themeMode) {
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            // Exposes Modifier.testTag as resource-id so UiAutomator/Macrobenchmark can find nodes.
+            modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
             color = MaterialTheme.colorScheme.background,
         ) {
             Navigation(widgetLaunch = widgetLaunch)

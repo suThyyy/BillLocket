@@ -1,5 +1,7 @@
 package com.billlocket.app.feature.home
 
+import androidx.compose.ui.platform.testTag
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,6 +62,8 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectUiState()
+    // TTFD for Macrobenchmark (docs/21): Home is "fully drawn" once the calendar month has loaded.
+    ReportDrawnWhen { !state.isLoading }
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
             is HomeEffect.OpenDay -> onOpenDay(effect.epochDay)
@@ -72,7 +76,8 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.statusBars),
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .testTag("home_list"),
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -121,7 +126,7 @@ private fun HomeHeader(onSearch: () -> Unit) {
             Text("BillLocket", style = MaterialTheme.typography.headlineLarge)
             Text(stringResource(R.string.home_tagline), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Surface(onClick = onSearch, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Surface(onClick = onSearch, modifier = Modifier.testTag("home_search"), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
             Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Search, stringResource(R.string.home_search), Modifier.size(22.dp)) }
         }
     }

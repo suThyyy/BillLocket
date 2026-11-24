@@ -1,0 +1,153 @@
+package com.billlocket.app.perf
+
+import android.content.Context
+import android.util.Log
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.LargeTest
+import androidx.test.platform.app.InstrumentationRegistry
+import com.billlocket.app.data.local.BillLocketDatabase
+import com.billlocket.app.data.local.DatabaseInitializer
+import com.billlocket.app.data.repository.SettingsRepositoryImpl
+import com.billlocket.app.data.repository.TransactionRepositoryImpl
+import com.billlocket.app.domain.model.DateRange
+import com.billlocket.app.domain.model.PageRequest
+import com.billlocket.app.domain.model.TransactionFilter
+import com.billlocket.app.domain.result.Outcome
+import com.billlocket.app.locale.AppLocaleControllerImpl
+import com.billlocket.app.locale.FinancialNameLocalizer
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.time.LocalDate
+import java.util.Locale
+import java.util.UUID
+
+/**
+ * S8 in docs/21-PERFORMANCE-MEASUREMENT-PLAN.md: repository/DAO timing without UI, on an in-memory DB.
+ *
+ * Opt-in (skipped otherwise):
+ * ```
+ * ./gradlew :app:connectedDebugAndroidTest \
+ *   -Pandroid.testInstrumentationRunnerArguments.class=com.billlocket.app.perf.RepositoryQueryTimingTest \
+ *   -Pandroid.testInstrumentationRunnerArguments.perfTiming=true \
+ *   -Pandroid.testInstrumentationRunnerArguments.perfSizes=1000,10000,50000
+ * ```
+ * Results: logcat tag `PerfTiming` and
+ * `/sdcard/Android/data/com.billlocket.app/files/perf/repository_timing.csv` (adb pull).
+ *
+ * Debug build => absolute numbers are higher than release; use it for *relative* before/after and
+ * growth-with-N comparisons. Startup/frame numbers come from :macrobenchmark instead.
+ */
+@LargeTest
+@RunWith(AndroidJUnit4::class)
+class RepositoryQueryTimingTest {
+    private val args = InstrumentationRegistry.getArguments()
+
+    @Test
+    fun measure() = runBlocking {
+        assumeTrue("pass perfTiming=true to run", args.getString("perfTiming") == "true")
+        val sizes = (args.getString("perfSizes") ?: "1000,10000").split(',').map { it.trim().toInt() }
+        val query = args.getString("perfQuery") ?: "cafe"
+        val rows = mutableListOf<String>()
+        rows += "count,operation,median_ms,p90_ms,min_ms,result_size"
+
+        for (count in sizes) {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val database = Room.inMemoryDatabaseBuilder(context, BillLocketDatabase::class.java)
+                .addCallback(DatabaseInitializer.callback)
+                .build()
+            try {
+                val db = database.openHelper.writableDatabase
+                val seeded = PerfDatasetGenerator(filesDir = null).seed(db, PerfSeedSpec(count = count))
+                Log.i(TAG, "seeded $seeded")
+
+                val prefs = context.getSharedPreferences("perf-timing-${System.nanoTime()}", Context.MODE_PRIVATE)
+                val names = FinancialNameLocalizer(context, AppLocaleControllerImpl(context))
+                val settings = SettingsRepositoryImpl(prefs, database.projectionDao())
+                val repository = TransactionRepositoryImpl(
+                    database.transactionDao(), database.accountDao(), database.categoryDao(), database.projectionDao(),
+                    settings, { UUID.randomUUID().toString() }, { System.currentTimeMillis() }, names,
+                )
+                val dao = database.transactionDao()
+                val today = LocalDate.now()
+                val month = DateRange(today.withDayOfMonth(1).toEpochDay(), today.withDayOfMonth(today.lengthOfMonth()).toEpochDay())
+
+                fun record(operation: String, result: Pair<List<Double>, Int>) {
+                    val sorted = result.first.sorted()
+                    val line = "$count,$operation,%.2f,%.2f,%.2f,${result.second}".format(
+                        Locale.US,
+                        sorted[sorted.size / 2], sorted[((sorted.size - 1) * 0.9).toInt()], sorted.first(),
+                    )
+                    Log.i(TAG, line)
+                    rows += line
+                }
+
+                // --- page() in both modes: [old] = legacy in-memory, [new] = O1 SQL (PerfFlags) ---
+                val pageCases = listOf(
+                    "all,50" to (TransactionFilter() to PageRequest(50)),
+                    "search,200" to (TransactionFilter(noteQuery = query) to PageRequest(PageRequest.MAX_LIMIT)),
+                    "day,200" to (TransactionFilter(range = DateRange(today.toEpochDay(), today.toEpochDay())) to PageRequest(PageRequest.MAX_LIMIT)),
+                    "month-recent,5" to (TransactionFilter(range = month) to PageRequest(5)),
+                )
+                for (optimized in listOf(false, true)) {
+                    PerfFlags.setOptimizedQueries(context, optimized)
+                    val tag = if (optimized) "new" else "old"
+                    for ((name, case) in pageCases) {
+                        record("repo.page($name)[$tag]", time { (repository.page(case.first, case.second) as Outcome.Success).value.items.size })
+                    }
+                }
+                PerfFlags.setOptimizedQueries(context, true)
+                record("repo.observeCalendar(month)", time { repository.observeCalendar(month).first().size })
+                record("repo.widgetPhotoCandidates(10)", time { repository.widgetPhotoCandidates(10).size })
+                record("dao.listActive", time { dao.listActive().size })
+                record("dao.observeActive.first", time { dao.observeActive().first().size })
+
+                // --- Existing but unused SQL paths (reference for O1/O2) ---
+                record("dao.page(50,0)[sql]", time { dao.page(50, 0).size })
+                record("dao.search(fts,200)[sql]", time { dao.search("$query*", PageRequest.MAX_LIMIT).size })
+
+                // Rough heap cost of materialising every row (H1).
+                val runtime = Runtime.getRuntime()
+                System.gc(); Thread.sleep(200)
+                val before = runtime.totalMemory() - runtime.freeMemory()
+                val all = dao.listActive()
+                val after = runtime.totalMemory() - runtime.freeMemory()
+                val line = "$count,heap.listActive_kb,${(after - before) / 1024},,,${all.size}"
+                Log.i(TAG, line)
+                rows += line
+            } finally {
+                database.close()
+            }
+        }
+
+        val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "perf").apply { mkdirs() }
+        val out = File(dir, "repository_timing.csv")
+        out.writeText(rows.joinToString("\n"))
+        Log.i(TAG, "wrote ${out.absolutePath}")
+        assertTrue(out.length() > 0)
+    }
+
+    /** 2 warm-up runs, then [RUNS] timed runs. Returns (millis per run, last result size). */
+    private suspend fun time(block: suspend () -> Int): Pair<List<Double>, Int> {
+        var size = 0
+        repeat(WARMUP) { size = block() }
+        val samples = (1..RUNS).map {
+            val start = System.nanoTime()
+            size = block()
+            (System.nanoTime() - start) / 1_000_000.0
+        }
+        return samples to size
+    }
+
+    private companion object {
+        const val TAG = "PerfTiming"
+        const val WARMUP = 2
+        const val RUNS = 7
+    }
+}

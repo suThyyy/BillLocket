@@ -35,6 +35,19 @@ android {
                 "proguard-rules.pro",
             )
         }
+        // Release-like build for Macrobenchmark (docs/21-PERFORMANCE-MEASUREMENT-PLAN.md).
+        // Same applicationId as debug/release: content-provider authorities are hard-coded.
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+        }
+    }
+    sourceSets {
+        // Shared perf tooling (dataset generator + seed activity); never part of release.
+        getByName("debug").java.srcDir("src/perf/java")
+        getByName("benchmark").java.srcDir("src/perf/java")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -75,6 +88,7 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
 
+    implementation(libs.androidx.tracing.ktx)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.exifinterface)

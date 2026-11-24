@@ -1,5 +1,6 @@
 package com.billlocket.app.components.bottombar
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -120,6 +121,7 @@ private fun DestinationItem(
     val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier = modifier
+            .testTag("nav_${item.destination.route}")
             .clickable { onDestinationSelected(item.destination) }
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

@@ -1,0 +1,133 @@
+{
+    "context": {
+        "build": {
+            "brand": "google",
+            "device": "emu64xa16k",
+            "fingerprint": "google/sdk_gphone16k_x86_64/emu64xa16k:17/CE2A.260420.019/15611780:userdebug/dev-keys",
+            "id": "CE2A.260420.019",
+            "model": "sdk_gphone16k_x86_64",
+            "type": "userdebug",
+            "version": {
+                "codename": "REL",
+                "sdk": 37
+            }
+        },
+        "cpuCoreCount": 4,
+        "cpuLocked": false,
+        "cpuMaxFreqHz": 2000,
+        "memTotalBytes": 4104695808,
+        "sustainedPerformanceModeEnabled": false,
+        "artMainlineVersion": 370399999,
+        "osCodenameAbbreviated": "REL",
+        "compilationMode": "run-from-apk",
+        "payload": {}
+    },
+    "benchmarks": [
+        {
+            "name": "searchQuery",
+            "params": {},
+            "className": "com.billlocket.macrobenchmark.SearchBenchmark",
+            "totalRunTimeNs": 65652848000,
+            "metrics": {
+                "memoryHeapSizeMaxKb": {
+                    "minimum": 36273.0,
+                    "maximum": 39793.0,
+                    "median": 39587.0,
+                    "coefficientOfVariation": 0.051243621433905095,
+                    "runs": [
+                        36273.0,
+                        39793.0,
+                        39587.0
+                    ]
+                },
+                "memoryRssAnonMaxKb": {
+                    "minimum": 176708.0,
+                    "maximum": 202388.0,
+                    "median": 185584.0,
+                    "coefficientOfVariation": 0.06929075629188558,
+                    "runs": [
+                        185584.0,
+                        176708.0,
+                        202388.0
+                    ]
+                },
+                "memoryRssFileMaxKb": {
+                    "minimum": 128472.0,
+                    "maximum": 128596.0,
+                    "median": 128592.0,
+                    "coefficientOfVariation": 5.481392008182881E-4,
+                    "runs": [
+                        128596.0,
+                        128592.0,
+                        128472.0
+                    ]
+                },
+                "perf.page.processCount": {
+                    "minimum": 1.0,
+                    "maximum": 2.0,
+                    "median": 1.0,
+                    "coefficientOfVariation": 0.4330127018922193,
+                    "runs": [
+                        2.0,
+                        1.0,
+                        1.0
+                    ]
+                },
+                "perf.page.processSumMs": {
+                    "minimum": 239.0544,
+                    "maximum": 429.7551,
+                    "median": 251.1894,
+                    "coefficientOfVariation": 0.3481653100934476,
+                    "runs": [
+                        429.7551,
+                        251.1894,
+                        239.0544
+                    ]
+                },
+                "perf.pageCount": {
+                    "minimum": 1.0,
+                    "maximum": 1.0,
+                    "median": 1.0,
+                    "coefficientOfVariation": 0.0,
+                    "runs": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ]
+                },
+                "perf.pageSumMs": {
+                    "minimum": 1032.1076,
+                    "maximum": 1426.167,
+                    "median": 1136.5137,
+                    "coefficientOfVariation": 0.17037816737770467,
+                    "runs": [
+                        1136.5137,
+                        1426.167,
+                        1032.1076
+                    ]
+                }
+            },
+            "sampledMetrics": {},
+            "warmupIterations": 0,
+            "repeatIterations": 3,
+            "thermalThrottleSleepSeconds": 0,
+            "profilerOutputs": [
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 0",
+                    "filename": "SearchBenchmark_searchQuery_iter000_2026-11-24-09-13-48.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 1",
+                    "filename": "SearchBenchmark_searchQuery_iter001_2026-11-24-09-13-59.perfetto-trace"
+                },
+                {
+                    "type": "PerfettoTrace",
+                    "label": "Trace Iteration 2",
+                    "filename": "SearchBenchmark_searchQuery_iter002_2026-11-24-09-14-09.perfetto-trace"
+                }
+            ]
+        }
+    ]
+}

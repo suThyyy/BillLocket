@@ -1,5 +1,6 @@
 package com.billlocket.app.feature.transaction.search
 
+import androidx.compose.ui.platform.testTag
 import android.app.DatePickerDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -92,7 +93,7 @@ fun TransactionSearchScreen(
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("search_input"),
             )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 item {
@@ -152,7 +153,7 @@ fun TransactionSearchScreen(
                     }) { Text(stringResource(R.string.action_cancel)) }
                 }
             }
-            if (state.isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (state.isLoading) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("search_loading"))
             state.errorMessage?.let { msg ->
                 val text = if (msg == "Không thể tải giao dịch") stringResource(R.string.search_error_load_failed) else msg
                 BillLocketErrorBanner(text)
@@ -161,7 +162,7 @@ fun TransactionSearchScreen(
                 BillLocketEmptyState(Icons.AutoMirrored.Filled.ReceiptLong, stringResource(R.string.search_no_results), stringResource(R.string.search_no_results_hint))
             }
             LazyColumn(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).testTag("search_results"),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(state.results, key = { it.id.value }) { result ->

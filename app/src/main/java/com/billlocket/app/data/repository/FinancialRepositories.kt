@@ -1,5 +1,6 @@
 package com.billlocket.app.data.repository
 
+import com.billlocket.app.perf.PerfTrace
 import com.billlocket.app.data.local.dao.*
 import com.billlocket.app.data.local.entity.*
 import com.billlocket.app.domain.model.*
@@ -279,32 +280,33 @@ class InsightsRepositoryImpl @Inject constructor(
     private val financialNames: FinancialNameLocalizer,
 ) : InsightsRepository {
     override fun observePeriod(query: InsightsQuery): Flow<PeriodInsights> =
-        combine(dao.observeFinancialVersion(), financialNames.languageChanges) { _, _ ->
-            val currency = settings.settings.first().currency
-            val accountId = query.accountId?.value
-            val totals = dao.periodTotals(query.range.startEpochDay, query.range.endInclusiveEpochDay, accountId)
-            val categories = dao.categoryTotals("EXPENSE", query.range.startEpochDay, query.range.endInclusiveEpochDay, accountId)
-            val days = dao.dayTotals(query.range.startEpochDay, query.range.endInclusiveEpochDay, accountId)
-            val comparison = query.comparisonRange?.let { range ->
-                dao.periodTotals(range.startEpochDay, range.endInclusiveEpochDay, accountId).let { previous ->
-                    PeriodComparison(
-                        Money(previous.incomeMinor, currency),
-                        Money(previous.expenseMinor, currency),
-                        Money(previous.incomeMinor - previous.expenseMinor, currency),
-                    )
+        combine(dao.observeFinancialVersion(), financialNames.languageChanges) { _, _ -> PerfTrace.suspending(PerfTrace.PERIOD) {
+                val currency = settings.settings.first().currency
+                val accountId = query.accountId?.value
+                val totals = dao.periodTotals(query.range.startEpochDay, query.range.endInclusiveEpochDay, accountId)
+                val categories = dao.categoryTotals("EXPENSE", query.range.startEpochDay, query.range.endInclusiveEpochDay, accountId)
+                val days = dao.dayTotals(query.range.startEpochDay, query.range.endInclusiveEpochDay, accountId)
+                val comparison = query.comparisonRange?.let { range ->
+                    dao.periodTotals(range.startEpochDay, range.endInclusiveEpochDay, accountId).let { previous ->
+                        PeriodComparison(
+                            Money(previous.incomeMinor, currency),
+                            Money(previous.expenseMinor, currency),
+                            Money(previous.incomeMinor - previous.expenseMinor, currency),
+                        )
+                    }
                 }
+                PeriodInsights(
+                    Money(totals.incomeMinor, currency), Money(totals.expenseMinor, currency), Money(totals.incomeMinor - totals.expenseMinor, currency),
+                    categories.map {
+                        CategoryDistribution(
+                            CategoryId(it.categoryId),
+                            financialNames.categoryName(it.categoryId, it.categoryName),
+                            Money(it.totalMinor, currency),
+                        )
+                    },
+                    days.map { TrendPoint(it.localDateEpochDay, Money(it.incomeMinor, currency), Money(it.expenseMinor, currency)) },
+                    comparison,
+                )
             }
-            PeriodInsights(
-                Money(totals.incomeMinor, currency), Money(totals.expenseMinor, currency), Money(totals.incomeMinor - totals.expenseMinor, currency),
-                categories.map {
-                    CategoryDistribution(
-                        CategoryId(it.categoryId),
-                        financialNames.categoryName(it.categoryId, it.categoryName),
-                        Money(it.totalMinor, currency),
-                    )
-                },
-                days.map { TrendPoint(it.localDateEpochDay, Money(it.incomeMinor, currency), Money(it.expenseMinor, currency)) },
-                comparison,
-            )
         }
 }

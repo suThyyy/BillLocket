@@ -80,3 +80,18 @@ data class WidgetCandidate(
     @ColumnInfo(name = "currency_code") val currencyCode: String,
     @ColumnInfo(name = "category_name") val categoryName: String,
 )
+
+/** One row of the SQL-side transaction page (O1, docs/21). Names are localized in the repository. */
+data class TransactionPageRow(
+    val id: String,
+    val type: String,
+    @ColumnInfo(name = "amount_minor") val amountMinor: Long,
+    @ColumnInfo(name = "currency_code") val currencyCode: String,
+    @ColumnInfo(name = "account_id") val accountId: String,
+    @ColumnInfo(name = "category_id") val categoryId: String,
+    val note: String?,
+    @ColumnInfo(name = "occurred_at") val occurredAt: Long,
+    @ColumnInfo(name = "local_date_epoch_day") val localDateEpochDay: Long,
+    @ColumnInfo(name = "zone_id") val zoneId: String,
+    @ColumnInfo(name = "thumbnail_uri") val thumbnailUri: String?,
+)

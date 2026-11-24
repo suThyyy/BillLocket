@@ -1,5 +1,8 @@
 package com.billlocket.app.data.repository
 
+import com.billlocket.app.perf.PerfFlags
+import com.billlocket.app.perf.PerfStats
+import com.billlocket.app.perf.PerfTrace
 import com.billlocket.app.data.local.dao.AccountDao
 import com.billlocket.app.data.local.dao.CategoryDao
 import com.billlocket.app.data.local.dao.TransactionDao
@@ -47,19 +50,21 @@ class TransactionRepositoryImpl @Inject constructor(
             filter.accountId?.value,
         ).map { rows ->
             val currency = settingsRepository.settings.first().currency
-            rows.map { it.toDomain() }
-                .filter { filter.categoryId == null || it.categoryId == filter.categoryId }
-                .groupBy { it.occurred.localDateEpochDay }
-                .map { (day, transactions) ->
-                    CalendarDaySummary(
-                        epochDay = day,
-                        income = Money(transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount.minorUnits }, currency),
-                        expense = Money(transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount.minorUnits }, currency),
-                        transactionCount = transactions.size,
-                        thumbnailUris = transactions.flatMap { it.images }.sortedBy { it.position }.map { it.mediaUri }.take(4),
-                    )
-                }
-                .sortedBy { it.epochDay }
+            PerfTrace.blocking(PerfTrace.CALENDAR_PROCESS) {
+                rows.map { it.toDomain() }
+                    .filter { filter.categoryId == null || it.categoryId == filter.categoryId }
+                    .groupBy { it.occurred.localDateEpochDay }
+                    .map { (day, transactions) ->
+                        CalendarDaySummary(
+                            epochDay = day,
+                            income = Money(transactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amount.minorUnits }, currency),
+                            expense = Money(transactions.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount.minorUnits }, currency),
+                            transactionCount = transactions.size,
+                            thumbnailUris = transactions.flatMap { it.images }.sortedBy { it.position }.map { it.mediaUri }.take(4),
+                        )
+                    }
+                    .sortedBy { it.epochDay }
+            }
         }
 
     override fun observeRecapTransactions(range: DateRange): Flow<List<TransactionDetails>> =
@@ -89,52 +94,56 @@ class TransactionRepositoryImpl @Inject constructor(
             filter.accountId?.value,
         ).combine(financialNames.languageChanges) { rows, _ ->
             val categoryNames = categoryDao.listAll().associate { it.id to financialNames.categoryName(it.id, it.name) }
-            rows.map { it.toDomain() }
-                .filter { it.matches(filter) }
-                .flatMap { transaction ->
-                    transaction.images.mapNotNull { image ->
-                        image.location?.let { location ->
-                            MapPhoto(
-                                image.id,
-                                transaction.id,
-                                image.mediaUri,
-                                location,
-                                transaction.amount,
-                                categoryNames[transaction.categoryId.value].orEmpty(),
-                                transaction.occurred,
-                            )
+            PerfTrace.blocking(PerfTrace.MAP_PROCESS) {
+                rows.map { it.toDomain() }
+                    .filter { it.matches(filter) }
+                    .flatMap { transaction ->
+                        transaction.images.mapNotNull { image ->
+                            image.location?.let { location ->
+                                MapPhoto(
+                                    image.id,
+                                    transaction.id,
+                                    image.mediaUri,
+                                    location,
+                                    transaction.amount,
+                                    categoryNames[transaction.categoryId.value].orEmpty(),
+                                    transaction.occurred,
+                                )
+                            }
                         }
                     }
-                }
+            }
         }
 
     override fun observeWidgetPhoto(selection: WidgetSelection): Flow<WidgetPhoto?> =
         transactionDao.observeActive().combine(financialNames.languageChanges) { rows, _ ->
             val now = clock.nowEpochMillis()
             val categoryNames = categoryDao.listAll().associate { it.id to financialNames.categoryName(it.id, it.name) }
-            rows.asSequence()
-                .map { it.toDomain() }
-                .filter { it.occurred.epochMillis <= now }
-                .filter { selection.transactionId == null || it.id == selection.transactionId }
-                .mapNotNull { transaction ->
-                    transaction.images.firstOrNull()?.let { image ->
-                        WidgetPhoto(
-                            transaction.id,
-                            image.id,
-                            image.mediaUri,
-                            transaction.amount,
-                            categoryNames[transaction.categoryId.value].orEmpty(),
-                        )
+            PerfTrace.blocking(PerfTrace.WIDGET_PHOTO_PROCESS) {
+                rows.asSequence()
+                    .map { it.toDomain() }
+                    .filter { it.occurred.epochMillis <= now }
+                    .filter { selection.transactionId == null || it.id == selection.transactionId }
+                    .mapNotNull { transaction ->
+                        transaction.images.firstOrNull()?.let { image ->
+                            WidgetPhoto(
+                                transaction.id,
+                                image.id,
+                                image.mediaUri,
+                                transaction.amount,
+                                categoryNames[transaction.categoryId.value].orEmpty(),
+                            )
+                        }
                     }
-                }
-                .firstOrNull()
+                    .firstOrNull()
+            }
         }
 
-    override suspend fun widgetPhotoCandidates(limit: Int): List<WidgetPhoto> {
+    override suspend fun widgetPhotoCandidates(limit: Int): List<WidgetPhoto> = PerfTrace.suspending(PerfTrace.WIDGET_CANDIDATES) {
         val now = clock.nowEpochMillis()
         val categoryIdsByTransaction = transactionDao.listActive()
             .associate { it.transaction.id to it.transaction.categoryId }
-        return projectionDao.widgetCandidates(limit.coerceIn(1, 100))
+        projectionDao.widgetCandidates(limit.coerceIn(1, 100))
             .filter { it.occurredAt <= now }
             .map { row ->
                 WidgetPhoto(
@@ -151,28 +160,68 @@ class TransactionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun page(filter: TransactionFilter, page: PageRequest): Outcome<Page<TransactionSummary>> =
-        persistenceOutcome("page_transactions") {
-            val accounts = accountDao.listAll().associate { it.id to financialNames.accountName(it.id, it.name) }
-            val categories = categoryDao.listAll().associate { it.id to financialNames.categoryName(it.id, it.name) }
-            val matching =
-                transactionDao.listActive().map { it.toDomain() }
-                    .filter { it.matches(filter) }
-                    .filter { row ->
-                        page.before?.let { cursor ->
-                            row.occurred.epochMillis < cursor.epochMillis ||
-                                (row.occurred.epochMillis == cursor.epochMillis && row.id.value < cursor.id)
-                        } ?: true
-                    }
-                    .sortedWith(compareByDescending<TransactionDetails> { it.occurred.epochMillis }.thenByDescending { it.id.value })
-            val selected = matching.take(page.limit)
-            val summaries = selected.map { it.toSummary(accounts, categories) }
+        persistenceOutcome("page_transactions") { PerfTrace.suspending(PerfTrace.PAGE) {
+            val optimized = PerfFlags.optimizedQueries
+            val start = System.nanoTime()
+            val result = if (optimized) pageSql(filter, page) else pageLegacy(filter, page)
+            PerfStats.record("page", optimized, (System.nanoTime() - start) / 1_000_000, result.items.size)
+            result
+        } }
+
+    /** O1 (docs/21): filter, order and LIMIT in SQLite; only `limit + 1` rows are read. */
+    private suspend fun pageSql(filter: TransactionFilter, page: PageRequest): Page<TransactionSummary> {
+        val accounts = accountDao.listAll().associate { it.id to financialNames.accountName(it.id, it.name) }
+        val categories = categoryDao.listAll().associate { it.id to financialNames.categoryName(it.id, it.name) }
+        val rows = transactionDao.pageRows(TransactionPageQuery.build(filter, page))
+        return PerfTrace.blocking(PerfTrace.PAGE_PROCESS) {
+            val selected = rows.take(page.limit)
+            val summaries = selected.map { row ->
+                TransactionSummary(
+                    id = TransactionId(row.id),
+                    type = TransactionType.valueOf(row.type),
+                    amount = Money(row.amountMinor, CurrencyCode.of(row.currencyCode)),
+                    categoryName = categories[row.categoryId].orEmpty(),
+                    accountName = accounts[row.accountId].orEmpty(),
+                    note = row.note,
+                    occurred = InstantAtZone(row.occurredAt, row.localDateEpochDay, row.zoneId),
+                    representativeImageUri = row.thumbnailUri,
+                )
+            }
             val next =
-                if (matching.size > page.limit && selected.isNotEmpty()) {
+                if (rows.size > page.limit && selected.isNotEmpty()) {
                     val last = selected.last()
-                    PageRequest(page.limit, PageCursor(last.occurred.epochMillis, last.id.value))
+                    PageRequest(page.limit, PageCursor(last.occurredAt, last.id))
                 } else null
             Page(summaries, next)
         }
+    }
+
+    /** Original implementation, kept as the "before" for measurements (PerfFlags.optimizedQueries = false). */
+    private suspend fun pageLegacy(filter: TransactionFilter, page: PageRequest): Page<TransactionSummary> {
+            val accounts = accountDao.listAll().associate { it.id to financialNames.accountName(it.id, it.name) }
+            val categories = categoryDao.listAll().associate { it.id to financialNames.categoryName(it.id, it.name) }
+            val rows = transactionDao.listActive()
+            return PerfTrace.blocking(PerfTrace.PAGE_PROCESS) {
+                val matching =
+                    rows.map { it.toDomain() }
+                        .filter { it.matches(filter) }
+                        .filter { row ->
+                            page.before?.let { cursor ->
+                                row.occurred.epochMillis < cursor.epochMillis ||
+                                    (row.occurred.epochMillis == cursor.epochMillis && row.id.value < cursor.id)
+                            } ?: true
+                        }
+                        .sortedWith(compareByDescending<TransactionDetails> { it.occurred.epochMillis }.thenByDescending { it.id.value })
+                val selected = matching.take(page.limit)
+                val summaries = selected.map { it.toSummary(accounts, categories) }
+                val next =
+                    if (matching.size > page.limit && selected.isNotEmpty()) {
+                        val last = selected.last()
+                        PageRequest(page.limit, PageCursor(last.occurred.epochMillis, last.id.value))
+                    } else null
+                Page(summaries, next)
+            }
+    }
 
     override suspend fun create(command: CreateTransactionCommand): Outcome<TransactionId> {
         val fresh = freshCommand(command) ?: return missingReference(command)

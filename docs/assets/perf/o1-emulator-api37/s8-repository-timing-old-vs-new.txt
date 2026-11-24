@@ -1,0 +1,49 @@
+seeded PerfSeedResult(transactions=1000, images=618, elapsedMillis=399, skipped=false)
+1000,repo.page(all,50)[old],88.19,119.16,84.77,50
+1000,repo.page(search,200)[old],88.39,97.19,79.87,50
+1000,repo.page(day,200)[old],90.43,101.88,75.45,1
+1000,repo.page(month-recent,5)[old],79.19,92.09,75.04,5
+1000,repo.page(all,50)[new],8.44,10.71,7.50,50
+1000,repo.page(search,200)[new],11.11,13.78,8.54,50
+1000,repo.page(day,200)[new],7.11,10.96,5.65,1
+1000,repo.page(month-recent,5)[new],7.63,10.48,6.74,5
+1000,repo.observeCalendar(month),7.88,11.84,7.39,22
+1000,repo.widgetPhotoCandidates(10),43.59,45.35,41.73,10
+1000,dao.listActive,39.39,41.18,35.89,1000
+1000,dao.observeActive.first,37.16,43.99,36.61,1000
+1000,dao.page(50,0)[sql],2.87,3.24,2.47,50
+1000,dao.search(fts,200)[sql],1.28,1.54,1.09,50
+1000,heap.listActive_kb,800,,,1000
+seeded PerfSeedResult(transactions=10000, images=6151, elapsedMillis=3212, skipped=false)
+10000,repo.page(all,50)[old],633.69,640.82,578.56,50
+10000,repo.page(search,200)[old],613.49,616.90,601.88,200
+10000,repo.page(day,200)[old],595.67,606.57,565.70,7
+10000,repo.page(month-recent,5)[old],593.92,598.64,568.78,5
+10000,repo.page(all,50)[new],8.58,8.83,7.66,50
+10000,repo.page(search,200)[new],14.31,14.61,12.70,200
+10000,repo.page(day,200)[new],6.73,7.84,4.95,7
+10000,repo.page(month-recent,5)[new],7.11,10.23,5.95,5
+10000,repo.observeCalendar(month),16.79,17.93,11.81,24
+10000,repo.widgetPhotoCandidates(10),421.51,436.15,407.63,10
+10000,dao.listActive,391.26,397.54,367.38,10000
+10000,dao.observeActive.first,409.10,419.23,396.13,10000
+10000,dao.page(50,0)[sql],22.14,22.69,21.73,50
+10000,dao.search(fts,200)[sql],4.13,4.74,3.84,200
+10000,heap.listActive_kb,7712,,,10000
+seeded PerfSeedResult(transactions=50000, images=29867, elapsedMillis=15994, skipped=false)
+50000,repo.page(all,50)[old],4989.50,5009.21,4953.92,50
+50000,repo.page(search,200)[old],5064.28,5100.77,4993.61,200
+50000,repo.page(day,200)[old],5062.29,5100.71,5020.14,22
+50000,repo.page(month-recent,5)[old],5047.02,5101.01,5023.11,5
+50000,repo.page(all,50)[new],9.26,12.42,7.95,50
+50000,repo.page(search,200)[new],16.04,16.92,15.11,200
+50000,repo.page(day,200)[new],6.89,7.68,6.36,22
+50000,repo.page(month-recent,5)[new],7.06,7.90,6.45,5
+50000,repo.observeCalendar(month),40.23,44.25,33.53,24
+50000,repo.widgetPhotoCandidates(10),4171.95,4194.40,4124.15,10
+50000,dao.listActive,4081.35,4113.51,4011.62,50000
+50000,dao.observeActive.first,4262.74,4306.17,4138.68,50000
+50000,dao.page(50,0)[sql],140.15,141.68,135.67,50
+50000,dao.search(fts,200)[sql],10.52,10.81,9.91,200
+50000,heap.listActive_kb,36960,,,50000
+wrote /storage/emulated/0/Android/data/com.billlocket.app/files/perf/repository_timing.csv

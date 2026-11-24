@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Transaction
 import androidx.room.Update
 import com.billlocket.app.data.local.entity.AccountEntity
@@ -21,9 +22,11 @@ import com.billlocket.app.data.local.model.CategoryTotal
 import com.billlocket.app.data.local.model.DayTotals
 import com.billlocket.app.data.local.model.MapImageMarker
 import com.billlocket.app.data.local.model.PeriodTotals
+import com.billlocket.app.data.local.model.TransactionPageRow
 import com.billlocket.app.data.local.model.TransactionSummary
 import com.billlocket.app.data.local.model.TransactionWithImages
 import com.billlocket.app.data.local.model.WidgetCandidate
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -243,6 +246,10 @@ interface TransactionDao {
         """
     )
     suspend fun search(query: String, limit: Int): List<TransactionSummary>
+
+    /** O1 (docs/21): filtered, ordered, LIMITed page built by TransactionPageQuery. */
+    @RawQuery
+    suspend fun pageRows(query: SupportSQLiteQuery): List<TransactionPageRow>
 }
 
 @Dao

@@ -26,3 +26,4 @@ dependencyResolutionManagement {
 rootProject.name = "BillLocket"
 
 include(":app")
+include(":macrobenchmark")
