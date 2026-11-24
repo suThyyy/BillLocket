@@ -25,6 +25,7 @@ object DatabaseModule {
     fun provideDatabase(@ApplicationContext context: Context): BillLocketDatabase =
         Room.databaseBuilder(context, BillLocketDatabase::class.java, BillLocketDatabase.NAME)
             .addCallback(DatabaseInitializer.callback)
+            .addMigrations(*BillLocketDatabase.MIGRATIONS)
             .build()
 
     @Provides fun provideAccountDao(database: BillLocketDatabase): AccountDao = database.accountDao()

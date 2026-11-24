@@ -3,6 +3,7 @@ package com.billlocket.app.data.repository
 import com.billlocket.app.perf.PerfFlags
 import com.billlocket.app.perf.PerfStats
 import com.billlocket.app.perf.PerfTrace
+import com.billlocket.app.data.local.SearchText
 import com.billlocket.app.data.local.dao.AccountDao
 import com.billlocket.app.data.local.dao.CategoryDao
 import com.billlocket.app.data.local.dao.TransactionDao
@@ -161,10 +162,10 @@ class TransactionRepositoryImpl @Inject constructor(
 
     override suspend fun page(filter: TransactionFilter, page: PageRequest): Outcome<Page<TransactionSummary>> =
         persistenceOutcome("page_transactions") { PerfTrace.suspending(PerfTrace.PAGE) {
-            val optimized = PerfFlags.optimizedQueries
+            val mode = PerfFlags.modeLabel
             val start = System.nanoTime()
-            val result = if (optimized) pageSql(filter, page) else pageLegacy(filter, page)
-            PerfStats.record("page", optimized, (System.nanoTime() - start) / 1_000_000, result.items.size)
+            val result = if (PerfFlags.optimizedQueries) pageSql(filter, page) else pageLegacy(filter, page)
+            PerfStats.record(if (filter.noteQuery.isNullOrBlank()) "page" else "search", mode, (System.nanoTime() - start) / 1_000_000, result.items.size)
             result
         } }
 
@@ -172,7 +173,7 @@ class TransactionRepositoryImpl @Inject constructor(
     private suspend fun pageSql(filter: TransactionFilter, page: PageRequest): Page<TransactionSummary> {
         val accounts = accountDao.listAll().associate { it.id to financialNames.accountName(it.id, it.name) }
         val categories = categoryDao.listAll().associate { it.id to financialNames.categoryName(it.id, it.name) }
-        val rows = transactionDao.pageRows(TransactionPageQuery.build(filter, page))
+        val rows = transactionDao.pageRows(TransactionPageQuery.build(filter, page, useFts = PerfFlags.ftsSearch))
         return PerfTrace.blocking(PerfTrace.PAGE_PROCESS) {
             val selected = rows.take(page.limit)
             val summaries = selected.map { row ->
@@ -232,7 +233,7 @@ class TransactionRepositoryImpl @Inject constructor(
         return persistenceOutcome("create_transaction") {
             val id = TransactionId(idGenerator.nextId())
             val now = clock.nowEpochMillis()
-            transactionDao.create(fresh.toEntity(id, now, now), fresh.toImageEntities(id, now), TransactionSearchEntity(id.value, fresh.note.orEmpty()))
+            transactionDao.create(fresh.toEntity(id, now, now), fresh.toImageEntities(id, now), TransactionSearchEntity(id.value, SearchText.normalize(fresh.note)))
             id
         }
     }
@@ -250,7 +251,7 @@ class TransactionRepositoryImpl @Inject constructor(
             transactionDao.replace(
                 freshCreate.toEntity(command.id, existing.createdAt, now).copy(deletedAt = existing.deletedAt),
                 freshCreate.toImageEntities(command.id, now),
-                TransactionSearchEntity(command.id.value, freshCreate.note.orEmpty()),
+                TransactionSearchEntity(command.id.value, SearchText.normalize(freshCreate.note)),
             )
         }
     }

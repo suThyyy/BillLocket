@@ -272,7 +272,7 @@ private fun replaceDatabase(db: SupportSQLiteDatabase, data: JSONObject) {
     listOf("budget_threshold_events", "budgets", "transfers", "transaction_search", "transaction_images", "transactions", "categories", "accounts").forEach { db.execSQL("DELETE FROM $it") }
     val mapping = linkedMapOf("accounts" to "accounts", "categories" to "categories", "transactions" to "transactions", "images" to "transaction_images", "transfers" to "transfers", "budgets" to "budgets", "thresholdEvents" to "budget_threshold_events")
     mapping.forEach { (jsonName, table) -> data.getJSONArray(jsonName).eachObject { row -> require(db.insert(table, 0, row.toValues()) != -1L) } }
-    db.execSQL("INSERT INTO transaction_search(rowid, transaction_id, note) SELECT rowid, id, COALESCE(note, '') FROM transactions")
+    com.billlocket.app.data.local.SearchText.rebuildIndex(db)
 }
 
 private fun JSONObject.toValues() = ContentValues().also { values ->

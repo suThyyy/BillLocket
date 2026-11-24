@@ -53,10 +53,10 @@ import com.billlocket.app.ui.theme.AppTheme
 class PerfControlActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.hasExtra(EXTRA_OPTIMIZED)) {
-            val optimized = intent.getBooleanExtra(EXTRA_OPTIMIZED, true)
-            PerfFlags.setOptimizedQueries(this, optimized)
-            setContentView(TextView(this).apply { text = "PERF_FLAGS optimized=$optimized" })
+        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS)) {
+            if (intent.hasExtra(EXTRA_OPTIMIZED)) PerfFlags.setOptimizedQueries(this, intent.getBooleanExtra(EXTRA_OPTIMIZED, true))
+            if (intent.hasExtra(EXTRA_FTS)) PerfFlags.setFtsSearch(this, intent.getBooleanExtra(EXTRA_FTS, true))
+            setContentView(TextView(this).apply { text = "PERF_FLAGS mode=${PerfFlags.modeLabel}" })
             finish()
             return
         }
@@ -66,6 +66,7 @@ class PerfControlActivity : ComponentActivity() {
     @Composable
     private fun PerfControlScreen() {
         var optimized by remember { mutableStateOf(PerfFlags.optimizedQueries) }
+        var fts by remember { mutableStateOf(PerfFlags.ftsSearch) }
         var toasts by remember { mutableStateOf(PerfToasts.enabled(this)) }
         val samples by PerfStats.recent.collectAsState()
 
@@ -80,6 +81,16 @@ class PerfControlActivity : ComponentActivity() {
                 ) {
                     optimized = it
                     PerfFlags.setOptimizedQueries(this@PerfControlActivity, it)
+                }
+                if (optimized) {
+                    SwitchRow(
+                        title = if (fts) "Tìm kiếm: FTS (chỉ mục toàn văn)" else "Tìm kiếm: LIKE '%…%'",
+                        subtitle = if (fts) "Không phân biệt hoa/thường, có dấu/không dấu" else "Quét từng dòng; chỉ bỏ qua hoa/thường với chữ không dấu",
+                        checked = fts,
+                    ) {
+                        fts = it
+                        PerfFlags.setFtsSearch(this@PerfControlActivity, it)
+                    }
                 }
                 SwitchRow("Hiện thời gian bằng toast", "Mỗi lần tải danh sách hiện \"page(): … ms\"", toasts) {
                     toasts = it
@@ -100,7 +111,7 @@ class PerfControlActivity : ComponentActivity() {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(samples) { s ->
                         Row(Modifier.fillMaxWidth()) {
-                            Text("${s.operation} · ${if (s.optimized) "MỚI" else "CŨ"}", Modifier.weight(1f))
+                            Text("${s.operation} · ${s.mode}", Modifier.weight(1f))
                             Text("${s.millis} ms · ${s.rows} dòng", style = MaterialTheme.typography.titleSmall)
                         }
                     }
@@ -131,6 +142,7 @@ class PerfControlActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPTIMIZED = "optimized"
+        const val EXTRA_FTS = "fts"
     }
 }
 
@@ -150,7 +162,7 @@ internal object PerfToasts {
     fun install(appContext: Context, enabled: Boolean) {
         PerfStats.listener = if (!enabled) null else { s ->
             main.post {
-                Toast.makeText(appContext, "${s.operation} (${if (s.optimized) "mới" else "cũ"}): ${s.millis} ms", Toast.LENGTH_SHORT).show()
+                Toast.makeText(appContext, "${s.operation} (${s.mode}): ${s.millis} ms", Toast.LENGTH_SHORT).show()
             }
         }
     }

@@ -2,6 +2,8 @@ package com.billlocket.app.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.billlocket.app.data.local.dao.AccountDao
 import com.billlocket.app.data.local.dao.BudgetDao
 import com.billlocket.app.data.local.dao.CategoryDao
@@ -28,7 +30,7 @@ import com.billlocket.app.data.local.entity.TransferEntity
         BudgetThresholdEventEntity::class,
         TransactionSearchEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class BillLocketDatabase : RoomDatabase() {
@@ -46,5 +48,15 @@ abstract class BillLocketDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "billlocket.db"
+
+        /**
+         * 1 -> 2 (O3, docs/21): no schema change; re-indexes `transaction_search` with folded text
+         * (see [SearchText]) so search is case- and Vietnamese-diacritic-insensitive.
+         */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) = SearchText.rebuildIndex(db)
+        }
+
+        val MIGRATIONS = arrayOf<Migration>(MIGRATION_1_2)
     }
 }

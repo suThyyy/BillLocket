@@ -94,15 +94,22 @@ class RepositoryQueryTimingTest {
                     "search,200" to (TransactionFilter(noteQuery = query) to PageRequest(PageRequest.MAX_LIMIT)),
                     "day,200" to (TransactionFilter(range = DateRange(today.toEpochDay(), today.toEpochDay())) to PageRequest(PageRequest.MAX_LIMIT)),
                     "month-recent,5" to (TransactionFilter(range = month) to PageRequest(5)),
+                    // O3: rare and absent words are the worst case for LIKE (must scan to the end).
+                    "search-rare,200" to (TransactionFilter(noteQuery = "netflix") to PageRequest(PageRequest.MAX_LIMIT)),
+                    "search-none,200" to (TransactionFilter(noteQuery = "xyzabc") to PageRequest(PageRequest.MAX_LIMIT)),
                 )
-                for (optimized in listOf(false, true)) {
+                // old = legacy in-memory; sql = O1 (LIKE for notes); fts = O1 + O3.
+                for ((tag, optimized, fts) in listOf(Triple("old", false, false), Triple("sql", true, false), Triple("fts", true, true))) {
                     PerfFlags.setOptimizedQueries(context, optimized)
-                    val tag = if (optimized) "new" else "old"
+                    PerfFlags.setFtsSearch(context, fts)
                     for ((name, case) in pageCases) {
+                        // Non-search cases are identical in sql/fts modes; measure them once.
+                        if (tag == "fts" && case.first.noteQuery == null) continue
                         record("repo.page($name)[$tag]", time { (repository.page(case.first, case.second) as Outcome.Success).value.items.size })
                     }
                 }
                 PerfFlags.setOptimizedQueries(context, true)
+                PerfFlags.setFtsSearch(context, true)
                 record("repo.observeCalendar(month)", time { repository.observeCalendar(month).first().size })
                 record("repo.widgetPhotoCandidates(10)", time { repository.widgetPhotoCandidates(10).size })
                 record("dao.listActive", time { dao.listActive().size })

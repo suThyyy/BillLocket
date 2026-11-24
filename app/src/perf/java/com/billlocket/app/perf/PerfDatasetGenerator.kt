@@ -128,7 +128,7 @@ class PerfDatasetGenerator(
 
                     searchStatement.clearBindings()
                     searchStatement.bindString(1, transactionId)
-                    searchStatement.bindString(2, note.orEmpty())
+                    searchStatement.bindString(2, com.billlocket.app.data.local.SearchText.normalize(note))
                     searchStatement.executeInsert()
 
                     if (random.nextDouble() < spec.imageRatio) {

@@ -1,6 +1,7 @@
 package com.billlocket.app.data.repository
 
 import androidx.sqlite.db.SimpleSQLiteQuery
+import com.billlocket.app.data.local.SearchText
 import com.billlocket.app.domain.model.PageRequest
 import com.billlocket.app.domain.model.TransactionFilter
 
@@ -18,12 +19,16 @@ import com.billlocket.app.domain.model.TransactionFilter
  *
  * Keyset pagination: the cursor `(occurred_at, id)` of the last row replaces OFFSET.
  *
- * Note search keeps the legacy "contains" meaning via LIKE. SQLite LIKE folds case for ASCII only,
- * whereas Kotlin `contains(ignoreCase = true)` also folds e.g. "Đ"/"đ"; full-text search (O3) addresses
- * Vietnamese case/diacritics properly.
+ * Note search, two variants:
+ * - `useFts = false` (O1 only): `LIKE '%q%'` keeps the legacy substring meaning, but SQLite LIKE folds
+ *   case for ASCII only and must test rows one by one.
+ * - `useFts = true` (O3): `t.id IN (SELECT .. FROM transaction_search WHERE .. MATCH ?)`. The FTS4
+ *   inverted index returns only matching rows, which are then looked up by primary key and sorted.
+ *   Matching is per word prefix on folded text ([SearchText]): "ca phe" finds "Cà phê", "di cho" finds
+ *   "Đi chợ"; a fragment inside a word ("afe" in "cafe") no longer matches.
  */
 internal object TransactionPageQuery {
-    fun build(filter: TransactionFilter, page: PageRequest): SimpleSQLiteQuery {
+    fun build(filter: TransactionFilter, page: PageRequest, useFts: Boolean = true): SimpleSQLiteQuery {
         val where = mutableListOf<String>()
         val args = mutableListOf<Any>()
 
@@ -39,9 +44,19 @@ internal object TransactionPageQuery {
         filter.type?.let { where += "t.type = ?"; args += it.name }
         filter.accountId?.let { where += "t.account_id = ?"; args += it.value }
         filter.categoryId?.let { where += "t.category_id = ?"; args += it.value }
-        filter.noteQuery?.trim()?.takeIf { it.isNotEmpty() }?.let {
-            where += "t.note LIKE ? ESCAPE '\\'"
-            args += "%" + escapeLike(it) + "%"
+        filter.noteQuery?.trim()?.takeIf { it.isNotEmpty() }?.let { query ->
+            if (useFts) {
+                val match = SearchText.matchQuery(query)
+                if (match == null) {
+                    where += "0" // nothing searchable (e.g. only punctuation)
+                } else {
+                    where += "t.id IN (SELECT transaction_id FROM transaction_search WHERE transaction_search MATCH ?)"
+                    args += match
+                }
+            } else {
+                where += "t.note LIKE ? ESCAPE '\\'"
+                args += "%" + escapeLike(query) + "%"
+            }
         }
         page.before?.let { cursor ->
             where += "(t.occurred_at < ? OR (t.occurred_at = ? AND t.id < ?))"

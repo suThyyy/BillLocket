@@ -60,6 +60,7 @@ class PageParityTest {
     @After
     fun tearDown() {
         PerfFlags.setOptimizedQueries(context, true)
+        PerfFlags.setFtsSearch(context, true)
         database.close()
     }
 
@@ -82,19 +83,41 @@ class PageParityTest {
             TransactionFilter(noteQuery = "100%"),
             TransactionFilter(range = DateRange(today - 90, today), type = TransactionType.EXPENSE, noteQuery = "cafe"),
         )
+        // These queries are whole words, so substring (legacy/LIKE) and word-prefix (FTS) agree.
         for (filter in filters) {
             for (limit in listOf(1, 5, 50, PageRequest.MAX_LIMIT)) {
                 val legacy = walk(filter, limit, optimized = false)
-                val sql = walk(filter, limit, optimized = true)
-                assertEquals("filter=$filter limit=$limit", legacy, sql)
+                assertEquals("LIKE filter=$filter limit=$limit", legacy, walk(filter, limit, optimized = true, fts = false))
+                assertEquals("FTS filter=$filter limit=$limit", legacy, walk(filter, limit, optimized = true, fts = true))
             }
         }
         assertTrue("dataset should produce results", walk(TransactionFilter(), 50, optimized = true).isNotEmpty())
     }
 
+    /** O3: typing without diacritics / in any case finds the same rows the exact Vietnamese text finds. */
+    @Test
+    fun ftsIgnoresCaseAndVietnameseDiacritics() = runBlocking {
+        val cases = listOf(
+            "ca phe" to "Cà phê",
+            "CA PHE" to "Cà phê",
+            "do xang" to "Đổ xăng",
+            "di lam" to "đi làm",
+            "dien" to "điện",
+            "TIỀN NHÀ" to "Tiền nhà",
+        )
+        for ((typed, exact) in cases) {
+            val expected = walk(TransactionFilter(noteQuery = exact), PageRequest.MAX_LIMIT, optimized = false)
+            assertTrue("'$exact' should exist in the dataset", expected.first().items.isNotEmpty())
+            assertEquals("typed='$typed'", expected, walk(TransactionFilter(noteQuery = typed), PageRequest.MAX_LIMIT, optimized = true, fts = true))
+        }
+        val nothing = walk(TransactionFilter(noteQuery = "%%%"), 50, optimized = true, fts = true)
+        assertTrue(nothing.single().items.isEmpty())
+    }
+
     /** First 3 pages following the `next` cursor, so keyset pagination is compared too. */
-    private suspend fun walk(filter: TransactionFilter, limit: Int, optimized: Boolean): List<Page<TransactionSummary>> {
+    private suspend fun walk(filter: TransactionFilter, limit: Int, optimized: Boolean, fts: Boolean = true): List<Page<TransactionSummary>> {
         PerfFlags.setOptimizedQueries(context, optimized)
+        PerfFlags.setFtsSearch(context, fts)
         val pages = mutableListOf<Page<TransactionSummary>>()
         var request: PageRequest? = PageRequest(limit)
         while (request != null && pages.size < 3) {

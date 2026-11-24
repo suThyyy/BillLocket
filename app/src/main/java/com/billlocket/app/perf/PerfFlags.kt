@@ -15,15 +15,38 @@ import kotlinx.coroutines.flow.update
 object PerfFlags {
     private const val PREFS = "perf_flags"
     private const val KEY_OPTIMIZED_QUERIES = "optimized_queries"
+    private const val KEY_FTS_SEARCH = "fts_search"
 
     /** O1: `page()` filters/sorts/limits in SQL instead of loading every transaction into memory. */
     @Volatile
     var optimizedQueries: Boolean = true
         private set
 
+    /**
+     * O3: note search uses the FTS4 index (word-prefix, case/diacritic-insensitive) instead of
+     * `LIKE '%..%'`. Only applies when [optimizedQueries] is on (the legacy path never uses SQL).
+     */
+    @Volatile
+    var ftsSearch: Boolean = true
+        private set
+
     fun load(context: Context) {
         optimizedQueries = prefs(context).getBoolean(KEY_OPTIMIZED_QUERIES, true)
+        ftsSearch = prefs(context).getBoolean(KEY_FTS_SEARCH, true)
     }
+
+    fun setFtsSearch(context: Context, enabled: Boolean) {
+        ftsSearch = enabled
+        prefs(context).edit().putBoolean(KEY_FTS_SEARCH, enabled).apply()
+    }
+
+    /** Short label of the active mode, recorded with each [PerfStats] sample. */
+    val modeLabel: String
+        get() = when {
+            !optimizedQueries -> "CŨ"
+            ftsSearch -> "SQL+FTS"
+            else -> "SQL"
+        }
 
     fun setOptimizedQueries(context: Context, enabled: Boolean) {
         optimizedQueries = enabled
@@ -35,7 +58,7 @@ object PerfFlags {
 
 /** Last measured durations, shown by PerfControlActivity / toasts during demos. In-memory only. */
 object PerfStats {
-    data class Sample(val operation: String, val optimized: Boolean, val millis: Long, val rows: Int)
+    data class Sample(val operation: String, val mode: String, val millis: Long, val rows: Int)
 
     private val _recent = MutableStateFlow<List<Sample>>(emptyList())
     val recent: StateFlow<List<Sample>> = _recent
@@ -44,8 +67,8 @@ object PerfStats {
     @Volatile
     var listener: ((Sample) -> Unit)? = null
 
-    fun record(operation: String, optimized: Boolean, millis: Long, rows: Int) {
-        val sample = Sample(operation, optimized, millis, rows)
+    fun record(operation: String, mode: String, millis: Long, rows: Int) {
+        val sample = Sample(operation, mode, millis, rows)
         _recent.update { (listOf(sample) + it).take(MAX) }
         listener?.invoke(sample)
     }
