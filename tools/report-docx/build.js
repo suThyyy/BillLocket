@@ -338,7 +338,8 @@ while (idx < lines.length) {
 
   if (/^<img /.test(line)) {
     const src = /src="([^"]+)"/.exec(line)[1];
-    children.push(image(path.resolve(mdDir, src), 250));
+    const w = Number((/width="(\d+)"/.exec(line) || [])[1] || 280);
+    children.push(image(path.resolve(mdDir, src), w >= 400 ? 600 : 250));
     idx++; continue;
   }
 

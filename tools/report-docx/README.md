@@ -2,14 +2,24 @@
 
 Chuyển `docs/report/BAO-CAO.md` thành `docs/report/BAO-CAO.docx` (và bản PDF xem trước) theo bố cục báo cáo Nhóm 2: khổ Letter, lề 2,54 cm, Times New Roman 13, tiêu đề chương in hoa đậm 18 căn giữa, mục lục và danh mục hình/bảng/đoạn mã tự động có số trang, số trang góc phải dưới.
 
-Yêu cầu: Node.js, Python có Pillow, Microsoft Word (để cập nhật mục lục và xuất PDF).
+Yêu cầu: Node.js, Python có Pillow và matplotlib (`pip install pillow matplotlib`), Microsoft Word (để cập nhật mục lục và xuất PDF).
 
 ```powershell
 cd tools\report-docx
 npm install
 python arch.py arch.png
-node build.js ..\..\docs\report\BAO-CAO.md raw.docx arch.png
+python overview.py ..\..\docs\assets\report\buc-tranh-tong-the.png
+python charts.py ..\..
+node build.js ..\..\docs\report\BAO-CAO.md raw.docx arch.png logo.png
 .\finalize.ps1 -In "$PWD\raw.docx" -OutDocx "$PWD\..\..\docs\report\BAO-CAO.docx" -OutPdf "$PWD\..\..\docs\report\BAO-CAO.pdf"
 ```
 
-Sửa nội dung trong `BAO-CAO.md` rồi chạy lại các lệnh trên; không sửa tay file `.docx` nếu còn định xuất lại. Trang bìa (tên trường, khoa, logo, thành viên) nằm trong hàm `cover()` của `build.js`. Các ô `[cần đo]`, `[Cần bổ sung]` được tô vàng để dễ tìm.
+| Tệp | Vai trò |
+| --- | --- |
+| `build.js` | Chuyển Markdown sang `.docx` (bìa, mục lục, bảng, đoạn mã, công thức, hình) |
+| `finalize.ps1` | Mở bằng Word, cập nhật mục lục/danh mục và số trang, lưu `.docx` và xuất PDF |
+| `charts.py` | Vẽ đồ thị Chương 4 từ số liệu trong `docs/assets/perf` |
+| `overview.py`, `arch.py` | Vẽ sơ đồ bức tranh tổng thể (Hình 1.1) và kiến trúc phân lớp |
+| `logo.png` | Logo Học viện Kỹ thuật Mật mã cho trang bìa (lấy từ báo cáo mẫu) |
+
+Sửa nội dung trong `BAO-CAO.md` rồi chạy lại các lệnh trên; không sửa tay file `.docx` nếu còn định xuất lại. Thông tin trang bìa (giảng viên, nhóm, thành viên) nằm trong hàm `cover()` của `build.js`. Các ô `[cần đo]`, `[Cần bổ sung]` được tô vàng để dễ tìm.
