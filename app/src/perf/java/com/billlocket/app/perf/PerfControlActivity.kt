@@ -49,17 +49,19 @@ import com.billlocket.app.ui.theme.AppTheme
  * adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity --ez optimized false
  * adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity --ez paging false
  * ```
- * The flag is read on every `page()` call, so no restart is needed.
+ * The flag is read on every `page()` call, so no restart is needed (except `--ez deferredStartup`,
+ * read once at process start).
  */
 class PerfControlActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS) || intent.hasExtra(EXTRA_AGGREGATION) || intent.hasExtra(EXTRA_PAGING)) {
+        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS) || intent.hasExtra(EXTRA_AGGREGATION) || intent.hasExtra(EXTRA_PAGING) || intent.hasExtra(EXTRA_DEFERRED_STARTUP)) {
             if (intent.hasExtra(EXTRA_OPTIMIZED)) PerfFlags.setOptimizedQueries(this, intent.getBooleanExtra(EXTRA_OPTIMIZED, true))
             if (intent.hasExtra(EXTRA_FTS)) PerfFlags.setFtsSearch(this, intent.getBooleanExtra(EXTRA_FTS, true))
             if (intent.hasExtra(EXTRA_AGGREGATION)) PerfFlags.setSqlAggregation(this, intent.getBooleanExtra(EXTRA_AGGREGATION, true))
             if (intent.hasExtra(EXTRA_PAGING)) PerfFlags.setPagingSearch(this, intent.getBooleanExtra(EXTRA_PAGING, true))
-            setContentView(TextView(this).apply { text = "PERF_FLAGS mode=${PerfFlags.modeLabel} paging=${PerfFlags.pagingSearch}" })
+            if (intent.hasExtra(EXTRA_DEFERRED_STARTUP)) PerfFlags.setDeferredStartup(this, intent.getBooleanExtra(EXTRA_DEFERRED_STARTUP, true))
+            setContentView(TextView(this).apply { text = "PERF_FLAGS mode=${PerfFlags.modeLabel} paging=${PerfFlags.pagingSearch} deferredStartup=${PerfFlags.deferredStartup}" })
             finish()
             return
         }
@@ -72,6 +74,7 @@ class PerfControlActivity : ComponentActivity() {
         var fts by remember { mutableStateOf(PerfFlags.ftsSearch) }
         var aggregation by remember { mutableStateOf(PerfFlags.sqlAggregation) }
         var paging by remember { mutableStateOf(PerfFlags.pagingSearch) }
+        var deferredStartup by remember { mutableStateOf(PerfFlags.deferredStartup) }
         var toasts by remember { mutableStateOf(PerfToasts.enabled(this)) }
         val samples by PerfStats.recent.collectAsState()
 
@@ -112,6 +115,14 @@ class PerfControlActivity : ComponentActivity() {
                 ) {
                     paging = it
                     PerfFlags.setPagingSearch(this@PerfControlActivity, it)
+                }
+                SwitchRow(
+                    title = if (deferredStartup) "Khởi động: trì hoãn sao lưu" else "Khởi động: cách CŨ",
+                    subtitle = if (deferredStartup) "Chỉ tạo AndroidPortableBackup khi có import dở (buộc dừng app sau khi đổi)" else "Tạo AndroidPortableBackup + phục hồi trong Application.onCreate",
+                    checked = deferredStartup,
+                ) {
+                    deferredStartup = it
+                    PerfFlags.setDeferredStartup(this@PerfControlActivity, it)
                 }
                 SwitchRow("Hiện thời gian bằng toast", "Mỗi lần tải danh sách hiện \"page(): … ms\"", toasts) {
                     toasts = it
@@ -166,6 +177,7 @@ class PerfControlActivity : ComponentActivity() {
         const val EXTRA_FTS = "fts"
         const val EXTRA_AGGREGATION = "aggregation"
         const val EXTRA_PAGING = "paging"
+        const val EXTRA_DEFERRED_STARTUP = "deferredStartup"
     }
 }
 

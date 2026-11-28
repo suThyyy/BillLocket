@@ -7,6 +7,7 @@ plugins {
     // id("kotlin-kapt")
     id("com.google.dagger.hilt.android")
     alias(libs.plugins.secrets.gradle.plugin)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 android {
@@ -29,7 +30,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -48,6 +50,11 @@ android {
         // Shared perf tooling (dataset generator + seed activity); never part of release.
         getByName("debug").java.srcDir("src/perf/java")
         getByName("benchmark").java.srcDir("src/perf/java")
+        // Baseline Profile generation runs on the plugin's non-minified copy of release; it needs the seeder.
+        maybeCreate("nonMinifiedRelease").apply {
+            java.srcDir("src/perf/java")
+            manifest.srcFile("src/benchmark/AndroidManifest.xml")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -102,6 +109,8 @@ dependencies {
     implementation(libs.androidx.tracing.ktx)
     implementation(libs.androidx.paging.runtime)
     implementation(libs.androidx.paging.compose)
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.exifinterface)
@@ -138,6 +147,12 @@ dependencies {
     // debug libraries
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+}
+
+baselineProfile {
+    mergeIntoMain = true
+    // Generation needs a device; never run it implicitly from assembleRelease.
+    automaticGenerationDuringBuild = false
 }
 
 secrets {

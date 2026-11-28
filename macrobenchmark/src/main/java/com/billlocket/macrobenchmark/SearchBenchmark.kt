@@ -1,5 +1,6 @@
 package com.billlocket.macrobenchmark
 
+import com.billlocket.macrobenchmark.Perf.launchHome
 import androidx.benchmark.macro.ExperimentalMetricApi
 import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.MemoryUsageMetric
@@ -31,7 +32,7 @@ class SearchBenchmark {
         iterations = Perf.iterations,
         setupBlock = {
             killProcess()
-            startActivityAndWait()
+            launchHome()
             waitForHome()
             openSearch()
             // Start from an empty result list so the measured block can wait for *new* matches.
@@ -62,7 +63,7 @@ class SearchBenchmark {
         iterations = Perf.iterations,
         setupBlock = {
             killProcess()
-            startActivityAndWait()
+            launchHome()
             waitForHome()
             openSearch()
         },
