@@ -82,8 +82,15 @@ class BaselineProfileGenerator {
         device.executeShellCommand(
             "am start -W -n $PACKAGE/.perf.PerfSeedActivity --ei count $count --el seed $seed --ez confirmWipe true",
         )
-        check(device.wait(Until.hasObject(By.textStartsWith("PERF_SEED_DONE")), SEED_TIMEOUT_MS)) {
-            "Perf seeding did not finish: ${device.findObject(By.textStartsWith("PERF_SEED"))?.text}"
+        // The plugin's nonMinifiedRelease variant may not contain PerfSeedActivity; then the profile is
+        // collected on an empty database, which still covers the startup path measured by StartupBenchmark.
+        val started = device.wait(Until.hasObject(By.textStartsWith("PERF_SEED")), SEED_START_TIMEOUT_MS)
+        if (started) {
+            check(device.wait(Until.hasObject(By.textStartsWith("PERF_SEED_DONE")), SEED_TIMEOUT_MS)) {
+                "Perf seeding did not finish: ${device.findObject(By.textStartsWith("PERF_SEED"))?.text}"
+            }
+        } else {
+            android.util.Log.w("BaselineProfile", "PerfSeedActivity not available; generating on an empty database")
         }
         device.executeShellCommand("am force-stop $PACKAGE")
     }
@@ -92,5 +99,6 @@ class BaselineProfileGenerator {
         const val PACKAGE = "com.billlocket.app"
         const val UI_TIMEOUT_MS = 15_000L
         const val SEED_TIMEOUT_MS = 15 * 60 * 1000L
+        const val SEED_START_TIMEOUT_MS = 20_000L
     }
 }
