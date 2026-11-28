@@ -12,6 +12,8 @@ param(
     [string]$Fts = 'true',
     [string]$Aggregation = 'true',
     [string]$Paging = 'true',
+    [string]$Deferred = 'true',
+    [switch]$NoMinify,
     [string]$Class = '',
     [switch]$SkipInstall
 )
@@ -22,13 +24,14 @@ if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk
 $env:JAVA_HOME = 'C:\Program Files\Java\jdk-17'
 $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
 
-if (-not $SkipInstall) { .\gradlew.bat :app:installBenchmark; if ($LASTEXITCODE -ne 0) { throw 'installBenchmark failed' } }
+$extra = @(); if ($NoMinify) { $extra += '-PperfNoMinify=true' }
+if (-not $SkipInstall) { .\gradlew.bat :app:installBenchmark @extra; if ($LASTEXITCODE -ne 0) { throw 'installBenchmark failed' } }
 
-& $adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity --ez optimized $Optimized --ez fts $Fts --ez aggregation $Aggregation --ez paging $Paging | Out-Null
+& $adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity --ez optimized $Optimized --ez fts $Fts --ez aggregation $Aggregation --ez paging $Paging --ez deferredStartup $Deferred | Out-Null
 Start-Sleep -Seconds 2
 & $adb logcat -d -s PerfFlags:I | Select-Object -Last 3
 
-$gradleArgs = @(
+$gradleArgs = $extra + @(
     ':macrobenchmark:connectedBenchmarkAndroidTest',
     '-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true',
     "-Pandroid.testInstrumentationRunnerArguments.perfCount=$Count",
@@ -37,6 +40,8 @@ $gradleArgs = @(
     '-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED'
 )
 if ($Class) { $gradleArgs += "-Pandroid.testInstrumentationRunnerArguments.class=$Class" }
+$outRoot = 'macrobenchmark\build\outputs\connected_android_test_additional_output'
+if (Test-Path $outRoot) { Remove-Item -Recurse -Force $outRoot }
 .\gradlew.bat @gradleArgs
 $status = $LASTEXITCODE
 
@@ -44,5 +49,5 @@ $src = Get-ChildItem 'macrobenchmark\build\outputs\connected_android_test_additi
 $dst = Join-Path $root "docs\assets\perf\final-emulator-api34\$OutName"
 New-Item -ItemType Directory -Force $dst | Out-Null
 Get-ChildItem $src.FullName -Filter *.json | Copy-Item -Destination $dst
-"flags: optimized=$Optimized fts=$Fts aggregation=$Aggregation paging=$Paging count=$Count iterations=$Iterations compilation=$Compilation gradleExit=$status" | Out-File -Encoding utf8 (Join-Path $dst 'config.txt')
+"flags: optimized=$Optimized fts=$Fts aggregation=$Aggregation paging=$Paging deferredStartup=$Deferred noMinify=$NoMinify count=$Count iterations=$Iterations compilation=$Compilation gradleExit=$status" | Out-File -Encoding utf8 (Join-Path $dst 'config.txt')
 Write-Output "saved to $dst (gradle exit $status)"

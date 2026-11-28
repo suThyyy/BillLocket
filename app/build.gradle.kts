@@ -30,8 +30,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // -PperfNoMinify=true builds release/benchmark without R8 to measure its contribution.
+            val minify = !project.hasProperty("perfNoMinify")
+            isMinifyEnabled = minify
+            isShrinkResources = minify
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
