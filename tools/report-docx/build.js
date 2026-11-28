@@ -8,7 +8,7 @@ const {
   ExternalHyperlink, ShadingType, PageBreak, VerticalAlign, TableLayoutType,
 } = d;
 
-const [, , mdPath, outPath, archPng] = process.argv;
+const [, , mdPath, outPath, archPng, logoPng] = process.argv;
 const mdDir = path.dirname(mdPath);
 const lines = fs.readFileSync(mdPath, 'utf8').replace(/\r/g, '').split('\n');
 
@@ -250,26 +250,24 @@ function cover() {
     children: [new TextRun({ text, font: FONT, size: 26, bold: true, highlight: hl ? HL : undefined })],
   });
   return [
-    C('[TÊN TRƯỜNG]', 26, { before: 600, hl: true }),
-    C('[TÊN KHOA]', 26, { after: 400, hl: true }),
-    new Paragraph({
-      alignment: AlignmentType.CENTER, spacing: { before: 200, after: 600 },
-      border: { top: cellBorder, bottom: cellBorder, left: cellBorder, right: cellBorder },
-      indent: { left: 3600, right: 3600 },
-      children: [new TextRun({ text: '[Logo trường]', font: FONT, size: 24, italics: true, highlight: HL }), new TextRun({ break: 3 })],
-    }),
+    C('HỌC VIỆN KỸ THUẬT MẬT MÃ', 26, { before: 600 }),
+    C('KHOA CÔNG NGHỆ THÔNG TIN', 26, { after: 360 }),
+    ...(logoPng ? [new Paragraph({
+      alignment: AlignmentType.CENTER, spacing: { after: 360 },
+      children: [new ImageRun({ type: 'png', data: fs.readFileSync(logoPng), transformation: { width: 190, height: Math.round(190 * pngSize(logoPng).h / pngSize(logoPng).w) } })],
+    })] : []),
     C('BÁO CÁO MÔN HỌC', 26, { before: 400 }),
     C('TỐI ƯU PHẦN MỀM ỨNG DỤNG DI ĐỘNG', 26),
     C('Đề tài:', 26, { after: 240 }),
     C('KHẢO SÁT VÀ TỐI ƯU HIỆU NĂNG ỨNG DỤNG QUẢN LÝ CHI TIÊU OFFLINE-FIRST BILLLOCKET KHI QUY MÔ DỮ LIỆU TĂNG CAO', 26, { after: 240 }),
     L('Giảng viên hướng dẫn:'),
-    L('[Học hàm, họ tên giảng viên]', true),
+    L('ThS. Lê Bá Cường'),
     L('Sinh viên thực hiện: [Nhóm] – Lớp L03', true),
     L('[Họ tên thành viên 1 – MSSV]', true),
     L('[Họ tên thành viên 2 – MSSV]', true),
     L('[Họ tên thành viên 3 – MSSV]', true),
     L('[Họ tên thành viên 4 – MSSV]', true),
-    C('[Địa điểm], 2026', 28, { before: 480, hl: true }),
+    C('Hà Nội, 2026', 28, { before: 480 }),
   ];
 }
 

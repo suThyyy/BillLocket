@@ -79,6 +79,7 @@
 - **Hình 3.2.** Màn hình Tìm kiếm hiển thị kết quả tại D3 (50.000 giao dịch) sau khi tối ưu truy vấn SQL
 - **Hình 4.1.** Thời gian `repo.page(all, 50)` theo số giao dịch N: bản cũ tăng theo N, bản SQL + keyset gần như không đổi
 - **Hình 4.2.** Thời gian tải mỗi trang của màn Tìm kiếm với Paging 3 và `PagingSource` keyset theo độ sâu trang
+- **Hình 4.3.** Thời gian tìm kiếm và heap đỉnh qua các bước tối ưu lũy tiến R0–R4
 
 ---
 
@@ -101,15 +102,10 @@
 - **Bảng 4.3.** Danh sách kịch bản đo hiệu năng S1–S9
 - **Bảng 4.4.** Công cụ đo và loại build tương ứng cho từng chỉ số
 - **Bảng 4.5.** Kết quả đo S8 (thời gian truy vấn thuần DAO/Repository) trên Emulator API 37 theo quy mô D1–D3
-
-<div align="center">
-<img src="../assets/report/do-thi-page-theo-n.png" width="600" alt="Thời gian page theo số giao dịch, cũ và mới" />
-</div>
-
-*Hình 4.1. Thời gian `repo.page(all, 50)` theo số giao dịch N: bản cũ tăng theo N, bản SQL + keyset gần như không đổi (trung vị S8, emulator)*
 - **Bảng 4.6.** Kết quả Macrobenchmark trạng thái baseline trên Emulator API 37 theo quy mô D1–D3
-- **Bảng 4.7.** Bảng A — Đối sánh trước/sau theo mức dữ liệu D1–D3 trên thiết bị thật (trung vị)
-- **Bảng 4.8.** Bảng B — Đóng góp lũy tiến của từng kỹ thuật tối ưu tại D2 trên thiết bị thật
+- **Bảng 4.7.** Bảng B trên emulator — đóng góp lũy tiến của từng kỹ thuật tại D1
+- **Bảng 4.8.** Bảng A — Đối sánh trước/sau theo mức dữ liệu D1–D3 trên thiết bị thật (trung vị)
+- **Bảng 4.9.** Bảng B — Đóng góp lũy tiến của từng kỹ thuật tối ưu tại D2 trên thiết bị thật
 
 ---
 
@@ -1213,6 +1209,12 @@ Nguồn dữ liệu: `docs/assets/perf/o4-emulator-api37/s8-repository-timing.tx
 
 *Bảng 4.5. Kết quả đo S8 (thời gian truy vấn thuần DAO/Repository) trên Emulator API 37 theo quy mô D1–D3 (nguồn: `docs/assets/perf/o4-emulator-api37/s8-repository-timing.txt`)*
 
+<div align="center">
+<img src="../assets/report/do-thi-page-theo-n.png" width="600" alt="Thời gian page theo số giao dịch, cũ và mới" />
+</div>
+
+*Hình 4.1. Thời gian `repo.page(all, 50)` theo số giao dịch N: bản cũ tăng theo N, bản SQL + keyset gần như không đổi (trung vị S8, emulator)*
+
 **Phân tích đáng chú ý từ Bảng 4.5:**
 1. **Đường cong độ phức tạp khớp sát lý thuyết Chương 2:** Đường thời gian của `repo.page(all, 50)[old]` tăng gần như tuyến tính (thậm chí siêu tuyến tính do GC và sắp xếp) từ 89,54 ms (1k) → 612,18 ms (10k) → 5.120,86 ms (50k), khớp với công thức (2.4). Sau khi chuyển sang SQL + Keyset (`[sql]`), đường thời gian gần như phẳng ở mức 7,13–8,82 ms bất kể $N$ tăng 50 lần, khớp với công thức (2.5) và (2.7).
 2. **Đánh đổi giữa `LIKE` và `FTS4` theo độ phổ biến từ khóa:** Với từ khóa xuất hiện dày đặc (`"cafe"`), `LIKE` đi ngược theo chỉ mục `occurred_at` tìm đủ 200 dòng ngay ở phần đầu bảng nên đạt 14,89 ms, nhỉnh hơn FTS4 (21,42 ms, do FTS4 trả về toàn bộ tập ID khớp `"cafe*"` rồi mới tra khóa chính và sắp xếp). Ngược lại, khi từ khóa hiếm (`"netflix"`) hoặc không tồn tại (`"xyzabc"`), `LIKE` phải quét sâu hoặc quét toàn bộ 50.000 dòng (42,19 ms), còn FTS4 giữ ổn định ở 7,19–15,31 ms nhờ chỉ mục đảo (công thức 2.8), đồng thời mang lại tính năng tìm kiếm tiếng Việt không dấu chính xác.
@@ -1253,7 +1255,35 @@ Nguồn dữ liệu: `docs/assets/perf/baseline-emulator-api37/macro-n1000.json`
 - Tương tự, ở kịch bản `tabs` tại D3, thao tác chuyển tab diễn ra nhanh hơn thời gian `page()` cũ hoàn thành (> 5 giây), khiến lát cắt `perf.page` bị hủy giữa chừng.
 - Giá trị tuyệt đối của `frameDurationCpuMs` trên emulator x86_64 cao hơn nhiều lần so với máy thật do dựng hình qua tầng giả lập đồ họa máy chủ.
 
-<!-- MUC_4_2_3 -->
+#### 4.2.3. Đóng góp lũy tiến của từng kỹ thuật trên emulator (Bảng B, D1)
+
+Bảng 4.7 đo lại toàn bộ bộ Macrobenchmark sau khi hợp nhất cả 4 nhóm kỹ thuật, theo năm bước nối tiếp nhau; mỗi bước chỉ khác bước trước đúng một thay đổi (bật cờ `PerfFlags`, bật R8 qua `-PperfNoMinify`, hoặc chế độ biên dịch). Mỗi bước cài lại ứng dụng sạch và chạy 5 lần lặp ở `CompilationMode.None` (R4 dùng `Partial(BaselineProfileMode.Require)`). Do giới hạn bộ nhớ của AVD (mục 4.4), bảng đo ở D1 (1.000 giao dịch). Số liệu gốc: `docs/assets/perf/final-emulator-api34/tableB-R*/`; bảng được sinh tự động bằng `tools/report-docx/table_b.py`.
+
+| Bước (D1 = 1.000 giao dịch) | TTID lạnh, ms (min–max; số lần hợp lệ) | TTFD lạnh, ms (min–max; số lần hợp lệ) | TTFD ấm, ms (min–max; số lần hợp lệ) | Tìm kiếm `perf.page`, ms | Heap đỉnh khi tìm kiếm, MB | Frame CPU P90 cuộn Home, ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| R0 — Baseline (tắt mọi cờ, chưa R8, khởi tạo đồng bộ) | 989 (904–1.074; n=2) | 2.432 (2.316–2.548; n=2) | 1.256 (1.137–1.867; n=4) | 77 | 47,2 | 42,8 |
+| R1 — + Nhóm 1–3 (SQL/keyset, FTS4, tổng hợp SQL + `distinctUntilChanged`, Paging 3) | 1.228 (926–1.701; n=4) | 1.735 (1.579–2.257; n=4) | 815 (737–1.267; n=4) | 17 | 22,4 | 33,5 |
+| R2 — + R8 | 1.805 (1.800–1.810; n=2) | 2.266 (2.211–2.320; n=2) | 1.041 (931–1.091; n=4) | 10 | 16,4 | 65,5 |
+| R3 — + Khởi tạo trì hoãn `AndroidPortableBackup` | 1.797 (1.464–2.130; n=2) | 2.915 (2.779–3.052; n=2) | 2.216 (2.045–18.022; n=4) | 11 | 16,2 | 149,9 |
+| R4 — + Baseline Profile (`perfCompilation=baseline`) | — | — | 4.329 (4.007–4.974; n=3) | 9 | 10,2 | 508,3 |
+
+*Bảng 4.7. Bảng B trên emulator — đóng góp lũy tiến của từng kỹ thuật tại D1 (trung vị; trong ngoặc là khoảng min–max và số lần đo hợp lệ)*
+
+<div align="center">
+<img src="../assets/report/do-thi-bang-b-tim-kiem.png" width="620" alt="Thời gian tìm kiếm và heap qua các bước tối ưu" />
+</div>
+
+*Hình 4.3. Thời gian tìm kiếm và heap đỉnh qua các bước tối ưu lũy tiến R0–R4 (emulator API 34, D1)*
+
+**Kết luận rút ra được:**
+
+1. **Nhóm kỹ thuật 1–3 có tác dụng rõ và ổn định ở mức giao diện.** Từ R0 sang R1, thời gian truy vấn khi tìm kiếm giảm từ 77 ms xuống 17 ms (−78%) và heap đỉnh khi tìm kiếm giảm khoảng một nửa (47,2 → 22,4 MB). TTFD khởi động lạnh giảm từ 2.432 ms xuống 1.735 ms, khớp với việc `page()` không còn nạp toàn bộ bảng trong lúc Home tải dữ liệu.
+2. **Heap tiếp tục giảm qua các bước sau** (16,4 MB ở R2, 10,2 MB ở R4) và thời gian tìm kiếm giữ ở 9–11 ms. Hai chỉ số này dao động ít giữa các lần đo nên đủ tin cậy để so sánh.
+3. **Chưa kết luận được tác động của R8 (R2), khởi tạo trì hoãn (R3) và Baseline Profile (R4) lên thời gian khởi động.** Ở các bước này emulator chỉ ghi nhận được 2 lần khởi động lạnh hợp lệ trên 5, khoảng min–max của các bước chồng lấn nhau (ví dụ TTID ở R1 dao động 926–1.701 ms) và có lần đo bất thường (TTFD ấm 18.022 ms ở R3). Ở R4, Macrobenchmark không ghi nhận được TTID/TTFD khởi động lạnh, và TTFD ấm tăng lên 4.329 ms — trái với kỳ vọng lý thuyết và trùng lúc máy chủ chạy nhiều tiến trình khác. Nhóm **không** dùng các con số khởi động này để kết luận R8, khởi tạo trì hoãn hay Baseline Profile làm app nhanh hơn hoặc chậm hơn; phép đo quyết định là Bảng B trên thiết bị thật (mục 4.3.2).
+4. **Frame time cuộn Home trên emulator không phản ánh độ mượt thật** (P90 tăng từ 42,8 ms lên hàng trăm ms ở các bước sau), vì dựng hình đi qua GPU giả lập dùng chung với máy chủ; cột này chỉ để tham khảo.
+
+Baseline Profile đã được sinh (`app/src/main/generated/baselineProfiles/baseline-prof.txt`, 23.614 dòng) và đóng gói vào bản release. Do biến thể `nonMinifiedRelease` mà plugin dùng để sinh profile không chứa `PerfSeedActivity`, profile được thu trên cơ sở dữ liệu rỗng: luồng khởi động, Home, Tìm kiếm và Thống kê được ghi lại, nhưng phần hiển thị danh sách có dữ liệu chưa được bao phủ đầy đủ (ghi ở mục 4.4).
+
 
 ---
 
@@ -1277,7 +1307,7 @@ Hai bảng dưới đây là cấu trúc báo cáo chính thức trên thiết b
 | — | TOTAL PSS / Java Heap đỉnh (MB) | `[cần đo]` | `[cần đo]` | `[cần đo]` | `[cần đo]` | `[cần đo]` | `[cần đo]` | `[cần đo]` |
 | S9 | Kích thước APK `benchmark` (MB) | `[cần đo]` | `[cần đo]` | `[cần đo]` | `[cần đo]` | `[cần đo]` | `[cần đo]` | `[cần đo]` |
 
-*Bảng 4.7. Bảng A — Đối sánh trước/sau theo mức dữ liệu D1–D3 trên thiết bị thật (trung vị)*
+*Bảng 4.8. Bảng A — Đối sánh trước/sau theo mức dữ liệu D1–D3 trên thiết bị thật (trung vị)*
 <!-- TODO lead: điền số liệu máy thật (3 phiên × 10 lần lặp) theo HUONG-DAN-DO.md -->
 
 #### 4.3.2. Tách đóng góp lũy tiến từng kỹ thuật tại D2 (Bảng B)
@@ -1294,7 +1324,7 @@ Nhờ cơ chế `PerfFlags` và tham số `perfCompilation` của Macrobenchmark
 | + Nhóm 4a & 4b: Khởi tạo trì hoãn `AndroidPortableBackup` + R8 | `[cần đo]` | `[cần đo]` | `[cần đo]` | `[cần đo]` | `[cần đo]` |
 | + Nhóm 4c: Baseline Profile (`perfCompilation=baseline`) | `[cần đo]` | `[cần đo]` | `[cần đo]` | `[cần đo]` | `[cần đo]` |
 
-*Bảng 4.8. Bảng B — Đóng góp lũy tiến của từng kỹ thuật tối ưu tại D2 trên thiết bị thật*
+*Bảng 4.9. Bảng B — Đóng góp lũy tiến của từng kỹ thuật tối ưu tại D2 trên thiết bị thật*
 <!-- TODO lead: điền số liệu tách đóng góp từng bước bằng PerfFlags + perfCompilation sau khi hoàn tất đo -->
 
 ---
@@ -1311,7 +1341,8 @@ Nhờ cơ chế `PerfFlags` và tham số `perfCompilation` của Macrobenchmark
 2. **Thay đổi ngữ nghĩa tìm kiếm chuỗi con giữa từ:** Khi bật FTS4 (`SearchText.matchQuery`), tìm kiếm hoạt động theo tiền tố từng từ (ví dụ `"ca ph"` khớp `"Cà phê sữa"`), không còn khớp chuỗi con nằm giữa từ (như `"afe"` trong `"cafe"`). Đây là sự đánh đổi tiêu chuẩn của chỉ mục đảo để đổi lấy tốc độ $O(\log V + m)$ và hỗ trợ tiếng Việt không dấu.
 3. **Đặc thù dữ liệu ảnh mô phỏng:** `PerfDatasetGenerator` sử dụng hard link từ 12 ảnh JPEG mẫu `1080 × 1440 px` để tránh chiếm hàng chục GB bộ nhớ máy thử nghiệm; do đó mức áp lực phân mảnh ổ đĩa và page cache của hệ điều hành sẽ nhẹ hơn so với 30.000 tệp ảnh hoàn toàn độc lập ngoài thực tế, dù bước giải mã Bitmap của Coil vẫn thực thi đầy đủ cho từng URI.
 4. **Lịch sử commit thực tế:** Commit `4a56658` trên nhánh phát triển gộp chung phần tối ưu lịch tháng (O4) với một số thay đổi tính năng khác; vì nhánh đã được đẩy lên kho chung nên nhóm không viết lại lịch sử mà dùng `PerfFlags` để cô lập tác động khi đo.
-5. **Phạm vi R8:** Sau R8, khoảng 47 MiB còn lại của APK chủ yếu là thư viện native (`.so` của ML Kit và CameraX) nằm ngoài phạm vi thu gọn của R8; giảm tiếp cần tách ML Kit thành tính năng tải theo yêu cầu hoặc dùng App Bundle theo ABI.
+5. **Baseline Profile thu trên dữ liệu rỗng:** biến thể `nonMinifiedRelease` do plugin `androidx.baselineprofile` tạo không nhận cấu hình source set bổ sung, nên không có `PerfSeedActivity`; profile được thu với cơ sở dữ liệu rỗng và cần sinh lại trên thiết bị thật có dữ liệu khi khắc phục được cấu hình này.
+6. **Phạm vi R8:** Sau R8, khoảng 47 MiB còn lại của APK chủ yếu là thư viện native (`.so` của ML Kit và CameraX) nằm ngoài phạm vi thu gọn của R8; giảm tiếp cần tách ML Kit thành tính năng tải theo yêu cầu hoặc dùng App Bundle theo ABI.
 
 ---
 

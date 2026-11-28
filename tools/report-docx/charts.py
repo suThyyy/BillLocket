@@ -67,28 +67,25 @@ def median_metric(path, bench, metric):
 
 def chart_table_b():
     steps = [('tableB-R0-baseline', 'R0\nBaseline'), ('tableB-R1-nhom123', 'R1\n+ Nhóm 1–3'), ('tableB-R2-r8', 'R2\n+ R8'),
-             ('tableB-R3-lazyinit', 'R3\n+ Trì hoãn'), ('tableB-R4-baselineprofile', 'R4\n+ Baseline Profile')]
-    labels, ttid, ttfd = [], [], []
+             ('tableB-R3-lazyinit', 'R3\n+ Trì hoãn'), ('tableB-R4-baselineprofile', 'R4\n+ Baseline\nProfile')]
+    labels, page, heap = [], [], []
     for d, label in steps:
         f = os.path.join(perf, 'final-emulator-api34', d, 'com.billlocket.macrobenchmark-benchmarkData.json')
         if not os.path.exists(f):
             continue
-        a, b = median_metric(f, 'startup[COLD]', 'timeToInitialDisplayMs'), median_metric(f, 'startup[COLD]', 'timeToFullDisplayMs')
+        a, b = median_metric(f, 'searchQuery', 'perf.pageSumMs'), median_metric(f, 'searchQuery', 'memoryHeapSizeMaxKb')
         if a is None or b is None:
             continue
-        labels.append(label); ttid.append(a); ttfd.append(b)
-    if len(labels) < 2:
-        print('table B: not enough data'); return
-    fig, ax = plt.subplots(figsize=(6.4, 3.6), dpi=200)
-    xs = range(len(labels)); w = 0.38
-    ax.bar([x - w / 2 for x in xs], ttid, w, color='#c8d8ee', label='TTID')
-    ax.bar([x + w / 2 for x in xs], ttfd, w, color=BLUE, label='TTFD')
-    for x, (a, b) in enumerate(zip(ttid, ttfd)):
-        ax.text(x - w / 2, a + 30, f'{a:,.0f}'.replace(',', '.'), ha='center', fontsize=9)
-        ax.text(x + w / 2, b + 30, f'{b:,.0f}'.replace(',', '.'), ha='center', fontsize=9)
-    ax.set_xticks(list(xs)); ax.set_xticklabels(labels, fontsize=10)
-    ax.set_ylabel('Khởi động lạnh, ms (trung vị)'); ax.grid(axis='y', color='#e5e5e5'); ax.legend(frameon=False)
-    fig.tight_layout(); fig.savefig(os.path.join(out, 'do-thi-bang-b-khoi-dong.png')); plt.close(fig)
+        labels.append(label); page.append(a); heap.append(b / 1024)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6.6, 3.4), dpi=200)
+    for ax, vals, title, unit, color in [(ax1, page, 'Thời gian tìm kiếm perf.page', 'ms', BLUE), (ax2, heap, 'Heap đỉnh khi tìm kiếm', 'MB', '#5b8bd0')]:
+        xs = range(len(labels))
+        ax.bar(xs, vals, 0.6, color=[GREY] + [color] * (len(vals) - 1))
+        for x, v in zip(xs, vals):
+            ax.text(x, v * 1.02, f'{v:.0f}' if unit == 'ms' else f'{v:.1f}'.replace('.', ','), ha='center', fontsize=9)
+        ax.set_xticks(list(xs)); ax.set_xticklabels(labels, fontsize=8)
+        ax.set_title(f'{title} ({unit})', fontsize=11); ax.grid(axis='y', color='#e5e5e5')
+    fig.tight_layout(); fig.savefig(os.path.join(out, 'do-thi-bang-b-tim-kiem.png')); plt.close(fig)
 
 
 chart_page_vs_n(); chart_paging(); chart_table_b()
