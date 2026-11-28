@@ -1,0 +1,1 @@
+﻿flags: optimized=false fts=false aggregation=false paging=false deferredStartup=false noMinify=True count=1000 iterations=5 compilation=none gradleExit=0
