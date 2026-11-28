@@ -1060,14 +1060,14 @@ Trong quá trình triển khai song song và vận hành đo lường trên emul
 
 Do quá trình phát triển và tích hợp hiện tại chạy trên môi trường máy trạm không gắn sẵn thiết bị vật lý, toàn bộ số liệu sơ bộ đã thu thập đến thời điểm hiện tại được đo trên máy ảo Android (**Emulator `Pixel_8_Pro`**). Số liệu đánh giá chính thức cuối cùng (Bảng A và Bảng B) sẽ được thực hiện trên thiết bị Android thật theo đúng quy trình trong `docs/report/HUONG-DAN-DO.md`.
 
-| Thông số | Môi trường phát triển (đã đo sơ bộ) | Thiết bị Android thật (đo chính thức) |
-| --- | --- | --- |
-| Thiết bị / AVD | Emulator `Pixel_8_Pro` (`emu64xa16k` / `sdk_gphone16k_x86_64`) | `[cần đo]` |
-| CPU / SoC & GPU | 4 vCPU x86_64 (`cpuMaxFreqHz` báo cáo 2000, giả lập) | `[cần đo]` |
-| RAM | 3.915 MB (~4 GB, `4.104.695.808 byte`) | `[cần đo]` |
-| Hệ điều hành | Android API 37 (`CE2A.260420.019`, `userdebug`) | `[cần đo]` |
-| Tần số quét màn hình | 60 Hz (mô phỏng) | `[cần đo]` |
-| Lưu ý đo lường | Chỉ dùng kiểm chứng hạ tầng, so sánh tương đối và độ tăng theo $N$; không dùng làm số khởi động/FPS chính thức | Số liệu chính thức cho Bảng A và Bảng B |
+| Thông số | Emulator đợt đầu (S8, baseline) | Emulator đợt cuối (EQP, N7, Flow, Paging, Bảng B) | Thiết bị Android thật (đo chính thức) |
+| --- | --- | --- | --- |
+| Thiết bị / AVD | Emulator `Pixel_8_Pro` (`emu64xa16k` / `sdk_gphone16k_x86_64`) | AVD `Pixel_8_Pro` (`google_apis_playstore`, x86_64) | `[cần đo]` |
+| CPU / SoC & GPU | 4 vCPU x86_64 (`cpuMaxFreqHz` báo cáo 2000, giả lập) | 4 vCPU x86_64, GPU giả lập (`hw.gpu.mode=auto`) | `[cần đo]` |
+| RAM | 3.915 MB (~4 GB, `4.104.695.808 byte`) | 2.048 MB; phân vùng dữ liệu 6 GB | `[cần đo]` |
+| Hệ điều hành | Android API 37 (`CE2A.260420.019`, `userdebug`) | Android 14 (API 34) | `[cần đo]` |
+| Tần số quét màn hình | 60 Hz (mô phỏng) | 60 Hz (mô phỏng) | `[cần đo]` |
+| Lưu ý đo lường | Kiểm chứng hạ tầng, so sánh tương đối và độ tăng theo $N$ | So sánh tương đối giữa các cấu hình; Macrobenchmark chỉ chạy được D1 | Số liệu chính thức cho Bảng A và Bảng B |
 
 *Bảng 4.1. Thông số môi trường và thiết bị thử nghiệm*
 <!-- TODO lead: điền thông số máy thật sau khi nhóm chạy đo chính thức -->
@@ -1195,7 +1195,7 @@ Nguồn dữ liệu: `docs/assets/perf/baseline-emulator-api37/macro-n1000.json`
 - Tương tự, ở kịch bản `tabs` tại D3, thao tác chuyển tab diễn ra nhanh hơn thời gian `page()` cũ hoàn thành (> 5 giây), khiến lát cắt `perf.page` bị hủy giữa chừng.
 - Giá trị tuyệt đối của `frameDurationCpuMs` trên emulator x86_64 cao hơn nhiều lần so với máy thật do dựng hình qua tầng giả lập đồ họa máy chủ.
 
-<!-- TODO lead: sau khi merge W1, W2, W3, chạy lại full suite Macrobenchmark trên Emulator để so sánh Before/After tạm thời (hoặc thay bằng số liệu máy thật ở mục 4.3) -->
+<!-- MUC_4_2_3 -->
 
 ---
 
@@ -1249,11 +1249,11 @@ Nhờ cơ chế `PerfFlags` và tham số `perfCompilation` của Macrobenchmark
 - Việc tích hợp `PerfFlags` giúp tái lập demo trước/sau trực tiếp trên một máy thật duy nhất mà không cần cài đi cài lại nhiều phiên bản APK.
 
 **Các hạn chế đã ghi nhận:**
-1. **Môi trường số liệu hiện tại:** Toàn bộ số liệu định lượng đã có ở thời điểm bản nháp này được đo trên Emulator `Pixel_8_Pro` (API 37), và phép đo S8 chạy trên build `debug` nên chỉ phản ánh chính xác mức cải thiện tương đối và quy luật tăng theo $N$, chưa thay thế được phép đo trên thiết bị thật cho TTID/TTFD và frame time.
+1. **Môi trường số liệu hiện tại:** Toàn bộ số liệu định lượng trong báo cáo được đo trên emulator: S8 và Macrobenchmark baseline đợt đầu trên ảnh API 37, đợt đo cuối (EQP, N7, bộ đếm Flow, Paging, Bảng B lũy tiến) trên AVD `Pixel_8_Pro` API 34 x86_64. Phân vùng dữ liệu 6 GB của AVD chỉ đủ cho bộ D1 khi chạy Macrobenchmark (bộ D2 chiếm khoảng 0,85 GB ảnh, D3 khoảng 4,5 GB), nên Bảng B lũy tiến trên emulator được đo ở D1; quy luật tăng theo $N$ (1k/10k/50k) lấy từ các phép đo S8, `SearchPagingTimingTest` và N7 chạy trên cơ sở dữ liệu trong bộ nhớ. Emulator dùng chung CPU, RAM và GPU giả lập với máy chủ nên TTID/TTFD và frame time chỉ có giá trị so sánh tương đối giữa các cấu hình; Bảng A và Bảng B chính thức (mục 4.3) cần đo trên thiết bị thật theo `HUONG-DAN-DO.md`.
 2. **Thay đổi ngữ nghĩa tìm kiếm chuỗi con giữa từ:** Khi bật FTS4 (`SearchText.matchQuery`), tìm kiếm hoạt động theo tiền tố từng từ (ví dụ `"ca ph"` khớp `"Cà phê sữa"`), không còn khớp chuỗi con nằm giữa từ (như `"afe"` trong `"cafe"`). Đây là sự đánh đổi tiêu chuẩn của chỉ mục đảo để đổi lấy tốc độ $O(\log V + m)$ và hỗ trợ tiếng Việt không dấu.
 3. **Đặc thù dữ liệu ảnh mô phỏng:** `PerfDatasetGenerator` sử dụng hard link từ 12 ảnh JPEG mẫu `1080 × 1440 px` để tránh chiếm hàng chục GB bộ nhớ máy thử nghiệm; do đó mức áp lực phân mảnh ổ đĩa và page cache của hệ điều hành sẽ nhẹ hơn so với 30.000 tệp ảnh hoàn toàn độc lập ngoài thực tế, dù bước giải mã Bitmap của Coil vẫn thực thi đầy đủ cho từng URI.
 4. **Lịch sử commit thực tế:** Commit `4a56658` trên nhánh phát triển gộp chung phần tối ưu lịch tháng (O4) với một số thay đổi tính năng khác; vì nhánh đã được đẩy lên kho chung nên nhóm không viết lại lịch sử mà dùng `PerfFlags` để cô lập tác động khi đo.
-5. **Các hạng mục đang hoàn thiện tích hợp:** Nhóm kỹ thuật Paging 3 cho Tìm kiếm, ổn định Compose, H4/H5/H7, bộ đếm Flow, `EXPLAIN QUERY PLAN`, R8, Baseline Profile và trì hoãn `AndroidPortableBackup` đang được triển khai song song và sẽ được cập nhật số liệu cuối cùng sau khi hợp nhất.
+5. **Phạm vi R8:** Sau R8, khoảng 47 MiB còn lại của APK chủ yếu là thư viện native (`.so` của ML Kit và CameraX) nằm ngoài phạm vi thu gọn của R8; giảm tiếp cần tách ML Kit thành tính năng tải theo yêu cầu hoặc dùng App Bundle theo ABI.
 
 ---
 
@@ -1264,7 +1264,8 @@ Nhờ cơ chế `PerfFlags` và tham số `perfCompilation` của Macrobenchmark
 - **Về cơ sở lý thuyết:** Hệ thống hóa đầy đủ khung lý thuyết tối ưu hiệu năng ứng dụng Android *offline-first* giàu dữ liệu gồm quy trình dựng hình Compose và ngân sách khung hình (công thức 2.1–2.3), phân tích độ phức tạp B-Tree, `OFFSET` so với Keyset Pagination (2.4–2.7), chỉ mục đảo FTS4 (2.8), bộ nhớ Bitmap và GC (2.9–2.11), cơ chế phát lại `Flow` mức bảng của Room, tính ổn định Compose và chu trình khởi động ART/R8/Baseline Profile (2.12).
 - **Về hạ tầng đo đạc:** Xây dựng hoàn chỉnh bộ công cụ đo tái lập gồm build `benchmark`, bộ sinh dữ liệu tất định D1–D3 (1k / 10k / 50k giao dịch), `PerfFlags` tách đóng góp từng kỹ thuật, `PerfTrace`, `:macrobenchmark` và kiểm thử S8.
 - **Về triển khai và kết quả bước đầu:** Các tối ưu tầng dữ liệu đã hoàn thiện cho thấy mức cải thiện đột phá trên phép đo S8 tại D3 (50.000 giao dịch): thời gian `repo.page(all, 50)` giảm **99,8%** (5.120,86 ms → 8,47 ms), `repo.page(day, 200)` giảm **99,9%** (5.122,39 ms → 6,70 ms), tìm kiếm FTS4 trường hợp xấu nhất giảm **99,9%** so với bản cũ và **83,0%** so với `LIKE` (42,19 ms → 7,19 ms) kèm hỗ trợ tiếng Việt không dấu, `observeCalendar` giảm **73,9%** (28,35 ms → 7,39 ms) cùng loại bỏ phát lại thừa, còn `widget.candidates(15)` và `widget.latestFallback` giảm lần lượt **99,5%** và **99,99%**.
-<!-- TODO lead: cập nhật tổng kết kết quả máy thật (Bảng A, Bảng B) và kết quả từ W1, W2, W3 sau khi hoàn thành đo -->
+- **Về các kỹ thuật bổ sung sau khảo sát:** Paging 3 với `PagingSource` keyset bỏ giới hạn 200 kết quả của màn Tìm kiếm, thời gian mỗi trang giữ phẳng từ trang 1 đến trang 40 (10k: 46,6 → 25,7 ms; 50k: 33,1 → 20,2 ms); bộ đếm phát lại cho thấy sau một lần ghi không liên quan, chế độ cũ phát thừa 1 lần ở cả 4 `Flow` còn chế độ mới không phát thừa lần nào; R8 giảm APK release **21,7%** (62,9 MB → 49,3 MB) và mã DEX **88,9%**; `EXPLAIN QUERY PLAN` xác nhận các truy vấn mới đi theo chỉ mục, và thí nghiệm N7 (chênh 1,25–4,00 ms ở 50k) cho phép kết luận không cần bảng ảnh đại diện tính sẵn.
+- **Về kết quả ở mức giao diện:** Kết quả Macrobenchmark lũy tiến trên emulator được trình bày ở mục 4.2.3; số liệu chính thức trên thiết bị thật (Bảng A, Bảng B) do nhóm đo bổ sung theo `HUONG-DAN-DO.md`.
 
 ### 5.2. Hướng phát triển
 
