@@ -23,4 +23,5 @@ Mỗi worker ghi log chi tiết riêng trong `docs/report/logs/<tên-worker>.md`
 | Thời điểm | Sự kiện |
 | --- | --- |
 | 2026-11-28 | Rà soát kế hoạch → `00-PLAN-REVIEW.md`. Gắn tag cục bộ `perf-baseline` tại `92c56d9`. |
-| 2026-11-28 | Khởi chạy W1–W4. |
+| 2026-11-28 | Khởi chạy W1–W4 (run `run_c95d8c530a37`): W1 `ctx_42f85606e9f6`, W2 `ctx_9b2efb7a7b38`, W3 `ctx_44a3fcdc1340`, W4 `ctx_1b9f94c40890`. Spec của từng worker lưu trong lịch sử Orca. |
+| 2026-11-28 | W2 phát hiện worktree con được tạo từ `main` (92c56d9), thiếu hạ tầng perf. Lead cho cả 4 worker `git merge --ff-only 59515ec` rồi làm tiếp. |
