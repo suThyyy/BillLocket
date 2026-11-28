@@ -17,6 +17,7 @@ object PerfFlags {
     private const val KEY_OPTIMIZED_QUERIES = "optimized_queries"
     private const val KEY_FTS_SEARCH = "fts_search"
     private const val KEY_SQL_AGGREGATION = "sql_aggregation"
+    private const val KEY_PAGING_SEARCH = "paging_search"
 
     /** O1: `page()` filters/sorts/limits in SQL instead of loading every transaction into memory. */
     @Volatile
@@ -41,10 +42,25 @@ object PerfFlags {
     var sqlAggregation: Boolean = true
         private set
 
+    /**
+     * Nhóm 1 (N2): Search loads results with Paging 3 over a keyset PagingSource (no row cap). Off = the
+     * old single `page()` call capped at `PageRequest.MAX_LIMIT` (200) rows. Read when the Search screen
+     * is opened, so re-open it after toggling.
+     */
+    @Volatile
+    var pagingSearch: Boolean = true
+        private set
+
     fun load(context: Context) {
         optimizedQueries = prefs(context).getBoolean(KEY_OPTIMIZED_QUERIES, true)
         ftsSearch = prefs(context).getBoolean(KEY_FTS_SEARCH, true)
         sqlAggregation = prefs(context).getBoolean(KEY_SQL_AGGREGATION, true)
+        pagingSearch = prefs(context).getBoolean(KEY_PAGING_SEARCH, true)
+    }
+
+    fun setPagingSearch(context: Context, enabled: Boolean) {
+        pagingSearch = enabled
+        prefs(context).edit().putBoolean(KEY_PAGING_SEARCH, enabled).apply()
     }
 
     fun setSqlAggregation(context: Context, enabled: Boolean) {

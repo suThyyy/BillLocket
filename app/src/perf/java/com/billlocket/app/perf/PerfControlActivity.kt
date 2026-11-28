@@ -47,17 +47,19 @@ import com.billlocket.app.ui.theme.AppTheme
  * Scripted use (Macrobenchmark / adb), applies the flag and finishes immediately:
  * ```
  * adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity --ez optimized false
+ * adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity --ez paging false
  * ```
  * The flag is read on every `page()` call, so no restart is needed.
  */
 class PerfControlActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS) || intent.hasExtra(EXTRA_AGGREGATION)) {
+        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS) || intent.hasExtra(EXTRA_AGGREGATION) || intent.hasExtra(EXTRA_PAGING)) {
             if (intent.hasExtra(EXTRA_OPTIMIZED)) PerfFlags.setOptimizedQueries(this, intent.getBooleanExtra(EXTRA_OPTIMIZED, true))
             if (intent.hasExtra(EXTRA_FTS)) PerfFlags.setFtsSearch(this, intent.getBooleanExtra(EXTRA_FTS, true))
             if (intent.hasExtra(EXTRA_AGGREGATION)) PerfFlags.setSqlAggregation(this, intent.getBooleanExtra(EXTRA_AGGREGATION, true))
-            setContentView(TextView(this).apply { text = "PERF_FLAGS mode=${PerfFlags.modeLabel}" })
+            if (intent.hasExtra(EXTRA_PAGING)) PerfFlags.setPagingSearch(this, intent.getBooleanExtra(EXTRA_PAGING, true))
+            setContentView(TextView(this).apply { text = "PERF_FLAGS mode=${PerfFlags.modeLabel} paging=${PerfFlags.pagingSearch}" })
             finish()
             return
         }
@@ -69,6 +71,7 @@ class PerfControlActivity : ComponentActivity() {
         var optimized by remember { mutableStateOf(PerfFlags.optimizedQueries) }
         var fts by remember { mutableStateOf(PerfFlags.ftsSearch) }
         var aggregation by remember { mutableStateOf(PerfFlags.sqlAggregation) }
+        var paging by remember { mutableStateOf(PerfFlags.pagingSearch) }
         var toasts by remember { mutableStateOf(PerfToasts.enabled(this)) }
         val samples by PerfStats.recent.collectAsState()
 
@@ -101,6 +104,14 @@ class PerfControlActivity : ComponentActivity() {
                 ) {
                     aggregation = it
                     PerfFlags.setSqlAggregation(this@PerfControlActivity, it)
+                }
+                SwitchRow(
+                    title = if (paging) "Tìm kiếm: Paging 3 (keyset)" else "Tìm kiếm: một lần 200 dòng (CŨ)",
+                    subtitle = if (paging) "Tải từng trang theo con trỏ (occurred_at, id), không giới hạn kết quả" else "Một lần page() với LIMIT 200 (mở lại Tìm kiếm sau khi đổi)",
+                    checked = paging,
+                ) {
+                    paging = it
+                    PerfFlags.setPagingSearch(this@PerfControlActivity, it)
                 }
                 SwitchRow("Hiện thời gian bằng toast", "Mỗi lần tải danh sách hiện \"page(): … ms\"", toasts) {
                     toasts = it
@@ -154,6 +165,7 @@ class PerfControlActivity : ComponentActivity() {
         const val EXTRA_OPTIMIZED = "optimized"
         const val EXTRA_FTS = "fts"
         const val EXTRA_AGGREGATION = "aggregation"
+        const val EXTRA_PAGING = "paging"
     }
 }
 
