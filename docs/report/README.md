@@ -8,6 +8,9 @@ Thư mục này chứa toàn bộ tài liệu phục vụ báo cáo môn **Tối
 | --- | --- | --- |
 | [BAO-CAO.md](BAO-CAO.md) | Bản nháp báo cáo học thuật đầy đủ 5 chương (theo bố cục chuẩn: Lời mở đầu, Tổng quan, Cơ sở lý thuyết, Thiết kế & Triển khai, Thực nghiệm, Kết luận, Tài liệu tham khảo) | Cả nhóm đọc rà soát, điền số liệu máy thật và xuất bản nộp |
 | [HUONG-DAN-DO.md](HUONG-DAN-DO.md) | Hướng dẫn tái lập toàn bộ phép đo `S1`–`S9` trên thiết bị Android thật (chuẩn bị máy, build `benchmark`, seed D1–D3, bật/tắt `PerfFlags`, chạy Macrobenchmark/S8/`dumpsys`, trích xuất JSON và điền Bảng A/B) | Thành viên chạy đo trên máy thật |
+| [KE-HOACH-HOAN-THIEN.md](KE-HOACH-HOAN-THIEN.md) | **Kế hoạch hoàn thiện lập lại 29/11** theo góp ý của giảng viên (khảo sát lại buổi 20/11 và báo cáo Nhóm 2): ưu tiên P1–P4, cấu trúc slide, kịch bản demo, điều kiện hoàn thành | Cả nhóm, đọc trước tiên |
+| [GOP-Y-GIANG-VIEN.md](GOP-Y-GIANG-VIEN.md) | Góp ý của giảng viên cho Nhóm 2/8/3 và đối chiếu với BillLocket | Cả nhóm |
+| [HOI-DAP-VAN-DAP.md](HOI-DAP-VAN-DAP.md) | Câu hỏi vấn đáp dự kiến và đáp án ngắn | Mọi thành viên |
 | [00-PLAN-REVIEW.md](00-PLAN-REVIEW.md) | Rà soát đối chiếu kế hoạch gốc (`docs/21-PERFORMANCE-MEASUREMENT-PLAN.md`) với mã nguồn thực tế, liệt kê 9 điểm cần sửa và 7 điều chỉnh `N1`–`N7` | Lead và nhóm kiểm tra phạm vi |
 | [LOG.md](LOG.md) | Nhật ký điều phối tổng hợp của lead (phân công W1–W4, quyết định kỹ thuật, tích hợp và kết quả đo) | Theo dõi tiến độ chung |
 | `logs/` | Nhật ký chi tiết của từng worker (`startup.md`, `paging.md`, `flow-sql.md`, `report.md`): bước thực hiện, lệnh kiểm tra, nguồn số liệu và việc còn lại | Đối chiếu khi hợp nhất và viết báo cáo cuối |
