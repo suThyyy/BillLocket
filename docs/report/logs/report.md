@@ -84,3 +84,28 @@
 - **Mục 4 (`PerfControlActivity`):** Bổ sung tên extra mới từ W1/W2/W3 (nếu có thêm cờ trong `PerfFlags`).
 - **Mục 5 (Macrobenchmark):** Bổ sung lệnh chạy `BaselineProfileGenerator` từ W1.
 - **Mục 6.2 (Kiểm thử):** Bổ sung lệnh chạy test `EXPLAIN QUERY PLAN`, bộ đếm Flow S7 (từ W3), test Paging 3 và đếm recomposition (từ W2).
+
+---
+
+## 6. Follow-up sau khi hợp nhất W1, W2, W3 (`1766a74`)
+
+- **Thời điểm:** 2026-11-28 (dispatch `task_4985a1872bb6`).
+- **Đồng bộ nhánh:** `git merge --ff-only 1766a74` thành công sạch (`4659c15..1766a74`, 40 files changed).
+
+### 6.1. Nguồn đã đọc trong đợt follow-up
+- Nhật ký: `docs/report/LOG.md`, `docs/report/logs/startup.md`, `docs/report/logs/paging.md`, `docs/report/logs/flow-sql.md`.
+- Số liệu thực nghiệm mới (Emulator API 34): `docs/assets/perf/final-emulator-api34/explain-query-plan.txt`, `flow-emission-and-n7-timing.txt`, `search-paging-timing.txt` (tóm tắt từ `LOG.md`).
+- Mã nguồn đã hợp nhất: `TransactionPagingSource.kt`, `TransactionSearchViewModel.kt`, `TransactionRepositoryImpl.kt`, `Daos.kt`, `PerfCounters.kt`, `PerfFlags.kt`, `PerfControlActivity.kt`, `HomeExperience.kt`, `MainApplication.kt`, `AndroidPortableBackup.kt`, `app/build.gradle.kts`, `app/proguard-rules.pro`, `baselineprofile/build.gradle.kts`, `BaselineProfileGenerator.kt`, `macrobenchmark/.../Perf.kt`, `FlowEmissionTest.kt`, `QueryPlanTest.kt`, `SearchPagingTimingTest.kt`, `tools/perf-run-macro.ps1`, `tools/perf-run-table-b.ps1`.
+
+### 6.2. Các nội dung đã cập nhật
+1. **`docs/report/BAO-CAO.md` (Chương 1–3, giữ nguyên Chương 4 phần số liệu trước/sau đang đo):**
+   - Bổ sung **DANH MỤC ĐOẠN MÃ** (12 đoạn mã `3.1`–`3.12`) và cập nhật **DANH MỤC BẢNG BIỂU** (19 bảng, thêm các Bảng `3.2`–`3.6` cho EQP, thí nghiệm N7, bộ đếm Flow S7, Compose Compiler Reports và kích thước APK S9).
+   - Cập nhật Bảng 1.1 (thêm Paging `3.3.6`, Baseline Profile plugin `1.4.1`, ProfileInstaller `1.4.1`) và mục 2.5.2 (bổ sung lý thuyết Strong Skipping Mode trong Kotlin `2.0.20+` để nhất quán với mục 3.4.3).
+   - Thay **toàn bộ thẻ `<!-- TODO lead: ... -->` ở Chương 3** bằng nội dung và đoạn mã trích từ mã nguồn thật: 3.1 (`PerfFlags` 5 cờ + `Perf.launchHome()`), 3.2.2 (Paging `3.3.6` + `TransactionPagingSource` Keyset + số đo `SearchPagingTimingTest`), 3.3.2 (Widget H4/H5 với trigger `MAX(rowid)` giữ `now` mới, Map H7 với `observeMapPhotosInRange`/`All` và cache `observeCategoryNames()`), 3.3.3 (`EXPLAIN QUERY PLAN` 4 cặp truy vấn tiêu biểu + kết quả thí nghiệm N7 chênh 1,25–4,00 ms ở 50k → kết luận không tạo bảng tính sẵn), 3.4.2 (`PerfCounters` + bảng kết quả phát lại Flow S7), 3.4.3 (Strong Skipping bật mặc định ở Kotlin 2.0.21 → 143/143 composable có tên đã skippable, chỉ tối ưu `HomeExperience.kt`, kết luận N4 tác dụng nhỏ), 3.5.1 (`dagger.Lazy<AndroidPortableBackup>` + `hasInterruptedImport()` + lý do giữ phục hồi đồng bộ khi có import dở), 3.5.2 (R8 + `-PperfNoMinify` + `proguard-rules.pro` + Bảng 3.6 số S9: release 62.909.655 B → 49.254.086 B, −21,7%, DEX 54,9 MB → 6,1 MB, method refs 214.614 → 36.890), 3.5.3 (Baseline Profile plugin `1.4.1` tránh lỗi KSP `provider(?)` trên Windows + `BaselineProfileGenerator.kt`).
+   - Mở rộng mục 3.6 (Bảng 3.7 `N1`–`N11`): bổ sung lỗi `LAUNCHER` thứ hai → `launchHome()`, Paging chỉ áp cho Search & chọn `3.3.6`, Strong Skipping làm N4 tác dụng nhỏ, N7 đo xong kết luận không làm, cờ `-PperfNoMinify`, plugin Baseline Profile `1.4.1`, đổi emulator API 37 → API 34.
+   - Cập nhật Bảng 3.8 tổng hợp kỹ thuật và thêm mục **3.8 "Sự cố trong quá trình thực hiện"** (3 sự cố: `:baselineprofile:assemble`, đầy `/data`, PowerShell `$ErrorActionPreference`).
+2. **`docs/report/HUONG-DAN-DO.md`:**
+   - Xóa toàn bộ 4 thẻ `TODO`, bổ sung `-PperfNoMinify=true`, đủ 5 cờ `PerfControlActivity` (`optimized`, `fts`, `aggregation`, `paging`, `deferredStartup`), lệnh `:app:generateBaselineProfile`, hướng dẫn `tools/perf-run-macro.ps1` và `tools/perf-run-table-b.ps1`, bảng 6 kiểm thử instrumented (`FlowEmissionTest`, `QueryPlanTest`, `SearchPagingTimingTest`, `PageParityTest`, `CalendarFlowTest`, `SearchIndexMigrationTest`) kèm tag logcat (`PerfTiming`, `PerfQueryPlan`, `PerfPaging`), lệnh xuất Compose Compiler Reports và mục 10 **"Lưu ý tránh sự cố khi đo"**.
+
+### 6.3. Kiểm tra và việc còn lại cho lead
+- Mọi thẻ `TODO` còn lại chỉ nằm ở **Chương 4** (Bảng 4.1 thông số máy thật, mục 4.2.2 cập nhật kết quả Macrobenchmark, Bảng 4.7 Bảng A, Bảng 4.8 Bảng B), **Chương 5.1** (số liệu tổng kết cuối) và **Trang bìa** (`[Họ tên ...]`). Chương 3 và `HUONG-DAN-DO.md` không còn `TODO`.
