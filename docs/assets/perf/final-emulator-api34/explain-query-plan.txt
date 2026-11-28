@@ -1,0 +1,100 @@
+﻿--------- beginning of main
+=== N7 THUMBNAIL SUBQUERY BENCHMARK ===
+n7_header,count,case,with_median_ms,with_p90_ms,without_median_ms,without_p90_ms,delta_ms,overhead_pct,rows
+n7_seeded,count=10000,images=6151
+n7_row,10000,page(all,50),6.996,9.145,7.187,7.800,-0.191,-2.7%,51
+n7_row,10000,page(all,200),17.322,20.799,14.838,19.707,2.484,14.3%,201
+n7_row,10000,page(search_fts,200),19.341,21.912,17.595,23.525,1.746,9.0%,201
+n7_row,10000,page(month,200),12.839,14.984,14.421,17.167,-1.582,-12.3%,201
+n7_seeded,count=50000,images=29867
+n7_row,50000,page(all,50),9.397,10.805,7.038,7.992,2.359,25.1%,51
+n7_row,50000,page(all,200),16.008,18.029,14.340,15.241,1.668,10.4%,201
+n7_row,50000,page(search_fts,200),34.678,44.539,33.428,46.453,1.250,3.6%,201
+n7_row,50000,page(month,200),18.130,22.210,14.128,22.076,4.002,22.1%,201
+=== EXPLAIN QUERY PLAN (seeded=10000 tx, 6151 images) ===
+--- legacy_listActive ---
+SQL: SELECT * FROM transactions WHERE deleted_at IS NULL ORDER BY occurred_at DESC, id DESC
+  [4->0] SEARCH transactions USING INDEX index_transactions_deleted_at_local_date_epoch_day (deleted_at=?)
+  [26->0] USE TEMP B-TREE FOR ORDER BY
+--- page_new_all ---
+SQL: SELECT t.id, t.type, t.amount_minor, t.currency_code, t.account_id, t.category_id, t.note, t.occurred_at, t.local_date_epoch_day, t.zone_id, (SELECT i.content_uri FROM transaction_images i WHERE i.transaction_id = t.id ORDER BY i.position, i.id LIMIT 1) AS thumbnail_uri FROM transactions t WHERE +t.deleted_at IS NULL ORDER BY t.occurred_at DESC, t.id DESC LIMIT ?
+  [7->0] SCAN t USING INDEX index_transactions_occurred_at_id
+  [23->0] CORRELATED SCALAR SUBQUERY 1
+  [33->23] SEARCH i USING INDEX index_transaction_images_transaction_id_position (transaction_id=?)
+--- page_new_all_without_thumbnail ---
+SQL: SELECT t.id, t.type, t.amount_minor, t.currency_code, t.account_id, t.category_id, t.note, t.occurred_at, t.local_date_epoch_day, t.zone_id, NULL AS thumbnail_uri FROM transactions t WHERE +t.deleted_at IS NULL ORDER BY t.occurred_at DESC, t.id DESC LIMIT ?
+  [7->0] SCAN t USING INDEX index_transactions_occurred_at_id
+--- page_new_all_keyset_p2 ---
+SQL: SELECT t.id, t.type, t.amount_minor, t.currency_code, t.account_id, t.category_id, t.note, t.occurred_at, t.local_date_epoch_day, t.zone_id, (SELECT i.content_uri FROM transaction_images i WHERE i.transaction_id = t.id ORDER BY i.position, i.id LIMIT 1) AS thumbnail_uri FROM transactions t WHERE +t.deleted_at IS NULL AND (t.occurred_at < ? OR (t.occurred_at = ? AND t.id < ?)) ORDER BY t.occurred_at DESC, t.id DESC LIMIT ?
+  [7->0] SCAN t USING INDEX index_transactions_occurred_at_id
+  [29->0] CORRELATED SCALAR SUBQUERY 1
+  [39->29] SEARCH i USING INDEX index_transaction_images_transaction_id_position (transaction_id=?)
+--- page_new_search_fts ---
+SQL: SELECT t.id, t.type, t.amount_minor, t.currency_code, t.account_id, t.category_id, t.note, t.occurred_at, t.local_date_epoch_day, t.zone_id, (SELECT i.content_uri FROM transaction_images i WHERE i.transaction_id = t.id ORDER BY i.position, i.id LIMIT 1) AS thumbnail_uri FROM transactions t WHERE +t.deleted_at IS NULL AND t.id IN (SELECT transaction_id FROM transaction_search WHERE transaction_search MATCH ?) ORDER BY t.occurred_at DESC, t.id DESC LIMIT ?
+  [7->0] SEARCH t USING INDEX sqlite_autoindex_transactions_1 (id=?)
+  [11->0] LIST SUBQUERY 2
+  [13->11] SCAN transaction_search VIRTUAL TABLE INDEX 4:
+  [47->0] CORRELATED SCALAR SUBQUERY 1
+  [57->47] SEARCH i USING INDEX index_transaction_images_transaction_id_position (transaction_id=?)
+  [71->0] USE TEMP B-TREE FOR ORDER BY
+--- page_new_search_like ---
+SQL: SELECT t.id, t.type, t.amount_minor, t.currency_code, t.account_id, t.category_id, t.note, t.occurred_at, t.local_date_epoch_day, t.zone_id, (SELECT i.content_uri FROM transaction_images i WHERE i.transaction_id = t.id ORDER BY i.position, i.id LIMIT 1) AS thumbnail_uri FROM transactions t WHERE +t.deleted_at IS NULL AND t.note LIKE ? ESCAPE '\' ORDER BY t.occurred_at DESC, t.id DESC LIMIT ?
+  [7->0] SCAN t USING INDEX index_transactions_occurred_at_id
+  [26->0] CORRELATED SCALAR SUBQUERY 1
+  [36->26] SEARCH i USING INDEX index_transaction_images_transaction_id_position (transaction_id=?)
+--- page_new_day ---
+SQL: SELECT t.id, t.type, t.amount_minor, t.currency_code, t.account_id, t.category_id, t.note, t.occurred_at, t.local_date_epoch_day, t.zone_id, (SELECT i.content_uri FROM transaction_images i WHERE i.transaction_id = t.id ORDER BY i.position, i.id LIMIT 1) AS thumbnail_uri FROM transactions t WHERE t.deleted_at IS NULL AND t.local_date_epoch_day BETWEEN ? AND ? ORDER BY t.occurred_at DESC, t.id DESC LIMIT ?
+  [7->0] SEARCH t USING INDEX index_transactions_deleted_at_local_date_epoch_day (deleted_at=? AND local_date_epoch_day>? AND local_date_epoch_day<?)
+  [34->0] CORRELATED SCALAR SUBQUERY 1
+  [44->34] SEARCH i USING INDEX index_transaction_images_transaction_id_position (transaction_id=?)
+  [57->0] USE TEMP B-TREE FOR ORDER BY
+--- calendar_sql_totals ---
+SQL: SELECT t.local_date_epoch_day, SUM(CASE WHEN t.type = 'INCOME' THEN t.amount_minor ELSE 0 END) AS income_minor, SUM(CASE WHEN t.type = 'EXPENSE' THEN t.amount_minor ELSE 0 END) AS expense_minor, COUNT(*) AS transaction_count FROM transactions t WHERE t.deleted_at IS NULL AND t.local_date_epoch_day BETWEEN ? AND ? AND (? IS NULL OR t.type = ?) AND (? IS NULL OR t.account_id = ?) AND (? IS NULL OR t.category_id = ?) GROUP BY t.local_date_epoch_day ORDER BY t.local_date_epoch_day
+  [8->0] SEARCH t USING INDEX index_transactions_deleted_at_local_date_epoch_day (deleted_at=? AND local_date_epoch_day>? AND local_date_epoch_day<?)
+--- calendar_sql_thumbnails ---
+SQL: SELECT t.local_date_epoch_day, i.content_uri FROM transactions t JOIN transaction_images i ON i.transaction_id = t.id WHERE t.deleted_at IS NULL AND t.local_date_epoch_day BETWEEN ? AND ? AND (? IS NULL OR t.type = ?) AND (? IS NULL OR t.account_id = ?) AND (? IS NULL OR t.category_id = ?) ORDER BY t.local_date_epoch_day, i.position, t.occurred_at DESC, t.id DESC, i.id
+  [6->0] SEARCH t USING INDEX index_transactions_deleted_at_local_date_epoch_day (deleted_at=? AND local_date_epoch_day>? AND local_date_epoch_day<?)
+  [26->0] SEARCH i USING INDEX index_transaction_images_transaction_id (transaction_id=?)
+  [48->0] USE TEMP B-TREE FOR RIGHT PART OF ORDER BY
+--- widget_old_candidates ---
+SQL: SELECT t.id AS transaction_id, i.id AS image_id, i.content_uri, t.occurred_at, t.amount_minor, t.currency_code, c.name AS category_name FROM transactions t JOIN transaction_images i ON i.transaction_id = t.id JOIN categories c ON c.id = t.category_id WHERE t.deleted_at IS NULL ORDER BY t.occurred_at DESC, t.id DESC, i.position, i.id LIMIT ?
+  [11->0] SEARCH t USING INDEX index_transactions_deleted_at_local_date_epoch_day (deleted_at=?)
+  [17->0] SEARCH c USING INDEX sqlite_autoindex_categories_1 (id=?)
+  [22->0] SEARCH i USING INDEX index_transaction_images_transaction_id (transaction_id=?)
+  [44->0] USE TEMP B-TREE FOR ORDER BY
+--- widget_new_photo_latest ---
+SQL: SELECT t.id AS transaction_id, i.id AS image_id, i.content_uri, t.occurred_at, t.amount_minor, t.currency_code, t.category_id, c.name AS category_name FROM transactions t CROSS JOIN transaction_images i ON i.transaction_id = t.id CROSS JOIN categories c ON c.id = t.category_id WHERE +t.deleted_at IS NULL AND t.occurred_at <= ? ORDER BY t.occurred_at DESC, t.id DESC, i.position ASC LIMIT ?
+  [11->0] SEARCH t USING INDEX index_transactions_occurred_at_id (occurred_at<?)
+  [19->0] SEARCH i USING INDEX index_transaction_images_transaction_id (transaction_id=?)
+  [24->0] SEARCH c USING INDEX sqlite_autoindex_categories_1 (id=?)
+  [56->0] USE TEMP B-TREE FOR RIGHT PART OF ORDER BY
+--- widget_new_photo_by_id ---
+SQL: SELECT t.id AS transaction_id, i.id AS image_id, i.content_uri, t.occurred_at, t.amount_minor, t.currency_code, t.category_id, c.name AS category_name FROM transactions t CROSS JOIN transaction_images i ON i.transaction_id = t.id CROSS JOIN categories c ON c.id = t.category_id WHERE t.id = ? AND t.deleted_at IS NULL AND t.occurred_at <= ? ORDER BY i.position ASC LIMIT 1
+  [9->0] SEARCH t USING INDEX sqlite_autoindex_transactions_1 (id=?)
+  [20->0] SEARCH i USING INDEX index_transaction_images_transaction_id_position (transaction_id=?)
+  [26->0] SEARCH c USING INDEX sqlite_autoindex_categories_1 (id=?)
+--- widget_new_trigger ---
+SQL: SELECT COALESCE((SELECT MAX(rowid) FROM transactions), 0) + COALESCE((SELECT MAX(rowid) FROM transaction_images), 0) + COALESCE((SELECT MAX(rowid) FROM categories), 0)
+  [1->0] SCAN CONSTANT ROW
+  [4->0] SCALAR SUBQUERY 1
+  [9->4] SEARCH transactions
+  [25->0] SCALAR SUBQUERY 2
+  [30->25] SEARCH transaction_images
+  [47->0] SCALAR SUBQUERY 3
+  [52->47] SEARCH categories
+--- widget_new_latest_fallback ---
+SQL: SELECT * FROM transactions t WHERE +t.deleted_at IS NULL AND t.occurred_at <= ? ORDER BY t.occurred_at DESC, t.id DESC LIMIT 1
+  [5->0] SEARCH t USING INDEX index_transactions_occurred_at_id (occurred_at<?)
+--- map_new_in_range ---
+SQL: SELECT i.id AS image_id, t.id AS transaction_id, i.content_uri, i.latitude, i.longitude, i.accuracy_meters, i.place_name, i.location_source, i.location_confirmed_at, t.amount_minor, t.currency_code, t.category_id, t.occurred_at, t.local_date_epoch_day, t.zone_id, t.note FROM transactions t JOIN transaction_images i ON i.transaction_id = t.id WHERE t.deleted_at IS NULL AND t.local_date_epoch_day BETWEEN ? AND ? AND i.latitude IS NOT NULL AND (? IS NULL OR t.type = ?) AND (? IS NULL OR t.account_id = ?) AND (? IS NULL OR t.category_id = ?) ORDER BY t.occurred_at DESC, t.id DESC, i.position ASC, i.id ASC
+  [6->0] SEARCH t USING INDEX index_transactions_deleted_at_local_date_epoch_day (deleted_at=? AND local_date_epoch_day>? AND local_date_epoch_day<?)
+  [26->0] SEARCH i USING INDEX index_transaction_images_transaction_id (transaction_id=?)
+  [58->0] USE TEMP B-TREE FOR ORDER BY
+--- map_new_all ---
+SQL: SELECT i.id AS image_id, t.id AS transaction_id, i.content_uri, i.latitude, i.longitude, i.accuracy_meters, i.place_name, i.location_source, i.location_confirmed_at, t.amount_minor, t.currency_code, t.category_id, t.occurred_at, t.local_date_epoch_day, t.zone_id, t.note FROM transaction_images i JOIN transactions t ON t.id = i.transaction_id WHERE i.latitude IS NOT NULL AND t.deleted_at IS NULL AND (? IS NULL OR t.type = ?) AND (? IS NULL OR t.account_id = ?) AND (? IS NULL OR t.category_id = ?) ORDER BY t.occurred_at DESC, t.id DESC, i.position ASC, i.id ASC
+  [6->0] SEARCH t USING INDEX index_transactions_deleted_at_local_date_epoch_day (deleted_at=?)
+  [21->0] SEARCH i USING INDEX index_transaction_images_transaction_id (transaction_id=?)
+  [53->0] USE TEMP B-TREE FOR ORDER BY
+--- thumbnail_subquery ---
+SQL: SELECT i.content_uri FROM transaction_images i WHERE i.transaction_id = ? ORDER BY i.position, i.id LIMIT 1
+  [5->0] SEARCH i USING INDEX index_transaction_images_transaction_id_position (transaction_id=?)
