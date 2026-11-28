@@ -1,6 +1,6 @@
 <div align="center">
 
-**BÁO CÁO MÔN HỌC**  
+**BÁO CÁO MÔN HỌC**<br/>
 **TỐI ƯU PHẦN MỀM ỨNG DỤNG DI ĐỘNG**
 
 ---
@@ -8,12 +8,13 @@
 ### Đề tài:
 # KHẢO SÁT VÀ TỐI ƯU HIỆU NĂNG ỨNG DỤNG QUẢN LÝ CHI TIÊU OFFLINE-FIRST BILLLOCKET KHI QUY MÔ DỮ LIỆU TĂNG CAO
 
-**Giảng viên hướng dẫn:** `[Họ tên giảng viên hướng dẫn]`  
-**Sinh viên thực hiện:** `[Nhóm / Lớp L03]`  
-- `[Họ tên thành viên 1 – MSSV]`  
-- `[Họ tên thành viên 2 – MSSV]`  
-- `[Họ tên thành viên 3 – MSSV]`  
-- `[Họ tên thành viên 4 – MSSV]`  
+**Giảng viên hướng dẫn:** `[Họ tên giảng viên hướng dẫn]`<br/>
+**Sinh viên thực hiện:** `[Nhóm / Lớp L03]`
+
+- `[Họ tên thành viên 1 – MSSV]`
+- `[Họ tên thành viên 2 – MSSV]`
+- `[Họ tên thành viên 3 – MSSV]`
+- `[Họ tên thành viên 4 – MSSV]`
 
 **Hà Nội, 2026**
 
