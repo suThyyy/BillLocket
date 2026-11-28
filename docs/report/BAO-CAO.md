@@ -35,10 +35,12 @@
   - [4. Đối tượng và phạm vi nghiên cứu](#4-đối-tượng-và-phạm-vi-nghiên-cứu)
   - [5. Phương pháp nghiên cứu và bố cục](#5-phương-pháp-nghiên-cứu-và-bố-cục)
 - [CHƯƠNG 1: TỔNG QUAN HỆ THỐNG VÀ BỐI CẢNH DỰ ÁN BILLLOCKET](#chương-1-tổng-quan-hệ-thống-và-bối-cảnh-dự-án-billlocket)
-  - [1.1. Hệ thống BillLocket](#11-hệ-thống-billlocket)
-  - [1.2. Nền tảng thực thi: Android Runtime, Jetpack Compose và Room/SQLite](#12-nền-tảng-thực-thi-android-runtime-jetpack-compose-và-roomsqlite)
-  - [1.3. Các điểm nghẽn hiệu năng trước tối ưu](#13-các-điểm-nghẽn-hiệu-năng-trước-tối-ưu)
-  - [1.4. Mục tiêu kỹ thuật (KPIs)](#14-mục-tiêu-kỹ-thuật-kpis)
+  - [1.1. Bức tranh tổng thể về hiệu năng ứng dụng di động và phạm vi đề tài](#11-bức-tranh-tổng-thể-về-hiệu-năng-ứng-dụng-di-động-và-phạm-vi-đề-tài)
+  - [1.2. Hệ thống BillLocket](#12-hệ-thống-billlocket)
+  - [1.3. Nền tảng thực thi: Android Runtime, Jetpack Compose và Room/SQLite](#13-nền-tảng-thực-thi-android-runtime-jetpack-compose-và-roomsqlite)
+  - [1.4. Các điểm nghẽn hiệu năng trước tối ưu](#14-các-điểm-nghẽn-hiệu-năng-trước-tối-ưu)
+  - [1.5. Mục tiêu kỹ thuật (KPIs)](#15-mục-tiêu-kỹ-thuật-kpis)
+  - [1.6. Đóng góp và điểm khác biệt của đề tài](#16-đóng-góp-và-điểm-khác-biệt-của-đề-tài)
 - [CHƯƠNG 2: CƠ SỞ LÝ THUYẾT VỀ TỐI ƯU TẦNG DỮ LIỆU, LUỒNG PHẢN ỨNG VÀ KHỞI ĐỘNG ỨNG DỤNG ANDROID](#chương-2-cơ-sở-lý-thuyết-về-tối-ưu-tầng-dữ-liệu-luồng-phản-ứng-và-khởi-động-ứng-dụng-android)
   - [2.1. Quy trình dựng hình Jetpack Compose, Frame Budget và hiện tượng Jank](#21-quy-trình-dựng-hình-jetpack-compose-frame-budget-và-hiện-tượng-jank)
   - [2.2. Độ phức tạp truy vấn, B-Tree Index và phân trang SQLite (OFFSET so với Keyset)](#22-độ-phức-tạp-truy-vấn-b-tree-index-và-phân-trang-sqlite-offset-so-với-keyset)
@@ -70,18 +72,22 @@
 
 ## DANH MỤC HÌNH ẢNH
 
-- **Hình 1.1.** Giao diện màn hình chính (Home) của BillLocket với bộ dữ liệu D3 (50.000 giao dịch)
-- **Hình 1.2.** Màn hình Tìm kiếm ở trạng thái đang tải sau 7 giây trước tối ưu tại D3 (50.000 giao dịch)
+- **Hình 1.1.** Các mảng hiệu năng của ứng dụng di động và phạm vi của đề tài
+- **Hình 1.2.** Giao diện màn hình chính (Home) của BillLocket với bộ dữ liệu D3 (50.000 giao dịch)
+- **Hình 1.3.** Màn hình Tìm kiếm ở trạng thái đang tải sau 7 giây trước tối ưu tại D3 (50.000 giao dịch)
 - **Hình 3.1.** Màn hình điều khiển bật/tắt kỹ thuật tối ưu (`PerfControlActivity`) và nhật ký thời gian thực thi
 - **Hình 3.2.** Màn hình Tìm kiếm hiển thị kết quả tại D3 (50.000 giao dịch) sau khi tối ưu truy vấn SQL
+- **Hình 4.1.** Thời gian `repo.page(all, 50)` theo số giao dịch N: bản cũ tăng theo N, bản SQL + keyset gần như không đổi
+- **Hình 4.2.** Thời gian tải mỗi trang của màn Tìm kiếm với Paging 3 và `PagingSource` keyset theo độ sâu trang
 
 ---
 
 ## DANH MỤC BẢNG BIỂU
 
-- **Bảng 1.1.** Công nghệ cốt lõi của ứng dụng BillLocket
-- **Bảng 1.2.** Các điểm nghẽn hiệu năng đã xác định trong mã nguồn trước tối ưu
-- **Bảng 1.3.** Mục tiêu kỹ thuật (KPIs) và giả thuyết kiểm chứng
+- **Bảng 1.1.** Các mảng hiệu năng, kỹ thuật tiêu biểu và vị trí của đề tài
+- **Bảng 1.2.** Công nghệ cốt lõi của ứng dụng BillLocket
+- **Bảng 1.3.** Các điểm nghẽn hiệu năng đã xác định trong mã nguồn trước tối ưu
+- **Bảng 1.4.** Mục tiêu kỹ thuật (KPIs) và giả thuyết kiểm chứng
 - **Bảng 3.1.** Ánh xạ giữa bốn nhóm kỹ thuật báo cáo và mã hạng mục trong kế hoạch đo ban đầu
 - **Bảng 3.2.** Kế hoạch thực thi truy vấn (`EXPLAIN QUERY PLAN`) tiêu biểu trước và sau tối ưu
 - **Bảng 3.3.** Kết quả thí nghiệm N7 đánh giá chi phí subquery ảnh đại diện tại 10.000 và 50.000 giao dịch
@@ -95,6 +101,12 @@
 - **Bảng 4.3.** Danh sách kịch bản đo hiệu năng S1–S9
 - **Bảng 4.4.** Công cụ đo và loại build tương ứng cho từng chỉ số
 - **Bảng 4.5.** Kết quả đo S8 (thời gian truy vấn thuần DAO/Repository) trên Emulator API 37 theo quy mô D1–D3
+
+<div align="center">
+<img src="../assets/report/do-thi-page-theo-n.png" width="600" alt="Thời gian page theo số giao dịch, cũ và mới" />
+</div>
+
+*Hình 4.1. Thời gian `repo.page(all, 50)` theo số giao dịch N: bản cũ tăng theo N, bản SQL + keyset gần như không đổi (trung vị S8, emulator)*
 - **Bảng 4.6.** Kết quả Macrobenchmark trạng thái baseline trên Emulator API 37 theo quy mô D1–D3
 - **Bảng 4.7.** Bảng A — Đối sánh trước/sau theo mức dữ liệu D1–D3 trên thiết bị thật (trung vị)
 - **Bảng 4.8.** Bảng B — Đóng góp lũy tiến của từng kỹ thuật tối ưu tại D2 trên thiết bị thật
@@ -195,7 +207,32 @@ Bố cục báo cáo gồm năm chương:
 
 ## CHƯƠNG 1: TỔNG QUAN HỆ THỐNG VÀ BỐI CẢNH DỰ ÁN BILLLOCKET
 
-### 1.1. Hệ thống BillLocket
+### 1.1. Bức tranh tổng thể về hiệu năng ứng dụng di động và phạm vi đề tài
+
+Hiệu năng của một ứng dụng Android không phải một chỉ số duy nhất mà gồm nhiều mảng có công cụ đo và kỹ thuật riêng. Hình 1.1 xếp các mảng này cạnh nhau và đánh dấu phần đề tài tập trung.
+
+<div align="center">
+<img src="../assets/report/buc-tranh-tong-the.png" width="640" alt="Các mảng hiệu năng của ứng dụng di động và phạm vi đề tài" />
+</div>
+
+*Hình 1.1. Các mảng hiệu năng của ứng dụng di động và phạm vi của đề tài*
+
+| Mảng hiệu năng | Câu hỏi người dùng cảm nhận | Kỹ thuật tiêu biểu | Vị trí trong đề tài |
+| --- | --- | --- | --- |
+| Khởi động | Mở app mất bao lâu mới dùng được? | Baseline Profile, R8, khởi tạo trì hoãn, App Startup | **Trọng tâm** — Nhóm kỹ thuật 4 |
+| Dữ liệu cục bộ & I/O | Danh sách, tìm kiếm, thống kê có chậm dần khi dữ liệu nhiều lên? | Index, truy vấn SQL có giới hạn, phân trang keyset, FTS, tổng hợp trong DB | **Trọng tâm** — Nhóm kỹ thuật 1, 2 |
+| Luồng phản ứng & tính toán lại | Một thay đổi nhỏ có kéo theo tính lại cả màn hình? | `distinctUntilChanged`, truy vấn hẹp, ổn định Compose | **Trọng tâm** — Nhóm kỹ thuật 3 |
+| Dựng hình & độ mượt | Cuộn có giật không? | Frame budget, giảm overdraw, làm phẳng layout, ảo hóa danh sách | Đo frame time để kiểm chứng tác động; không tối ưu riêng đồ họa |
+| Bộ nhớ | App có tốn RAM, bị hệ thống đóng? | Giảm cấp phát, cache ảnh có giới hạn (LRU), giải mã đúng kích thước | Đo heap; phần xử lý ảnh đã tốt sẵn (mục 1.2) |
+| Mạng | Tải dữ liệu có chậm, tốn dung lượng? | Cache HTTP, CDN, nén, gộp request | Ngoài phạm vi: ứng dụng ngoại tuyến hoàn toàn |
+| Năng lượng | Có hao pin khi chạy nền? | WorkManager, gom việc nền, hạn chế vị trí | Ngoài phạm vi |
+| Kích thước ứng dụng | Tải và cài có nặng? | R8 shrink, App Bundle theo ABI, tính năng tải động | Chỉ ghi nhận như số phụ của R8 |
+
+*Bảng 1.1. Các mảng hiệu năng, kỹ thuật tiêu biểu và vị trí của đề tài*
+
+Đề tài chọn ba mảng đầu vì đây là chỗ một ứng dụng *offline-first* chịu ảnh hưởng trực tiếp khi dữ liệu tăng: mọi giao dịch nằm trên máy, không có máy chủ gánh việc lọc và tổng hợp, nên chi phí truy vấn và tính lại tăng theo số giao dịch $N$ và rơi đúng vào lúc mở app và lúc thao tác. Các mảng đồ họa và bộ nhớ không bị bỏ qua mà được dùng làm thước đo phụ để chắc rằng tối ưu tầng dữ liệu cải thiện được trải nghiệm thật (frame time, heap).
+
+### 1.2. Hệ thống BillLocket
 
 BillLocket là ứng dụng quản lý tài chính cá nhân hoạt động hoàn toàn ngoại tuyến (*offline-first*), trong đó Room (SQLite) là nguồn dữ liệu duy nhất (*single source of truth*) cho các bản ghi tài chính và siêu dữ liệu ảnh, còn tệp ảnh thực tế được lưu trong thư mục riêng do ứng dụng quản lý. Ứng dụng tổ chức mã nguồn theo kiến trúc phân lớp hướng vào miền nghiệp vụ (*clean-layered MVVM/UDF*):
 
@@ -227,7 +264,7 @@ Cơ sở dữ liệu `billlocket.db` gồm tám bảng: `accounts`, `categories`
 | Đo lường & Biên dịch ART | Macrobenchmark `1.5.0`, Baseline Profile plugin `1.4.1`, ProfileInstaller `1.4.1`, UIAutomator `2.3.0`, Tracing `1.2.0` |
 | Công cụ build | Gradle `8.11.1`, AGP `8.9.0`, JDK 17, `minSdk 26` / `targetSdk 35` |
 
-*Bảng 1.1. Công nghệ cốt lõi của ứng dụng BillLocket*
+*Bảng 1.2. Công nghệ cốt lõi của ứng dụng BillLocket*
 
 **Các thành phần đã được thiết kế tốt sẵn trong hiện trạng:** Trước khi tối ưu, mã nguồn đã có một số quyết định đúng đắn đóng vai trò điểm đối chứng:
 1. `InsightsRepositoryImpl.observePeriod()` (`data/repository/FinancialRepositories.kt`) đã đẩy các phép tổng hợp xuống SQL (`periodTotals`, `categoryTotals`, `dayTotals`) thay vì tính trong Kotlin.
@@ -235,9 +272,9 @@ Cơ sở dữ liệu `billlocket.db` gồm tám bảng: `accounts`, `categories`
 3. `MainApplication` cấu hình Coil 3 sử dụng bộ nhớ đệm RAM 25% và bộ nhớ đệm đĩa 512 MB; widget giải mã ảnh qua `decodeWidgetBitmap()` với `inSampleSize` giới hạn cạnh dài 160–320 px.
 4. `TransactionSearchViewModel` đã áp dụng cơ chế trì hoãn gõ (*debounce*) 250 ms (`delay(250)`) và hủy coroutine cũ (`searchJob?.cancel()`) khi người dùng nhập từ khóa liên tục.
 
-### 1.2. Nền tảng thực thi: Android Runtime, Jetpack Compose và Room/SQLite
+### 1.3. Nền tảng thực thi: Android Runtime, Jetpack Compose và Room/SQLite
 
-#### 1.2.1. Android Runtime (ART) và mô hình luồng
+#### 1.3.1. Android Runtime (ART) và mô hình luồng
 
 Ứng dụng Android chạy trên máy ảo Android Runtime (ART). Khi ứng dụng mới cài đặt mà chưa có hồ sơ biên dịch, mã DEX ban đầu được thông dịch hoặc biên dịch *Just-in-Time* (JIT) trong lúc chạy, gây tốn CPU ngay ở pha khởi động và các thao tác cuộn đầu tiên. Khi thiết bị nhàn rỗi hoặc khi ứng dụng cung cấp *Baseline Profile*, ART biên dịch trước (*Ahead-of-Time*, AOT) các lớp và phương thức nóng thành mã máy gốc, giúp giảm mạnh thời gian khởi động và giảm jank.
 
@@ -247,15 +284,15 @@ Về luồng thực thi, BillLocket sử dụng bốn nhóm luồng chính:
 - **Room Query / Transaction Executor và `Dispatchers.IO`:** Thực thi truy vấn SQLite, đọc/ghi tệp ảnh và sao lưu ngoài luồng chính.
 - **Default Dispatcher:** Chạy các thao tác xử lý CPU (như gom nhóm hoặc biến đổi danh sách lớn nếu không đẩy xuống SQLite).
 
-#### 1.2.2. Jetpack Compose và Room
+#### 1.3.2. Jetpack Compose và Room
 
 Jetpack Compose chuyển đổi trạng thái (`StateFlow`) thành giao diện qua ba pha: *Composition* (xác định cây giao diện cần hiển thị), *Layout* (đo kích thước và đặt vị trí) và *Drawing* (ghi lệnh vẽ). Nhờ trình biên dịch Compose, các composable có tham số ổn định (*stable*) và không thay đổi giá trị có thể được bỏ qua (*skipped*) khi cha tái cấu trúc.
 
 Room là lớp trừu tượng trên SQLite. Các hàm `suspend` thực thi truy vấn một lần trên luồng nền, trong khi các hàm trả về `Flow<T>` đăng ký trình theo dõi `InvalidationTracker` ở mức bảng để tự động chạy lại truy vấn mỗi khi bất kỳ giao dịch ghi nào tác động vào bảng liên quan.
 
-### 1.3. Các điểm nghẽn hiệu năng trước tối ưu
+### 1.4. Các điểm nghẽn hiệu năng trước tối ưu
 
-Đối chiếu toàn bộ mã nguồn với kiến trúc dữ liệu ở quy mô 10.000–50.000 giao dịch, nhóm xác định tám nhóm điểm nghẽn (H1–H8), tổng hợp trong Bảng 1.2.
+Đối chiếu toàn bộ mã nguồn với kiến trúc dữ liệu ở quy mô 10.000–50.000 giao dịch, nhóm xác định tám nhóm điểm nghẽn (H1–H8), tổng hợp trong Bảng 1.3.
 
 | Mã | Vị trí mã nguồn | Mô tả điểm nghẽn | Tác động khi dữ liệu lớn (10k–50k) |
 | --- | --- | --- | --- |
@@ -268,25 +305,25 @@ Room là lớp trừu tượng trên SQLite. Các hàm `suspend` thực thi truy
 | H7 | `TransactionRepositoryImpl.kt` `observeMapPhotos()` | Khi không chọn khoảng ngày, truy vấn khoảng $\pm 1$ triệu năm (toàn bộ bảng); gọi `categoryDao.listAll()` lại ở mỗi lần phát. | Màn Bản đồ chậm và phát lại dư thừa khi nhiều ảnh gắn tọa độ. |
 | H8 | `app/build.gradle.kts`, `MainApplication.kt`, `AndroidPortableBackup.kt` | Chưa bật R8 (`isMinifyEnabled = false`), chưa có Baseline Profile; `AndroidPortableBackup` chạy `recoverInterruptedImports()` (I/O đĩa) ngay trong `init` khi Hilt inject vào `MainApplication`. | Thời gian khởi động lạnh (TTID/TTFD) chậm, dung lượng APK lớn. |
 
-*Bảng 1.2. Các điểm nghẽn hiệu năng đã xác định trong mã nguồn trước tối ưu*
+*Bảng 1.3. Các điểm nghẽn hiệu năng đã xác định trong mã nguồn trước tối ưu*
 
-Hình 1.1 và Hình 1.2 minh họa trạng thái thực tế của ứng dụng trên emulator với bộ dữ liệu D3 (50.000 giao dịch, 29.867 ảnh) trước khi tối ưu: màn hình Home vẫn tải được lưới lịch tháng nhờ truy vấn giới hạn theo khoảng ngày, trong khi màn hình Tìm kiếm vẫn kẹt ở thanh tiến trình tải sau 7 giây do `page()` phải đọc toàn bộ 50.000 bản ghi vào bộ nhớ.
+Hình 1.2 và Hình 1.3 minh họa trạng thái thực tế của ứng dụng trên emulator với bộ dữ liệu D3 (50.000 giao dịch, 29.867 ảnh) trước khi tối ưu: màn hình Home vẫn tải được lưới lịch tháng nhờ truy vấn giới hạn theo khoảng ngày, trong khi màn hình Tìm kiếm vẫn kẹt ở thanh tiến trình tải sau 7 giây do `page()` phải đọc toàn bộ 50.000 bản ghi vào bộ nhớ.
 
 <div align="center">
 <img src="../assets/perf/baseline-emulator-api37/n50000-home-2s.png" width="280" alt="Màn hình Home với bộ dữ liệu D3 (50.000 giao dịch)" />
 </div>
 
-*Hình 1.1. Giao diện màn hình chính (Home) của BillLocket với bộ dữ liệu D3 (50.000 giao dịch)*
+*Hình 1.2. Giao diện màn hình chính (Home) của BillLocket với bộ dữ liệu D3 (50.000 giao dịch)*
 
 <div align="center">
 <img src="../assets/perf/baseline-emulator-api37/n50000-search-loading-7s.png" width="280" alt="Màn hình Tìm kiếm đang tải sau 7 giây trước tối ưu tại D3" />
 </div>
 
-*Hình 1.2. Màn hình Tìm kiếm ở trạng thái đang tải sau 7 giây trước tối ưu tại D3 (50.000 giao dịch)*
+*Hình 1.3. Màn hình Tìm kiếm ở trạng thái đang tải sau 7 giây trước tối ưu tại D3 (50.000 giao dịch)*
 
-### 1.4. Mục tiêu kỹ thuật (KPIs)
+### 1.5. Mục tiêu kỹ thuật (KPIs)
 
-Các mục tiêu trong Bảng 1.3 là giả thuyết kỹ thuật dùng để định hướng thiết kế và kiểm chứng thực nghiệm ở Chương 4, không phải số liệu cam kết trước khi đo.
+Các mục tiêu trong Bảng 1.4 là giả thuyết kỹ thuật dùng để định hướng thiết kế và kiểm chứng thực nghiệm ở Chương 4, không phải số liệu cam kết trước khi đo.
 
 | Nhóm chỉ số | Kịch bản liên quan | Mục tiêu kỳ vọng (ở mức dữ liệu D2–D3) |
 | --- | --- | --- |
@@ -296,7 +333,19 @@ Các mục tiêu trong Bảng 1.3 là giả thuyết kỹ thuật dùng để đ
 | Độ mượt khung hình và bộ nhớ | S3, S5, S6 | Giảm `frameDurationCpuMs` P90 và tỷ lệ khung hình jank; giữ Java heap khi mở danh sách dài ổn định, không tỉ lệ tuyến tính với $N$. |
 | Khởi động và kích thước APK | S1, S2, S9 | Giảm TTID/TTFD khởi động lạnh khoảng 20–40% nhờ R8, Baseline Profile và trì hoãn khởi tạo; giảm kích thước APK phát hành. |
 
-*Bảng 1.3. Mục tiêu kỹ thuật (KPIs) và giả thuyết kiểm chứng*
+*Bảng 1.4. Mục tiêu kỹ thuật (KPIs) và giả thuyết kiểm chứng*
+
+### 1.6. Đóng góp và điểm khác biệt của đề tài
+
+So với các đề tài tối ưu hiệu năng thường gặp (giảm bộ nhớ ảnh, giảm overdraw, giảm kích thước APK), đề tài có các điểm riêng sau, mỗi điểm đều có mã nguồn và số đo kèm theo:
+
+1. **Đo theo quy mô dữ liệu:** cùng một phép đo ở 1.000 / 10.000 / 50.000 giao dịch có ảnh, cho thấy chi phí cũ tăng theo $N$ còn chi phí mới gần như không đổi.
+2. **Tách đóng góp từng kỹ thuật trong cùng một bản cài:** cơ chế `PerfFlags` bật/tắt từng kỹ thuật, nên trước/sau được đo trên cùng thiết bị, cùng dữ liệu, cùng bản build.
+3. **Tìm kiếm tiếng Việt không dấu bằng FTS4:** tự chuẩn hóa văn bản (bỏ dấu, `đ → d`) khi ghi chỉ mục và khi tìm, thay cho tokenizer `unicode61` không có sẵn trên mọi phiên bản SQLite của Android.
+4. **Paging 3 với `PagingSource` keyset tự viết** thay cho `PagingSource` mặc định của Room (dùng `OFFSET`).
+5. **Bằng chứng ở mức cơ sở dữ liệu:** kế hoạch thực thi `EXPLAIN QUERY PLAN` trước/sau và bộ đếm số lần `Flow` phát lại.
+6. **Kết quả âm được đo và ghi nhận:** bảng ảnh đại diện tính sẵn (N7) và gắn `@Immutable` hàng loạt (N4) được đánh giá bằng số đo và kết luận không cần làm — tránh thêm độ phức tạp không đem lại lợi ích.
+
 
 ---
 
@@ -922,7 +971,8 @@ companion object {
 
 #### 3.5.2. Thu gọn và tối ưu mã bằng R8
 
-- **Vấn đề:** Trong `app/build.gradle.kts`, cấu hình `release` (và `benchmark` kế thừa từ `release`) đặt `isMinifyEnabled = false`, đóng gói toàn bộ mã và tài nguyên chưa dùng của các thư viện vào 4 tệp DEX (~54,9 MB bytecode DEX, > 214.000 tham chiếu method), làm phình APK (~60 MiB) và tăng chi phí nạp lớp lúc khởi động lạnh.
+- **Vấn đề:** Trong `app/build.gradle.kts`, cấu hình `release` (và `benchmark` kế thừa) đặt `isMinifyEnabled = false` — đây cũng là mặc định của dự án Android mới, nên R8 **không tự chạy** nếu nhóm không bật và cấu hình. Ứng dụng vì vậy mang theo toàn bộ mã của các thư viện trong 4 tệp DEX (~54,9 MB bytecode, hơn 214.000 tham chiếu method). Với đề tài, điều quan trọng không phải dung lượng tải về mà là **chi phí lúc khởi động lạnh**: ART phải mở nhiều tệp DEX hơn, nạp và xác minh (*verify*) nhiều lớp hơn, và mã chưa được tối ưu (chưa inline, chưa bỏ lớp trung gian) chạy chậm hơn trong giai đoạn thông dịch/JIT đầu tiên.
+- **Cơ chế R8 cắt được mã thư viện không có mã nguồn:** R8 làm việc trên **bytecode** (`.class` trong JAR/AAR của thư viện và của ứng dụng), không cần mã nguồn. Nó bắt đầu từ các **điểm vào** — các thành phần khai báo trong `AndroidManifest.xml` (Activity, Service, BroadcastReceiver, ContentProvider) và các lớp được chỉ định bằng luật `-keep` — rồi lần theo mọi lời gọi, truy cập trường và kế thừa để đánh dấu những gì **tới được** (*reachability analysis*); phần không tới được bị loại (*tree shaking*). Sau đó R8 tối ưu phần còn lại (inline hàm ngắn, gộp lớp, bỏ nhánh chết) và đổi tên (*obfuscation*). Điểm yếu của phân tích tĩnh này là **reflection**: lớp chỉ được tạo qua tên chuỗi (lớp sinh mã của Room, `ListenableWorker` của WorkManager, receiver của Glance) trông như "không ai dùng" nên phải giữ bằng luật `-keep`; thiếu luật thì app biên dịch được nhưng **lỗi lúc chạy**. Vì vậy bật R8 là một thay đổi có rủi ro, phải kiểm thử lại trên bản đã thu gọn (Macrobenchmark chạy trên bản `benchmark` có R8).
 - **Giải pháp trong mã nguồn:**
   - Bật `isMinifyEnabled = minify` và `isShrinkResources = minify` trong `app/build.gradle.kts`, với `val minify = !project.hasProperty("perfNoMinify")` để cho phép tắt R8 có kiểm soát bằng `-PperfNoMinify=true` khi đo Bảng B.
   - Rà soát toàn bộ mã nguồn để tìm mọi điểm dùng reflection hoặc tên lớp lưu bền vững (xác nhận AI service và backup đều dùng `org.json` khóa cố định, không dùng Gson/Moshi/reflection; Hilt/Compose/Coroutines/ML Kit/Maps/Coil đã có consumer rules), sau đó khai báo tối giản các luật giữ bắt buộc trong `app/proguard-rules.pro` (Đoạn mã 3.11) và kiểm tra chéo tệp `app/build/outputs/mapping/release/mapping.txt` (`BillLocketDatabase_Impl`, `MediaReconciliationWorker`, các lớp `GlanceAppWidget` được giữ nguyên tên; `AndroidPortableBackup`, `TransactionDao_Impl`, `AiServiceHttpClient` được obfuscate an toàn; enum giữ `values()`/`valueOf()`).
@@ -957,7 +1007,7 @@ buildTypes {
 }
 ```
 
-- **Hiệu quả (S9):** Kiểm tra trực tiếp trên gói APK `release` và `benchmark` trước và sau khi bật R8 + Resource Shrinking (nguồn: `docs/report/logs/startup.md`, tổng hợp ở Bảng 3.6) cho thấy APK `release` giảm **21,7%** (từ 62.909.655 B xuống 49.254.086 B), dung lượng bytecode DEX giảm **88,9%** (từ 54,9 MB trên 4 tệp DEX xuống còn 6,1 MB trên đúng **1 tệp DEX**), số tham chiếu method DEX giảm **82,8%** (từ 214.614 xuống 36.890) và tài nguyên nén giảm **43,4%**. Khoảng 47 MiB còn lại chủ yếu là thư viện native (`.so` của ML Kit và CameraX) vốn nằm ngoài phạm vi R8. Hiệu quả R8 lên TTID/TTFD khởi động lạnh được tách đo ở Chương 4.
+- **Hiệu quả:** Chỉ số chính của R8 trong đề tài là **thời gian khởi động** (TTID/TTFD), đo bằng hai bước liên tiếp R1 → R2 của Bảng B (mục 4.2.3): hai bước chỉ khác nhau đúng việc bật R8. Kích thước là **số phụ** (S9, Bảng 3.6): APK `release` giảm **21,7%** (62.909.655 B → 49.254.086 B), bytecode DEX giảm **88,9%** (54,9 MB trên 4 tệp → 6,1 MB trên **1 tệp**), tham chiếu method giảm **82,8%** (214.614 → 36.890), số lớp giảm từ 39.124 xuống 8.098. Số lớp và tệp DEX ít hơn chính là phần việc ART không phải làm khi khởi động. Khoảng 47 MiB còn lại chủ yếu là thư viện native (`.so` của ML Kit và CameraX) nằm ngoài phạm vi R8.
 
 | Tệp APK | Trạng thái | Kích thước tệp | Số tệp DEX | Tổng byte DEX | Method refs (cộng DEX) | Class defs | `res/` + `arsc` (nén) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -1166,6 +1216,14 @@ Nguồn dữ liệu: `docs/assets/perf/o4-emulator-api37/s8-repository-timing.tx
 **Phân tích đáng chú ý từ Bảng 4.5:**
 1. **Đường cong độ phức tạp khớp sát lý thuyết Chương 2:** Đường thời gian của `repo.page(all, 50)[old]` tăng gần như tuyến tính (thậm chí siêu tuyến tính do GC và sắp xếp) từ 89,54 ms (1k) → 612,18 ms (10k) → 5.120,86 ms (50k), khớp với công thức (2.4). Sau khi chuyển sang SQL + Keyset (`[sql]`), đường thời gian gần như phẳng ở mức 7,13–8,82 ms bất kể $N$ tăng 50 lần, khớp với công thức (2.5) và (2.7).
 2. **Đánh đổi giữa `LIKE` và `FTS4` theo độ phổ biến từ khóa:** Với từ khóa xuất hiện dày đặc (`"cafe"`), `LIKE` đi ngược theo chỉ mục `occurred_at` tìm đủ 200 dòng ngay ở phần đầu bảng nên đạt 14,89 ms, nhỉnh hơn FTS4 (21,42 ms, do FTS4 trả về toàn bộ tập ID khớp `"cafe*"` rồi mới tra khóa chính và sắp xếp). Ngược lại, khi từ khóa hiếm (`"netflix"`) hoặc không tồn tại (`"xyzabc"`), `LIKE` phải quét sâu hoặc quét toàn bộ 50.000 dòng (42,19 ms), còn FTS4 giữ ổn định ở 7,19–15,31 ms nhờ chỉ mục đảo (công thức 2.8), đồng thời mang lại tính năng tìm kiếm tiếng Việt không dấu chính xác.
+
+Đồ thị Hình 4.2 kiểm chứng tính chất của keyset khi kết hợp Paging 3 (`SearchPagingTimingTest`, 40 trang liên tiếp × 50 dòng): thời gian tải mỗi trang dao động trong khoảng 20–47 ms và **không tăng theo độ sâu trang**, ở cả 10.000 và 50.000 giao dịch. Với `OFFSET`, trang thứ 40 phải đọc rồi bỏ 1.950 dòng trước nó nên đường thời gian sẽ đi lên.
+
+<div align="center">
+<img src="../assets/report/do-thi-paging-theo-trang.png" width="600" alt="Thời gian tải mỗi trang theo độ sâu trang" />
+</div>
+
+*Hình 4.2. Thời gian tải mỗi trang của màn Tìm kiếm với Paging 3 và `PagingSource` keyset theo độ sâu trang (emulator API 34, build debug)*
 
 #### 4.2.2. Kết quả Macrobenchmark trạng thái Baseline trên Emulator API 37
 
