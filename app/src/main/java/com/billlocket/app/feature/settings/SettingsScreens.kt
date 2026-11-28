@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.filled.Storage
@@ -112,7 +113,7 @@ class SettingsViewModel @Inject constructor(
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-fun GeneralSettingsScreen(onBack: () -> Unit, onWidget: () -> Unit, onStorage: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+fun GeneralSettingsScreen(onBack: () -> Unit, onWidget: () -> Unit, onStorage: () -> Unit, onAiAssistant: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
     val value by viewModel.settings.collectAsState()
     val currentLanguage by viewModel.language.collectAsState()
     val context = LocalContext.current
@@ -168,6 +169,16 @@ fun GeneralSettingsScreen(onBack: () -> Unit, onWidget: () -> Unit, onStorage: (
                     subtitle = stringResource(R.string.settings_storage_backup_sub),
                     icon = Icons.Filled.Storage,
                     onClick = onStorage,
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 68.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                )
+                BillLocketGroupItem(
+                    title = stringResource(R.string.settings_ai_service),
+                    subtitle = stringResource(R.string.settings_ai_service_sub),
+                    icon = Icons.Filled.AutoAwesome,
+                    onClick = onAiAssistant,
                 )
             }
             BillLocketSectionCard {

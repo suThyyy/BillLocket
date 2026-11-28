@@ -1,5 +1,6 @@
 package com.billlocket.app.widget
 
+import com.billlocket.app.perf.PerfFlags
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -243,23 +244,30 @@ suspend fun loadLatestTransactionData(context: Context): LatestTransactionWidget
     val defaultCategoryName = locContext.getString(com.billlocket.app.R.string.home_transactions_header)
     val now = System.currentTimeMillis()
     val entry = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
-    val candidates = entry.projectionDao().widgetCandidates(15).filter { it.occurredAt <= now }
+    // O4 (docs/21): the fast query stops after 15 images instead of sorting every image.
+    val candidates = (if (PerfFlags.sqlAggregation) entry.projectionDao().widgetCandidatesFast(15) else entry.projectionDao().widgetCandidates(15))
+        .filter { it.occurredAt <= now }
     val eligible = candidates.firstOrNull { entry.media().exists(it.contentUri) }
     if (eligible == null) {
         val todayEpochDay = java.time.LocalDate.now().toEpochDay()
-        val recentTx = entry.transactionDao().observeCalendarRange(0L, todayEpochDay).first().firstOrNull { it.transaction.occurredAt <= now }
+        // O4: one indexed row instead of loading every transaction (with images) since day 0.
+        val recentTx = if (PerfFlags.sqlAggregation) {
+            entry.transactionDao().latestActiveAtOrBefore(now)
+        } else {
+            entry.transactionDao().observeCalendarRange(0L, todayEpochDay).first().firstOrNull { it.transaction.occurredAt <= now }?.transaction
+        }
         if (recentTx != null) {
-            val catName = recentTx.transaction.categoryId?.let { categoryId ->
+            val catName = recentTx.categoryId?.let { categoryId ->
                 entry.categoryDao().findById(categoryId)?.let { category ->
                     entry.financialNames().categoryName(category.id, category.name)
                 }
             }.orEmpty()
             LatestTransactionWidgetData(
-                transactionId = recentTx.transaction.id,
+                transactionId = recentTx.id,
                 categoryName = catName.ifBlank { defaultCategoryName },
-                amountMinor = recentTx.transaction.amountMinor,
-                isExpense = recentTx.transaction.type != "INCOME",
-                occurredAt = recentTx.transaction.occurredAt,
+                amountMinor = recentTx.amountMinor,
+                isExpense = recentTx.type != "INCOME",
+                occurredAt = recentTx.occurredAt,
                 image = null,
                 hasContent = true,
             )

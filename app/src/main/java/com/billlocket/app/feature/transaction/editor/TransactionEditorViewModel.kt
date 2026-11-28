@@ -11,6 +11,8 @@ import com.billlocket.app.domain.result.Outcome
 import com.billlocket.app.domain.usecase.*
 import com.billlocket.app.feature.transaction.ai.*
 import com.billlocket.app.feature.transaction.draft.*
+import com.billlocket.app.feature.transaction.quickentry.*
+import com.billlocket.app.feature.transaction.voice.VoiceNoteTextMerger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.*
 import javax.inject.Inject
@@ -40,6 +42,8 @@ data class TransactionEditorState(
     val showDiscardConfirmation: Boolean = false,
     val fatalError: String? = null,
     val suggestionState: CategorySuggestionState = CategorySuggestionState.NotRequested,
+    val receiptState: ReceiptSuggestionState = ReceiptSuggestionState.Idle,
+    val quickEntryState: QuickEntryState = QuickEntryState.Idle,
 ) {
     val canSave: Boolean
         get() = !isLoading && !isSaving && fatalError == null && amountText.isNotBlank() &&
@@ -62,6 +66,14 @@ sealed interface TransactionEditorAction {
     data object PickTime : TransactionEditorAction
     data object ApplyCategorySuggestion : TransactionEditorAction
     data object DismissCategorySuggestion : TransactionEditorAction
+    data object ApplyReceiptAmount : TransactionEditorAction
+    data object ApplyReceiptCategory : TransactionEditorAction
+    data object ApplyReceiptNote : TransactionEditorAction
+    data object DismissReceiptSuggestion : TransactionEditorAction
+    /** Fill the form from one typed or spoken sentence (docs/20 §3). */
+    data class QuickEntry(val text: String, val source: QuickEntrySource) : TransactionEditorAction
+    data object UndoQuickEntry : TransactionEditorAction
+    data object DismissQuickEntry : TransactionEditorAction
     data object Save : TransactionEditorAction
     data object Back : TransactionEditorAction
     data object KeepEditing : TransactionEditorAction
@@ -90,6 +102,8 @@ class TransactionEditorViewModel @Inject constructor(
     private val mediaStore: MediaStorePort,
     private val clock: Clock,
     private val suggestionEngine: ImageCategorySuggestionEngine,
+    private val receiptAssistant: ReceiptAssistant,
+    private val quickEntryAssistant: QuickEntryAssistant,
 ) : ViewModel() {
     private val draftId = DraftId(checkNotNull(savedStateHandle["draftId"]))
     private val routeTransactionId = savedStateHandle.get<String>("transactionId")?.let(::TransactionId)
@@ -105,10 +119,28 @@ class TransactionEditorViewModel @Inject constructor(
     private var cachedConfidence: Float? = null
     private var cachedSupportingLabels: List<String> = emptyList()
     private var cachedDismissedImageKey: String? = null
+    private var receiptJob: Job? = null
+    // Set once the user types an amount (or a restored draft has one); server amounts never overwrite it.
+    private var amountWasEdited = false
+    private var quickEntryJob: Job? = null
+    private var quickEntryUndo: QuickEntryUndo? = null
 
     private var lastUsedCategoryName: String? = null
     private var lastUsedAccountName: String? = null
     private var baseline: FormBaseline? = null
+
+    /** The form as it was right before a quick entry filled it. */
+    private data class QuickEntryUndo(
+        val type: TransactionType,
+        val amountText: String,
+        val categoryId: CategoryId?,
+        val accountId: AccountId?,
+        val note: String,
+        val occurred: InstantAtZone?,
+        val amountWasEdited: Boolean,
+        val categoryWasManuallySelected: Boolean,
+        val dismissedImageKey: String?,
+    )
 
     private data class FormBaseline(
         val type: TransactionType,
@@ -227,11 +259,15 @@ class TransactionEditorViewModel @Inject constructor(
                     if (categories.isNotEmpty() && nextSuggestionState is CategorySuggestionState.NotRequested && current.images.isNotEmpty()) {
                         checkAndTriggerAnalysis(current.images)
                     }
+                    if (categories.isNotEmpty() && _state.value.receiptState is ReceiptSuggestionState.Idle) {
+                        checkAndTriggerReceipt(_state.value.images)
+                    }
                 }
         }
     }
 
     fun onAction(action: TransactionEditorAction) {
+        if (action.editsForm()) lockQuickEntryUndo()
         when (action) {
             is TransactionEditorAction.TypeChanged -> viewModelScope.launch {
                 if (action.value == _state.value.type) return@launch
@@ -252,9 +288,11 @@ class TransactionEditorViewModel @Inject constructor(
                 if (_state.value.type == TransactionType.EXPENSE) {
                     checkAndTriggerAnalysis(_state.value.images)
                 }
+                checkAndTriggerReceipt(_state.value.images)
             }
-            is TransactionEditorAction.AmountChanged -> if (action.value.length <= 18) mutate {
-                copy(amountText = action.value, fieldErrors = fieldErrors - "amount")
+            is TransactionEditorAction.AmountChanged -> if (action.value.length <= 18) {
+                amountWasEdited = true
+                mutate { copy(amountText = action.value, fieldErrors = fieldErrors - "amount") }
             }
             is TransactionEditorAction.CategorySelected -> {
                 categoryWasManuallySelected = true
@@ -269,6 +307,7 @@ class TransactionEditorViewModel @Inject constructor(
                         selectedCategoryId = action.id,
                         fieldErrors = fieldErrors - "category",
                         suggestionState = if (currentKey != null) CategorySuggestionState.Dismissed(currentKey) else CategorySuggestionState.NotRequested,
+                        receiptState = (receiptState as? ReceiptSuggestionState.Ready)?.copy(categoryOffered = false) ?: receiptState,
                     )
                 }
             }
@@ -286,6 +325,18 @@ class TransactionEditorViewModel @Inject constructor(
             TransactionEditorAction.PickTime -> emit(TransactionEditorEffect.LaunchTimePicker)
             TransactionEditorAction.ApplyCategorySuggestion -> applyCategorySuggestion()
             TransactionEditorAction.DismissCategorySuggestion -> dismissCategorySuggestion()
+            TransactionEditorAction.ApplyReceiptAmount -> applyReceiptAmount()
+            TransactionEditorAction.ApplyReceiptCategory -> applyReceiptCategory()
+            TransactionEditorAction.ApplyReceiptNote -> applyReceiptNote()
+            TransactionEditorAction.DismissReceiptSuggestion -> _state.update { current ->
+                current.receiptState.imageKey?.let { current.copy(receiptState = ReceiptSuggestionState.Dismissed(it)) } ?: current
+            }
+            is TransactionEditorAction.QuickEntry -> startQuickEntry(action.text, action.source)
+            TransactionEditorAction.UndoQuickEntry -> undoQuickEntry()
+            TransactionEditorAction.DismissQuickEntry -> {
+                quickEntryUndo = null
+                _state.update { it.copy(quickEntryState = QuickEntryState.Idle) }
+            }
             TransactionEditorAction.Save -> save()
             TransactionEditorAction.Back -> {
                 if (isFormDirty()) _state.value = _state.value.copy(showDiscardConfirmation = true)
@@ -325,6 +376,7 @@ class TransactionEditorViewModel @Inject constructor(
         cachedSupportingLabels = restored.suggestionSupportingLabels
         cachedDismissedImageKey = restored.suggestionDismissedForImageKey
         categoryWasManuallySelected = categoryWasManuallySelected || restored.categoryWasManuallySelected
+        amountWasEdited = amountWasEdited || restored.amountText.isNotBlank()
         drafts.save(restored)
         val current = _state.value
         val (resolvedCat, resolvedAcc) = if (current.categories.isNotEmpty() || current.accounts.isNotEmpty()) {
@@ -361,6 +413,7 @@ class TransactionEditorViewModel @Inject constructor(
             isLoading = false,
         )
         checkAndTriggerAnalysis(restored.images)
+        checkAndTriggerReceipt(restored.images)
     }
 
     private fun save() = viewModelScope.launch {
@@ -440,12 +493,14 @@ class TransactionEditorViewModel @Inject constructor(
         val remaining = _state.value.images.filterNot { it.id == id }
         mutateNow { copy(images = remaining, fieldErrors = fieldErrors - "images") }
         checkAndTriggerAnalysis(remaining)
+        checkAndTriggerReceipt(remaining)
     }
 
     private fun refreshImages() = viewModelScope.launch {
         drafts.load(draftId)?.let { draft ->
             _state.update { it.copy(images = draft.images, dirty = draft.dirty) }
             checkAndTriggerAnalysis(draft.images)
+            checkAndTriggerReceipt(draft.images)
         }
     }
 
@@ -455,6 +510,7 @@ class TransactionEditorViewModel @Inject constructor(
         val reordered = images.toMutableList().apply { add(to, removeAt(from)) }
         mutateNow { copy(images = reordered) }
         checkAndTriggerAnalysis(reordered)
+        checkAndTriggerReceipt(reordered)
     }
 
     private fun discard() = viewModelScope.launch {
@@ -550,6 +606,296 @@ class TransactionEditorViewModel @Inject constructor(
                         categoryWasManuallySelected = categoryWasManuallySelected,
                     )
                 )
+            }
+        }
+    }
+
+    /**
+     * Ask the AI service about the primary photo of a new expense (docs/20 §2.4). Runs at most once
+     * per photo; any failure leaves the editor exactly as it works without the service.
+     */
+    private fun checkAndTriggerReceipt(images: List<DraftImage> = _state.value.images) {
+        val current = _state.value
+        val primary = images.firstOrNull { !it.isMissing }
+        val imageKey = primaryImageKey(images)
+        if (current.type != TransactionType.EXPENSE || current.sourceTransactionId != null || primary == null || imageKey == null) {
+            receiptJob?.cancel()
+            receiptJob = null
+            if (current.receiptState !is ReceiptSuggestionState.Idle) {
+                _state.update { it.copy(receiptState = ReceiptSuggestionState.Idle) }
+            }
+            return
+        }
+        if (current.isLoading || current.categories.isEmpty() || current.receiptState.imageKey == imageKey) return
+
+        receiptJob?.cancel()
+        receiptJob = viewModelScope.launch {
+            if (!receiptAssistant.isAvailable()) {
+                _state.update { it.copy(receiptState = ReceiptSuggestionState.Idle) }
+                return@launch
+            }
+            _state.update { it.copy(receiptState = ReceiptSuggestionState.Reading(imageKey)) }
+            val analysis = try {
+                // previewUri is readable before saving; mediaUri of a staged photo only exists after promotion.
+                receiptAssistant.analyze(imageKey, primary.previewUri, _state.value.categories)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                ReceiptAnalysis.Failed(ReceiptFailure.SERVER)
+            }
+            if (primaryImageKey(_state.value.images) != imageKey || _state.value.type != TransactionType.EXPENSE) return@launch
+            when (analysis) {
+                is ReceiptAnalysis.Success -> onReceiptReady(imageKey, analysis.suggestion)
+                is ReceiptAnalysis.Failed -> _state.update {
+                    it.copy(receiptState = ReceiptSuggestionState.Failed(imageKey, analysis.failure))
+                }
+            }
+        }
+    }
+
+    private suspend fun onReceiptReady(imageKey: String, suggestion: ReceiptSuggestion) {
+        val current = _state.value
+        val category = suggestion.categoryId?.let { id ->
+            current.categories.firstOrNull { it.id == id && it.type == TransactionType.EXPENSE && !it.isArchived }
+        }
+        val categoryOffered = category != null && !categoryWasManuallySelected && current.selectedCategoryId != category.id
+        val autoFill = suggestion.amount != null && current.amountText.isBlank() && !amountWasEdited
+        val ready = ReceiptSuggestionState.Ready(
+            imageKey = imageKey,
+            suggestion = suggestion,
+            amountApplied = autoFill,
+            amountAutoFilled = autoFill,
+            categoryOffered = categoryOffered,
+        )
+        if (autoFill) {
+            mutateNow { copy(amountText = suggestion.amount.toString(), fieldErrors = fieldErrors - "amount", receiptState = ready) }
+        } else {
+            _state.update { it.copy(receiptState = ready) }
+        }
+    }
+
+    // The apply actions read the receipt state inside the transform, so quick successive taps
+    // build on each other instead of overwriting one another with a stale snapshot.
+    private fun applyReceiptAmount() = mutate {
+        val ready = receiptState as? ReceiptSuggestionState.Ready
+        val amount = ready?.suggestion?.amount
+        if (ready == null || amount == null) {
+            this
+        } else {
+            copy(amountText = amount.toString(), fieldErrors = fieldErrors - "amount", receiptState = ready.copy(amountApplied = true))
+        }
+    }
+
+    private fun applyReceiptCategory() = mutate {
+        val ready = receiptState as? ReceiptSuggestionState.Ready
+        val target = categories.firstOrNull {
+            it.id == ready?.suggestion?.categoryId && it.type == TransactionType.EXPENSE && !it.isArchived
+        }
+        if (ready == null || !ready.categoryOffered || type != TransactionType.EXPENSE || target == null) {
+            this
+        } else {
+            categoryWasManuallySelected = true
+            cachedDismissedImageKey = ready.imageKey
+            copy(
+                selectedCategoryId = target.id,
+                fieldErrors = fieldErrors - "category",
+                suggestionState = CategorySuggestionState.Dismissed(ready.imageKey),
+                receiptState = ready.copy(categoryOffered = false, categoryApplied = true),
+            )
+        }
+    }
+
+    private fun applyReceiptNote() = mutate {
+        val ready = receiptState as? ReceiptSuggestionState.Ready
+        val suggestion = ready?.suggestion?.noteSuggestion
+        if (ready == null || suggestion == null || ready.noteApplied) {
+            this
+        } else {
+            copy(note = VoiceNoteTextMerger.merge(note, suggestion), receiptState = ready.copy(noteApplied = true))
+        }
+    }
+
+    private fun TransactionEditorAction.editsForm(): Boolean = when (this) {
+        is TransactionEditorAction.TypeChanged,
+        is TransactionEditorAction.AmountChanged,
+        is TransactionEditorAction.CategorySelected,
+        is TransactionEditorAction.AccountSelected,
+        is TransactionEditorAction.NoteChanged,
+        is TransactionEditorAction.DateSelected,
+        is TransactionEditorAction.TimeSelected,
+        TransactionEditorAction.ApplyCategorySuggestion,
+        TransactionEditorAction.ApplyReceiptAmount,
+        TransactionEditorAction.ApplyReceiptCategory,
+        TransactionEditorAction.ApplyReceiptNote,
+        -> true
+        else -> false
+    }
+
+    /** Once the user changes the form by hand, undo would throw their change away, so it goes. */
+    private fun lockQuickEntryUndo() {
+        if (quickEntryUndo == null) return
+        quickEntryUndo = null
+        _state.update { current ->
+            val applied = current.quickEntryState as? QuickEntryState.Applied
+            if (applied != null) current.copy(quickEntryState = applied.copy(canUndo = false)) else current
+        }
+    }
+
+    /**
+     * Rules on the device always run; the AI service adds category, account and a short note when
+     * it is enabled and answers. A failed call falls back to the rules without blocking the form.
+     */
+    private fun startQuickEntry(text: String, source: QuickEntrySource) {
+        val sentence = text.trim().take(QUICK_ENTRY_MAX_CHARS)
+        if (sentence.isEmpty() || _state.value.isLoading || _state.value.quickEntryState is QuickEntryState.Parsing) return
+        quickEntryJob?.cancel()
+        quickEntryJob = viewModelScope.launch {
+            val current = _state.value
+            val zone = current.occurred?.zoneId?.let(ZoneId::of) ?: ZoneId.systemDefault()
+            val today = Instant.ofEpochMilli(clock.nowEpochMillis()).atZone(zone).toLocalDate()
+            var failure: ReceiptFailure? = null
+            val server = if (quickEntryAssistant.isAvailable()) {
+                _state.update { it.copy(quickEntryState = QuickEntryState.Parsing(sentence)) }
+                val analysis = try {
+                    quickEntryAssistant.parse(sentence, today, zone.id, current.categories, current.accounts)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Throwable) {
+                    QuickEntryAnalysis.Failed(ReceiptFailure.SERVER)
+                }
+                when (analysis) {
+                    is QuickEntryAnalysis.Success -> analysis.parse
+                    is QuickEntryAnalysis.Failed -> {
+                        failure = analysis.failure
+                        null
+                    }
+                }
+            } else {
+                null
+            }
+            val latest = _state.value
+            val fill = mergeQuickEntry(sentence, today, server, latest.categories, latest.accounts)
+            applyQuickEntry(fill, sentence, source, usedServer = server != null, failure = failure)
+        }
+    }
+
+    private suspend fun applyQuickEntry(
+        fill: QuickEntryFill,
+        sentence: String,
+        source: QuickEntrySource,
+        usedServer: Boolean,
+        failure: ReceiptFailure?,
+    ) {
+        val before = _state.value
+        val undo = QuickEntryUndo(
+            type = before.type,
+            amountText = before.amountText,
+            categoryId = before.selectedCategoryId,
+            accountId = before.selectedAccountId,
+            note = before.note,
+            occurred = before.occurred,
+            amountWasEdited = amountWasEdited,
+            categoryWasManuallySelected = categoryWasManuallySelected,
+            dismissedImageKey = cachedDismissedImageKey,
+        )
+        val filled = mutableSetOf<QuickEntryField>()
+
+        val type = fill.type ?: before.type
+        if (type != before.type) filled += QuickEntryField.TYPE
+        val compatible = before.categories.filter { it.type == type && !it.isArchived }
+        val categoryId = fill.categoryId?.takeIf { id -> compatible.any { it.id == id } }
+            ?: before.selectedCategoryId?.takeIf { id -> compatible.any { it.id == id } }
+            ?: compatible.firstOrNull { it.isDefault }?.id
+            ?: compatible.firstOrNull()?.id
+        // Only fields whose value actually changes are reported as filled.
+        if (fill.categoryId != null && categoryId == fill.categoryId && categoryId != before.selectedCategoryId) {
+            filled += QuickEntryField.CATEGORY
+        }
+
+        val amountText = fill.amount?.toString() ?: before.amountText
+        if (amountText != before.amountText) filled += QuickEntryField.AMOUNT
+        val accountId = fill.accountId ?: before.selectedAccountId
+        if (accountId != before.selectedAccountId) filled += QuickEntryField.ACCOUNT
+        val occurred = fill.date?.let { date -> before.occurred?.withDate(date.toEpochDay()) } ?: before.occurred
+        if (occurred != before.occurred) filled += QuickEntryField.DATE
+        val note = when {
+            // The sentence itself was typed into the note field: replace it with the short note.
+            fill.note != null && source == QuickEntrySource.NOTE -> fill.note
+            fill.note != null -> VoiceNoteTextMerger.merge(before.note, fill.note)
+            source == QuickEntrySource.VOICE -> VoiceNoteTextMerger.merge(before.note, sentence)
+            else -> before.note
+        }
+        if (note != before.note) filled += QuickEntryField.NOTE
+
+        if (fill.amount != null) amountWasEdited = true
+        val imageKey = primaryImageKey(before.images)
+        if (QuickEntryField.CATEGORY in filled) {
+            categoryWasManuallySelected = true
+            analysisJob?.cancel()
+            analysisJob = null
+            if (imageKey != null) cachedDismissedImageKey = imageKey
+        } else if (QuickEntryField.TYPE in filled) {
+            categoryWasManuallySelected = false
+            cachedDismissedImageKey = null
+        }
+        quickEntryUndo = undo.takeIf { filled.isNotEmpty() }
+        mutateNow {
+            copy(
+                type = type,
+                amountText = amountText,
+                selectedCategoryId = categoryId,
+                selectedAccountId = accountId,
+                note = note,
+                occurred = occurred,
+                fieldErrors = fieldErrors - "amount" - "category" - "account" - "date",
+                suggestionState = when {
+                    QuickEntryField.CATEGORY in filled && imageKey != null -> CategorySuggestionState.Dismissed(imageKey)
+                    QuickEntryField.TYPE in filled -> CategorySuggestionState.NotRequested
+                    else -> suggestionState
+                },
+                receiptState = if (QuickEntryField.CATEGORY in filled) {
+                    (receiptState as? ReceiptSuggestionState.Ready)?.copy(categoryOffered = false) ?: receiptState
+                } else {
+                    receiptState
+                },
+                quickEntryState = QuickEntryState.Applied(
+                    filled = filled,
+                    usedServer = usedServer,
+                    amountMismatch = fill.amountMismatch,
+                    failure = failure,
+                    canUndo = filled.isNotEmpty(),
+                ),
+            )
+        }
+        if (QuickEntryField.TYPE in filled) {
+            checkAndTriggerAnalysis(_state.value.images)
+            checkAndTriggerReceipt(_state.value.images)
+        }
+    }
+
+    private fun undoQuickEntry() {
+        val undo = quickEntryUndo ?: return
+        quickEntryUndo = null
+        amountWasEdited = undo.amountWasEdited
+        categoryWasManuallySelected = undo.categoryWasManuallySelected
+        cachedDismissedImageKey = undo.dismissedImageKey
+        viewModelScope.launch {
+            val typeChanged = undo.type != _state.value.type
+            mutateNow {
+                copy(
+                    type = undo.type,
+                    amountText = undo.amountText,
+                    selectedCategoryId = undo.categoryId,
+                    selectedAccountId = undo.accountId,
+                    note = undo.note,
+                    occurred = undo.occurred,
+                    suggestionState = if (typeChanged) CategorySuggestionState.NotRequested else suggestionState,
+                    quickEntryState = QuickEntryState.Idle,
+                )
+            }
+            if (typeChanged) {
+                checkAndTriggerAnalysis(_state.value.images)
+                checkAndTriggerReceipt(_state.value.images)
             }
         }
     }
@@ -694,6 +1040,8 @@ class TransactionEditorViewModel @Inject constructor(
         }
     }
 }
+
+private const val QUICK_ENTRY_MAX_CHARS = 300
 
 fun parseVndAmount(raw: String): Long? {
     val trimmed = raw.trim()

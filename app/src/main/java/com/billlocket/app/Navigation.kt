@@ -35,6 +35,7 @@ import com.billlocket.app.feature.widget.SettingsHubScreen
 import com.billlocket.app.feature.widget.WidgetSettingsScreen
 import com.billlocket.app.feature.settings.GeneralSettingsScreen
 import com.billlocket.app.feature.settings.StorageBackupScreen
+import com.billlocket.app.feature.settings.AiAssistantSettingsScreen
 import com.billlocket.app.feature.transaction.detail.TransactionDetailScreen
 import com.billlocket.app.feature.transaction.editor.TransactionEditorScreen
 import com.billlocket.app.feature.transaction.search.TransactionSearchScreen
@@ -273,7 +274,11 @@ fun Navigation(navController: NavHostController = rememberNavController(), widge
                     onBack = navController::navigateUp,
                     onWidget = { navController.navigate(AppDestination.WidgetSettings.route) },
                     onStorage = { navController.navigate(AppDestination.StorageSettings.route) },
+                    onAiAssistant = { navController.navigate(AppDestination.AiAssistantSettings.route) },
                 )
+            }
+            composable(RoutePattern.SETTINGS_AI) {
+                AiAssistantSettingsScreen(navController::navigateUp)
             }
             composable(RoutePattern.SETTINGS_WIDGET) {
                 WidgetSettingsScreen(navController::navigateUp)

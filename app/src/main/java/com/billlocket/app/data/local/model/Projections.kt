@@ -95,3 +95,17 @@ data class TransactionPageRow(
     @ColumnInfo(name = "zone_id") val zoneId: String,
     @ColumnInfo(name = "thumbnail_uri") val thumbnailUri: String?,
 )
+
+/** O4 (docs/21): per-day calendar totals aggregated by SQLite. */
+data class CalendarDayTotalsRow(
+    @ColumnInfo(name = "local_date_epoch_day") val epochDay: Long,
+    @ColumnInfo(name = "income_minor") val incomeMinor: Long,
+    @ColumnInfo(name = "expense_minor") val expenseMinor: Long,
+    @ColumnInfo(name = "transaction_count") val transactionCount: Int,
+)
+
+/** O4 (docs/21): image URIs of a calendar range, already in display order. */
+data class CalendarThumbnailRow(
+    @ColumnInfo(name = "local_date_epoch_day") val epochDay: Long,
+    @ColumnInfo(name = "content_uri") val contentUri: String,
+)

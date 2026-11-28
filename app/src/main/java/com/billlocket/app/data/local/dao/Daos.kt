@@ -22,6 +22,8 @@ import com.billlocket.app.data.local.model.CategoryTotal
 import com.billlocket.app.data.local.model.DayTotals
 import com.billlocket.app.data.local.model.MapImageMarker
 import com.billlocket.app.data.local.model.PeriodTotals
+import com.billlocket.app.data.local.model.CalendarDayTotalsRow
+import com.billlocket.app.data.local.model.CalendarThumbnailRow
 import com.billlocket.app.data.local.model.TransactionPageRow
 import com.billlocket.app.data.local.model.TransactionSummary
 import com.billlocket.app.data.local.model.TransactionWithImages
@@ -250,6 +252,66 @@ interface TransactionDao {
     /** O1 (docs/21): filtered, ordered, LIMITed page built by TransactionPageQuery. */
     @RawQuery
     suspend fun pageRows(query: SupportSQLiteQuery): List<TransactionPageRow>
+
+    /** O4 (docs/21): calendar totals per day, summed by SQLite instead of in Kotlin. */
+    @Query(
+        """
+        SELECT t.local_date_epoch_day,
+          SUM(CASE WHEN t.type = 'INCOME' THEN t.amount_minor ELSE 0 END) AS income_minor,
+          SUM(CASE WHEN t.type = 'EXPENSE' THEN t.amount_minor ELSE 0 END) AS expense_minor,
+          COUNT(*) AS transaction_count
+        FROM transactions t
+        WHERE t.deleted_at IS NULL
+          AND t.local_date_epoch_day BETWEEN :fromDay AND :toDay
+          AND (:type IS NULL OR t.type = :type)
+          AND (:accountId IS NULL OR t.account_id = :accountId)
+          AND (:categoryId IS NULL OR t.category_id = :categoryId)
+        GROUP BY t.local_date_epoch_day
+        ORDER BY t.local_date_epoch_day
+        """
+    )
+    fun observeCalendarDayTotals(
+        fromDay: Long,
+        toDay: Long,
+        type: String?,
+        accountId: String?,
+        categoryId: String?,
+    ): Flow<List<CalendarDayTotalsRow>>
+
+    /**
+     * O4: only the image URIs of the range (no full entities), in the order the calendar shows them:
+     * lowest position first, newer transactions first among equal positions.
+     */
+    @Query(
+        """
+        SELECT t.local_date_epoch_day, i.content_uri
+        FROM transactions t JOIN transaction_images i ON i.transaction_id = t.id
+        WHERE t.deleted_at IS NULL
+          AND t.local_date_epoch_day BETWEEN :fromDay AND :toDay
+          AND (:type IS NULL OR t.type = :type)
+          AND (:accountId IS NULL OR t.account_id = :accountId)
+          AND (:categoryId IS NULL OR t.category_id = :categoryId)
+        ORDER BY t.local_date_epoch_day, i.position, t.occurred_at DESC, t.id DESC, i.id
+        """
+    )
+    fun observeCalendarThumbnails(
+        fromDay: Long,
+        toDay: Long,
+        type: String?,
+        accountId: String?,
+        categoryId: String?,
+    ): Flow<List<CalendarThumbnailRow>>
+
+    /** O4: newest active transaction not in the future (widget fallback), via index_transactions_occurred_at_id. */
+    @Query(
+        """
+        SELECT * FROM transactions t
+        WHERE +t.deleted_at IS NULL AND t.occurred_at <= :nowEpochMillis
+        ORDER BY t.occurred_at DESC, t.id DESC
+        LIMIT 1
+        """
+    )
+    suspend fun latestActiveAtOrBefore(nowEpochMillis: Long): TransactionEntity?
 }
 
 @Dao
@@ -392,4 +454,22 @@ interface ProjectionDao {
         """
     )
     suspend fun widgetCandidates(limit: Int): List<WidgetCandidate>
+
+    /**
+     * O4 (docs/21): same rows as [widgetCandidates]. CROSS JOIN fixes the join order so SQLite walks
+     * index_transactions_occurred_at_id newest-first and stops after [limit] images, instead of
+     * joining and sorting every image in a TEMP B-TREE.
+     */
+    @Query(
+        """
+        SELECT t.id AS transaction_id, i.id AS image_id, i.content_uri, t.occurred_at,
+          t.amount_minor, t.currency_code, c.name AS category_name
+        FROM transactions t CROSS JOIN transaction_images i ON i.transaction_id = t.id
+          JOIN categories c ON c.id = t.category_id
+        WHERE +t.deleted_at IS NULL
+        ORDER BY t.occurred_at DESC, t.id DESC, i.position, i.id
+        LIMIT :limit
+        """
+    )
+    suspend fun widgetCandidatesFast(limit: Int): List<WidgetCandidate>
 }

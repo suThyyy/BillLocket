@@ -13,6 +13,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.billlocket.app.feature.transaction.quickentry.QuickEntryCard
+import com.billlocket.app.feature.transaction.quickentry.QuickEntrySource
+import com.billlocket.app.feature.transaction.quickentry.QuickEntryState
 import com.billlocket.app.feature.transaction.voice.*
 import com.billlocket.app.feature.transaction.ai.*
 import androidx.compose.animation.animateColorAsState
@@ -268,6 +271,10 @@ fun TransactionEditorScreen(
                             viewModel.onAction(TransactionEditorAction.NoteChanged(mergedNote))
                             voiceCoordinator.dismissCompleted()
                         },
+                        onFillFromVoice = { recognizedText ->
+                            viewModel.onAction(TransactionEditorAction.QuickEntry(recognizedText, QuickEntrySource.VOICE))
+                            voiceCoordinator.dismissCompleted()
+                        },
                         onRetryVoice = startInAppVoice,
                         onDismissVoiceError = { voiceCoordinator.dismissError() },
                         onOpenSettings = {
@@ -299,10 +306,31 @@ fun TransactionEditorScreen(
 
                     // 2b. Optional AI Category Suggestion (BL-047)
                     CategorySuggestionCard(
-                        suggestionState = state.suggestionState,
+                        suggestionState = if (state.receiptState.replacesOnDeviceCategory) {
+                            CategorySuggestionState.NotRequested
+                        } else {
+                            state.suggestionState
+                        },
                         categories = state.categories,
                         onApply = { viewModel.onAction(TransactionEditorAction.ApplyCategorySuggestion) },
                         onDismiss = { viewModel.onAction(TransactionEditorAction.DismissCategorySuggestion) },
+                    )
+
+                    // 2c. Optional AI service suggestions: amount, category, note (docs/20 §2)
+                    ReceiptSuggestionCard(
+                        state = state.receiptState,
+                        categories = state.categories,
+                        onApplyAmount = { viewModel.onAction(TransactionEditorAction.ApplyReceiptAmount) },
+                        onApplyCategory = { viewModel.onAction(TransactionEditorAction.ApplyReceiptCategory) },
+                        onApplyNote = { viewModel.onAction(TransactionEditorAction.ApplyReceiptNote) },
+                        onDismiss = { viewModel.onAction(TransactionEditorAction.DismissReceiptSuggestion) },
+                    )
+
+                    // 2d. Quick entry from a sentence: what was filled, with undo (docs/20 §3)
+                    QuickEntryCard(
+                        state = state.quickEntryState,
+                        onUndo = { viewModel.onAction(TransactionEditorAction.UndoQuickEntry) },
+                        onDismiss = { viewModel.onAction(TransactionEditorAction.DismissQuickEntry) },
                     )
 
                     // 3. Segmented Type Toggle & Date Selector Pill
@@ -429,6 +457,7 @@ private fun HeroCard(
     onStopVoice: () -> Unit,
     onCancelVoice: () -> Unit,
     onUseVoiceResult: (String) -> Unit,
+    onFillFromVoice: (String) -> Unit,
     onRetryVoice: () -> Unit,
     onDismissVoiceError: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -662,6 +691,7 @@ private fun HeroCard(
                         VoiceResultPanel(
                             recognizedText = vs.text,
                             onUseResult = { onUseVoiceResult(vs.text) },
+                            onFillTransaction = { onFillFromVoice(vs.text) }.takeIf { state.sourceTransactionId == null },
                             onRecordAgain = onRetryVoice,
                         )
                     }
@@ -711,6 +741,24 @@ private fun HeroCard(
                                     }
                                 },
                             )
+                            // Quick entry: turn the sentence typed into the note into a whole transaction.
+                            if (state.sourceTransactionId == null && state.note.isNotBlank()) {
+                                IconButton(
+                                    onClick = {
+                                        keyboard?.hide()
+                                        onAction(TransactionEditorAction.QuickEntry(state.note, QuickEntrySource.NOTE))
+                                    },
+                                    enabled = state.quickEntryState !is QuickEntryState.Parsing,
+                                    modifier = Modifier.size(48.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Filled.AutoAwesome,
+                                        contentDescription = stringResource(R.string.quick_entry_from_note),
+                                        tint = Color(0xFFFFB800),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
                             IconButton(
                                 onClick = onStartVoice,
                                 enabled = vs !is VoiceNoteState.Unavailable,

@@ -9,6 +9,7 @@ import com.billlocket.app.domain.usecase.*
 import com.billlocket.app.feature.transaction.MainDispatcherRule
 import com.billlocket.app.feature.transaction.draft.*
 import com.billlocket.app.feature.transaction.editor.*
+import com.billlocket.app.feature.transaction.quickentry.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -88,6 +89,8 @@ class TransactionEditorAiSuggestionTest {
         initialDraft: TransactionDraft? = null,
         routeTxId: TransactionId? = null,
         existingTransactions: Map<TransactionId, TransactionDetails> = emptyMap(),
+        receiptAssistant: ReceiptAssistant = FakeReceiptAssistant(),
+        quickEntryAssistant: QuickEntryAssistant = FakeQuickEntryAssistant(),
     ): Pair<TransactionEditorViewModel, FakeSuggestionEngine> {
         val draftId = DraftId("test-draft-id")
         if (initialDraft != null) {
@@ -126,6 +129,8 @@ class TransactionEditorAiSuggestionTest {
             mediaStore = fakeMedia,
             clock = clock,
             suggestionEngine = engine,
+            receiptAssistant = receiptAssistant,
+            quickEntryAssistant = quickEntryAssistant,
         )
 
         return vm to engine
@@ -650,6 +655,362 @@ class TransactionEditorAiSuggestionTest {
 
         assertEquals("200000", draftStore.stored?.amountText)
         assertEquals("Updated note", draftStore.stored?.note)
+    }
+
+    private fun newExpenseDraft(amountText: String = "", note: String = "", images: List<DraftImage> = listOf(sampleDraftImage("1"))) =
+        TransactionDraft(
+            id = DraftId("test-draft-id"),
+            type = TransactionType.EXPENSE,
+            amountText = amountText,
+            note = note,
+            occurred = InstantAtZone(1700000000000L, 19680L, "Asia/Ho_Chi_Minh"),
+            images = images,
+            updatedAtEpochMillis = 1700000000000L,
+        )
+
+    private fun receipt(
+        amount: Long? = 174_960L,
+        categoryId: CategoryId? = shoppingCategory.id,
+        note: String? = "Bún chả",
+        needsReview: Boolean = false,
+    ) = ReceiptAnalysis.Success(
+        ReceiptSuggestion(
+            documentKind = ReceiptDocumentKind.RECEIPT,
+            amount = amount,
+            amountSource = ReceiptAmountSource.PRINTED.takeIf { amount != null },
+            needsReview = needsReview,
+            warnings = emptyList(),
+            categoryId = categoryId,
+            noteSuggestion = note,
+            merchant = null,
+        )
+    )
+
+    @Test
+    fun `receipt assistant is not called when disabled`() = runTest {
+        val assistant = FakeReceiptAssistant(available = false, result = receipt())
+        val (vm, _) = createViewModel(initialDraft = newExpenseDraft(), receiptAssistant = assistant)
+        advanceUntilIdle()
+
+        assertEquals(0, assistant.calls)
+        assertEquals(ReceiptSuggestionState.Idle, vm.state.value.receiptState)
+        assertEquals("", vm.state.value.amountText)
+    }
+
+    @Test
+    fun `receipt amount fills an untouched empty amount`() = runTest {
+        val assistant = FakeReceiptAssistant(available = true, result = receipt())
+        val draftStore = FakeDraftStore()
+        val (vm, _) = createViewModel(draftStore = draftStore, initialDraft = newExpenseDraft(), receiptAssistant = assistant)
+        advanceUntilIdle()
+
+        assertEquals(1, assistant.calls)
+        assertEquals("174960", vm.state.value.amountText)
+        assertEquals("174960", draftStore.stored?.amountText)
+        val ready = vm.state.value.receiptState as ReceiptSuggestionState.Ready
+        assertTrue(ready.amountAutoFilled)
+        assertTrue(ready.categoryOffered)
+        // Category and note still need an explicit tap.
+        assertEquals(foodCategory.id, vm.state.value.selectedCategoryId)
+        assertEquals("", vm.state.value.note)
+    }
+
+    @Test
+    fun `receipt amount never overwrites an amount the user already has`() = runTest {
+        val assistant = FakeReceiptAssistant(available = true, result = receipt())
+        val (vm, _) = createViewModel(initialDraft = newExpenseDraft(amountText = "50000"), receiptAssistant = assistant)
+        advanceUntilIdle()
+
+        assertEquals("50000", vm.state.value.amountText)
+        val ready = vm.state.value.receiptState as ReceiptSuggestionState.Ready
+        assertFalse(ready.amountApplied)
+
+        vm.onAction(TransactionEditorAction.ApplyReceiptAmount)
+        advanceUntilIdle()
+
+        assertEquals("174960", vm.state.value.amountText)
+        assertTrue((vm.state.value.receiptState as ReceiptSuggestionState.Ready).amountApplied)
+    }
+
+    @Test
+    fun `typing before the answer arrives keeps the typed amount`() = runTest {
+        val gate = CompletableDeferred<ReceiptAnalysis>()
+        val assistant = FakeReceiptAssistant(available = true, deferred = gate)
+        val (vm, _) = createViewModel(initialDraft = newExpenseDraft(), receiptAssistant = assistant)
+        advanceUntilIdle()
+        assertTrue(vm.state.value.receiptState is ReceiptSuggestionState.Reading)
+
+        vm.onAction(TransactionEditorAction.AmountChanged("120000"))
+        gate.complete(receipt())
+        advanceUntilIdle()
+
+        assertEquals("120000", vm.state.value.amountText)
+    }
+
+    @Test
+    fun `applying receipt category and note`() = runTest {
+        val assistant = FakeReceiptAssistant(available = true, result = receipt())
+        val (vm, _) = createViewModel(initialDraft = newExpenseDraft(note = "Trưa"), receiptAssistant = assistant)
+        advanceUntilIdle()
+
+        vm.onAction(TransactionEditorAction.ApplyReceiptCategory)
+        vm.onAction(TransactionEditorAction.ApplyReceiptNote)
+        advanceUntilIdle()
+
+        val state = vm.state.value
+        assertEquals(shoppingCategory.id, state.selectedCategoryId)
+        assertEquals("Trưa Bún chả", state.note)
+        val ready = state.receiptState as ReceiptSuggestionState.Ready
+        assertTrue(ready.categoryApplied && ready.noteApplied && !ready.categoryOffered)
+        assertFalse(state.suggestionState is CategorySuggestionState.Suggested)
+    }
+
+    @Test
+    fun `server category replaces the on-device suggestion card`() = runTest {
+        val engine = FakeSuggestionEngine(CategorySuggestion(SemanticCategoryKey.FOOD_DRINK, 0.85f, listOf("food")))
+        val assistant = FakeReceiptAssistant(available = true, result = receipt())
+        val (vm, _) = createViewModel(engine = engine, initialDraft = newExpenseDraft(), receiptAssistant = assistant)
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.receiptState.replacesOnDeviceCategory)
+    }
+
+    @Test
+    fun `manual category choice withdraws the receipt category`() = runTest {
+        val assistant = FakeReceiptAssistant(available = true, result = receipt())
+        val (vm, _) = createViewModel(initialDraft = newExpenseDraft(), receiptAssistant = assistant)
+        advanceUntilIdle()
+
+        vm.onAction(TransactionEditorAction.CategorySelected(foodCategory.id))
+        vm.onAction(TransactionEditorAction.ApplyReceiptCategory)
+        advanceUntilIdle()
+
+        assertEquals(foodCategory.id, vm.state.value.selectedCategoryId)
+        assertFalse((vm.state.value.receiptState as ReceiptSuggestionState.Ready).categoryOffered)
+    }
+
+    @Test
+    fun `receipt is read once per photo`() = runTest {
+        val assistant = FakeReceiptAssistant(available = true, result = receipt())
+        val (vm, _) = createViewModel(initialDraft = newExpenseDraft(), receiptAssistant = assistant)
+        advanceUntilIdle()
+
+        vm.onAction(TransactionEditorAction.RefreshImages)
+        vm.onAction(TransactionEditorAction.DismissReceiptSuggestion)
+        vm.onAction(TransactionEditorAction.RefreshImages)
+        advanceUntilIdle()
+
+        assertEquals(1, assistant.calls)
+        assertTrue(vm.state.value.receiptState is ReceiptSuggestionState.Dismissed)
+    }
+
+    @Test
+    fun `income and saved transactions are never sent`() = runTest {
+        val assistant = FakeReceiptAssistant(available = true, result = receipt())
+        val (vm, _) = createViewModel(
+            initialDraft = newExpenseDraft().copy(type = TransactionType.INCOME),
+            receiptAssistant = assistant,
+        )
+        advanceUntilIdle()
+        assertEquals(0, assistant.calls)
+
+        vm.onAction(TransactionEditorAction.TypeChanged(TransactionType.EXPENSE))
+        advanceUntilIdle()
+        assertEquals(1, assistant.calls)
+
+        vm.onAction(TransactionEditorAction.TypeChanged(TransactionType.INCOME))
+        advanceUntilIdle()
+        assertEquals(ReceiptSuggestionState.Idle, vm.state.value.receiptState)
+
+        val txId = TransactionId("tx-saved-2")
+        val saved = TransactionDetails(
+            id = txId,
+            type = TransactionType.EXPENSE,
+            amount = Money(75000L, CurrencyCode.of("VND")),
+            categoryId = shoppingCategory.id,
+            accountId = defaultAccount.id,
+            occurred = InstantAtZone(1700000000000L, 19680L, "Asia/Ho_Chi_Minh"),
+            note = null,
+            images = listOf(
+                TransactionImage(TransactionImageId("img-9"), "content://media/img_9.jpg", 0, "image/jpeg", 800, 600, 1024L, null, null)
+            ),
+            deletedAt = null,
+        )
+        val editAssistant = FakeReceiptAssistant(available = true, result = receipt())
+        createViewModel(routeTxId = txId, existingTransactions = mapOf(txId to saved), receiptAssistant = editAssistant)
+        advanceUntilIdle()
+        assertEquals(0, editAssistant.calls)
+    }
+
+    @Test
+    fun `receipt failure leaves the form untouched`() = runTest {
+        val assistant = FakeReceiptAssistant(available = true, result = ReceiptAnalysis.Failed(ReceiptFailure.UNAUTHORIZED))
+        val (vm, _) = createViewModel(initialDraft = newExpenseDraft(), receiptAssistant = assistant)
+        advanceUntilIdle()
+
+        val state = vm.state.value
+        assertEquals(ReceiptSuggestionState.Failed("1:hash-1", ReceiptFailure.UNAUTHORIZED), state.receiptState)
+        assertEquals("", state.amountText)
+        assertEquals(foodCategory.id, state.selectedCategoryId)
+    }
+
+    @Test
+    fun `photo without an amount still offers category and note`() = runTest {
+        val assistant = FakeReceiptAssistant(available = true, result = receipt(amount = null, note = "Phở bò tái"))
+        val (vm, _) = createViewModel(initialDraft = newExpenseDraft(), receiptAssistant = assistant)
+        advanceUntilIdle()
+
+        assertEquals("", vm.state.value.amountText)
+        val ready = vm.state.value.receiptState as ReceiptSuggestionState.Ready
+        assertFalse(ready.amountApplied)
+        assertTrue(ready.categoryOffered)
+        assertEquals("Phở bò tái", ready.suggestion.noteSuggestion)
+    }
+    // Clock 1700000000000 is 2023-11-15 in Asia/Ho_Chi_Minh, so "hôm qua" is epoch day 19675.
+    @Test
+    fun `quick entry with the server fills the form and can be undone`() = runTest {
+        val assistant = FakeQuickEntryAssistant(
+            available = true,
+            result = QuickEntryAnalysis.Success(
+                QuickEntryParse(TransactionType.EXPENSE, 50_000L, shoppingCategory.id, defaultAccount.id, null, "Phở"),
+            ),
+        )
+        val sentence = "Ăn phở 50 nghìn tiền mặt hôm qua"
+        val (vm, _) = createViewModel(initialDraft = newExpenseDraft(note = sentence, images = emptyList()), quickEntryAssistant = assistant)
+        advanceUntilIdle()
+        val before = vm.state.value
+
+        vm.onAction(TransactionEditorAction.QuickEntry(sentence, QuickEntrySource.NOTE))
+        advanceUntilIdle()
+
+        val state = vm.state.value
+        assertEquals(sentence, assistant.lastText)
+        assertEquals("50000", state.amountText)
+        assertEquals(shoppingCategory.id, state.selectedCategoryId)
+        assertEquals("Phở", state.note)
+        assertEquals(19675L, state.occurred?.localDateEpochDay)
+        val applied = state.quickEntryState as QuickEntryState.Applied
+        assertTrue(applied.usedServer && applied.canUndo)
+        assertTrue(applied.filled.containsAll(setOf(QuickEntryField.AMOUNT, QuickEntryField.CATEGORY, QuickEntryField.DATE, QuickEntryField.NOTE)))
+        assertFalse(QuickEntryField.TYPE in applied.filled)
+
+        vm.onAction(TransactionEditorAction.UndoQuickEntry)
+        advanceUntilIdle()
+
+        val undone = vm.state.value
+        assertEquals(before.amountText, undone.amountText)
+        assertEquals(before.selectedCategoryId, undone.selectedCategoryId)
+        assertEquals(sentence, undone.note)
+        assertEquals(before.occurred, undone.occurred)
+        assertEquals(QuickEntryState.Idle, undone.quickEntryState)
+    }
+
+    @Test
+    fun `quick entry without the server uses on-device rules`() = runTest {
+        val assistant = FakeQuickEntryAssistant(available = false)
+        val (vm, _) = createViewModel(initialDraft = newExpenseDraft(images = emptyList()), quickEntryAssistant = assistant)
+        advanceUntilIdle()
+
+        vm.onAction(TransactionEditorAction.QuickEntry("nhận lương 12 triệu", QuickEntrySource.VOICE))
+        advanceUntilIdle()
+
+        val state = vm.state.value
+        assertEquals(0, assistant.calls)
+        assertEquals(TransactionType.INCOME, state.type)
+        assertEquals("12000000", state.amountText)
+        assertEquals(salaryCategory.id, state.selectedCategoryId)
+        // Offline, the spoken sentence becomes the note as plain dictation would.
+        assertEquals("nhận lương 12 triệu", state.note)
+        val applied = state.quickEntryState as QuickEntryState.Applied
+        assertFalse(applied.usedServer)
+        assertNull(applied.failure)
+    }
+
+    @Test
+    fun `server failure falls back to the rules and says so`() = runTest {
+        val assistant = FakeQuickEntryAssistant(available = true, result = QuickEntryAnalysis.Failed(ReceiptFailure.NETWORK))
+        val (vm, _) = createViewModel(initialDraft = newExpenseDraft(note = "đổ xăng 80k", images = emptyList()), quickEntryAssistant = assistant)
+        advanceUntilIdle()
+
+        vm.onAction(TransactionEditorAction.QuickEntry("đổ xăng 80k", QuickEntrySource.NOTE))
+        advanceUntilIdle()
+
+        val state = vm.state.value
+        assertEquals("80000", state.amountText)
+        assertEquals("đổ xăng 80k", state.note)
+        val applied = state.quickEntryState as QuickEntryState.Applied
+        assertEquals(ReceiptFailure.NETWORK, applied.failure)
+        assertEquals(setOf(QuickEntryField.AMOUNT), applied.filled)
+    }
+
+    @Test
+    fun `editing by hand after a quick entry removes undo`() = runTest {
+        val (vm, _) = createViewModel(initialDraft = newExpenseDraft(images = emptyList()))
+        advanceUntilIdle()
+
+        vm.onAction(TransactionEditorAction.QuickEntry("cafe 45k", QuickEntrySource.VOICE))
+        advanceUntilIdle()
+        vm.onAction(TransactionEditorAction.AmountChanged("46000"))
+        vm.onAction(TransactionEditorAction.UndoQuickEntry)
+        advanceUntilIdle()
+
+        assertEquals("46000", vm.state.value.amountText)
+        assertFalse((vm.state.value.quickEntryState as QuickEntryState.Applied).canUndo)
+    }
+
+    @Test
+    fun `receipt never overwrites a quick entry amount`() = runTest {
+        val gate = CompletableDeferred<ReceiptAnalysis>()
+        val receiptAssistant = FakeReceiptAssistant(available = true, deferred = gate)
+        val (vm, _) = createViewModel(initialDraft = newExpenseDraft(), receiptAssistant = receiptAssistant)
+        advanceUntilIdle()
+
+        vm.onAction(TransactionEditorAction.QuickEntry("bún chả 90k", QuickEntrySource.VOICE))
+        advanceUntilIdle()
+        gate.complete(receipt())
+        advanceUntilIdle()
+
+        assertEquals("90000", vm.state.value.amountText)
+        assertFalse((vm.state.value.receiptState as ReceiptSuggestionState.Ready).amountApplied)
+    }
+}
+
+class FakeQuickEntryAssistant(
+    var available: Boolean = false,
+    var result: QuickEntryAnalysis = QuickEntryAnalysis.Failed(ReceiptFailure.NETWORK),
+) : QuickEntryAssistant {
+    var calls = 0
+    var lastText: String? = null
+
+    override suspend fun isAvailable(): Boolean = available
+
+    override suspend fun parse(
+        text: String,
+        today: java.time.LocalDate,
+        zoneId: String,
+        categories: List<Category>,
+        accounts: List<Account>,
+    ): QuickEntryAnalysis {
+        calls++
+        lastText = text
+        return result
+    }
+}
+
+class FakeReceiptAssistant(
+    var available: Boolean = false,
+    var result: ReceiptAnalysis = ReceiptAnalysis.Failed(ReceiptFailure.NETWORK),
+    private val deferred: CompletableDeferred<ReceiptAnalysis>? = null,
+) : ReceiptAssistant {
+    var calls = 0
+    var lastCategories: List<Category> = emptyList()
+
+    override suspend fun isAvailable(): Boolean = available
+
+    override suspend fun analyze(imageKey: String, imageUri: String, categories: List<Category>): ReceiptAnalysis {
+        calls++
+        lastCategories = categories
+        return deferred?.await() ?: result
     }
 }
 

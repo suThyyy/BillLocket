@@ -16,6 +16,7 @@ object PerfFlags {
     private const val PREFS = "perf_flags"
     private const val KEY_OPTIMIZED_QUERIES = "optimized_queries"
     private const val KEY_FTS_SEARCH = "fts_search"
+    private const val KEY_SQL_AGGREGATION = "sql_aggregation"
 
     /** O1: `page()` filters/sorts/limits in SQL instead of loading every transaction into memory. */
     @Volatile
@@ -30,9 +31,23 @@ object PerfFlags {
     var ftsSearch: Boolean = true
         private set
 
+    /**
+     * O4: calendar totals/thumbnails aggregated in SQL with `distinctUntilChanged`, and widget queries
+     * that stop at LIMIT. Read when a flow is collected, so re-open the screen after toggling.
+     */
+    @Volatile
+    var sqlAggregation: Boolean = true
+        private set
+
     fun load(context: Context) {
         optimizedQueries = prefs(context).getBoolean(KEY_OPTIMIZED_QUERIES, true)
         ftsSearch = prefs(context).getBoolean(KEY_FTS_SEARCH, true)
+        sqlAggregation = prefs(context).getBoolean(KEY_SQL_AGGREGATION, true)
+    }
+
+    fun setSqlAggregation(context: Context, enabled: Boolean) {
+        sqlAggregation = enabled
+        prefs(context).edit().putBoolean(KEY_SQL_AGGREGATION, enabled).apply()
     }
 
     fun setFtsSearch(context: Context, enabled: Boolean) {

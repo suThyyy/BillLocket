@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Refresh
@@ -344,6 +345,7 @@ fun VoiceResultPanel(
     onUseResult: () -> Unit,
     onRecordAgain: () -> Unit,
     modifier: Modifier = Modifier,
+    onFillTransaction: (() -> Unit)? = null,
 ) {
     VoicePanelSurface(modifier) {
         VoiceStatusOrb(
@@ -368,6 +370,20 @@ fun VoiceResultPanel(
             ),
         ) {
             Text(stringResource(R.string.voice_use_result), fontWeight = FontWeight.Bold)
+        }
+        if (onFillTransaction != null) {
+            OutlinedButton(
+                onClick = onFillTransaction,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                border = BorderStroke(1.dp, VoiceYellow),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = VoiceYellow),
+            ) {
+                Icon(Icons.Filled.AutoAwesome, null, Modifier.size(17.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.voice_fill_transaction), fontWeight = FontWeight.Bold)
+            }
         }
         TextButton(onClick = onRecordAgain, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Filled.Refresh, null, Modifier.size(17.dp), tint = Color.White.copy(alpha = 0.78f))

@@ -53,9 +53,10 @@ import com.billlocket.app.ui.theme.AppTheme
 class PerfControlActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS)) {
+        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS) || intent.hasExtra(EXTRA_AGGREGATION)) {
             if (intent.hasExtra(EXTRA_OPTIMIZED)) PerfFlags.setOptimizedQueries(this, intent.getBooleanExtra(EXTRA_OPTIMIZED, true))
             if (intent.hasExtra(EXTRA_FTS)) PerfFlags.setFtsSearch(this, intent.getBooleanExtra(EXTRA_FTS, true))
+            if (intent.hasExtra(EXTRA_AGGREGATION)) PerfFlags.setSqlAggregation(this, intent.getBooleanExtra(EXTRA_AGGREGATION, true))
             setContentView(TextView(this).apply { text = "PERF_FLAGS mode=${PerfFlags.modeLabel}" })
             finish()
             return
@@ -67,6 +68,7 @@ class PerfControlActivity : ComponentActivity() {
     private fun PerfControlScreen() {
         var optimized by remember { mutableStateOf(PerfFlags.optimizedQueries) }
         var fts by remember { mutableStateOf(PerfFlags.ftsSearch) }
+        var aggregation by remember { mutableStateOf(PerfFlags.sqlAggregation) }
         var toasts by remember { mutableStateOf(PerfToasts.enabled(this)) }
         val samples by PerfStats.recent.collectAsState()
 
@@ -91,6 +93,14 @@ class PerfControlActivity : ComponentActivity() {
                         fts = it
                         PerfFlags.setFtsSearch(this@PerfControlActivity, it)
                     }
+                }
+                SwitchRow(
+                    title = if (aggregation) "Lịch & widget: tổng hợp bằng SQL" else "Lịch & widget: cách CŨ",
+                    subtitle = if (aggregation) "SUM/GROUP BY + distinctUntilChanged (mở lại màn hình sau khi đổi)" else "Nạp mọi giao dịch của tháng rồi gom nhóm bằng Kotlin",
+                    checked = aggregation,
+                ) {
+                    aggregation = it
+                    PerfFlags.setSqlAggregation(this@PerfControlActivity, it)
                 }
                 SwitchRow("Hiện thời gian bằng toast", "Mỗi lần tải danh sách hiện \"page(): … ms\"", toasts) {
                     toasts = it
@@ -143,6 +153,7 @@ class PerfControlActivity : ComponentActivity() {
     companion object {
         const val EXTRA_OPTIMIZED = "optimized"
         const val EXTRA_FTS = "fts"
+        const val EXTRA_AGGREGATION = "aggregation"
     }
 }
 

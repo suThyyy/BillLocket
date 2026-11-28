@@ -110,7 +110,21 @@ class RepositoryQueryTimingTest {
                 }
                 PerfFlags.setOptimizedQueries(context, true)
                 PerfFlags.setFtsSearch(context, true)
-                record("repo.observeCalendar(month)", time { repository.observeCalendar(month).first().size })
+                // O4: calendar month + widget queries, legacy vs SQL aggregation / LIMIT-friendly plans.
+                for (sql in listOf(false, true)) {
+                    PerfFlags.setSqlAggregation(context, sql)
+                    val tag = if (sql) "new" else "old"
+                    record("repo.observeCalendar(month)[$tag]", time { repository.observeCalendar(month).first().size })
+                }
+                PerfFlags.setSqlAggregation(context, true)
+                val projections = database.projectionDao()
+                val now = System.currentTimeMillis()
+                record("widget.candidates(15)[old]", time { projections.widgetCandidates(15).size })
+                record("widget.candidates(15)[new]", time { projections.widgetCandidatesFast(15).size })
+                record("widget.latestFallback[old]", time {
+                    dao.observeCalendarRange(0L, today.toEpochDay()).first().count { it.transaction.occurredAt <= now }.coerceAtMost(1)
+                })
+                record("widget.latestFallback[new]", time { if (dao.latestActiveAtOrBefore(now) != null) 1 else 0 })
                 record("repo.widgetPhotoCandidates(10)", time { repository.widgetPhotoCandidates(10).size })
                 record("dao.listActive", time { dao.listActive().size })
                 record("dao.observeActive.first", time { dao.observeActive().first().size })

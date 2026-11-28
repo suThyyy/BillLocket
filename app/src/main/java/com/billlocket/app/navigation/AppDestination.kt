@@ -40,6 +40,7 @@ sealed interface AppDestination {
     data object Settings : AppDestination { override val route = RoutePattern.SETTINGS }
     data object WidgetSettings : AppDestination { override val route = RoutePattern.SETTINGS_WIDGET }
     data object StorageSettings : AppDestination { override val route = RoutePattern.SETTINGS_STORAGE }
+    data object AiAssistantSettings : AppDestination { override val route = RoutePattern.SETTINGS_AI }
     data object BackupSettings : AppDestination { override val route = RoutePattern.SETTINGS_BACKUP }
     data object TransactionSearch : AppDestination { override val route = RoutePattern.TRANSACTION_SEARCH }
 
@@ -145,6 +146,7 @@ object RoutePattern {
     const val SETTINGS = "settings"
     const val SETTINGS_WIDGET = "settings/widget"
     const val SETTINGS_STORAGE = "settings/storage"
+    const val SETTINGS_AI = "settings/ai"
     const val SETTINGS_BACKUP = "settings/backup"
     const val MONTHLY_RECAP = "monthly-recap"
     const val MONTHLY_RECAP_ROUTE = "monthly-recap?$ARG_MONTH_EPOCH_DAY={$ARG_MONTH_EPOCH_DAY}"

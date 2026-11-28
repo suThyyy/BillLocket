@@ -24,6 +24,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -44,6 +45,41 @@ class TransactionRepositoryImpl @Inject constructor(
         transactionDao.observeDetail(id.value).map { it?.toDomain() }
 
     override fun observeCalendar(range: DateRange, filter: TransactionFilter): Flow<List<CalendarDaySummary>> =
+        if (PerfFlags.sqlAggregation) observeCalendarSql(range, filter) else observeCalendarLegacy(range, filter)
+
+    /**
+     * O4 (docs/21): SQLite sums each day and returns only image URIs, instead of loading every
+     * transaction of the month with its images and grouping in Kotlin. Room re-runs the queries on
+     * every write to these tables; `distinctUntilChanged` drops the re-emissions whose result did not
+     * change (e.g. a write in another month), so Home does not re-render or reload the selected day.
+     */
+    private fun observeCalendarSql(range: DateRange, filter: TransactionFilter): Flow<List<CalendarDaySummary>> {
+        val args = arrayOf(range.startEpochDay, range.endInclusiveEpochDay)
+        val totals = transactionDao.observeCalendarDayTotals(
+            args[0], args[1], filter.type?.name, filter.accountId?.value, filter.categoryId?.value,
+        )
+        val thumbnails = transactionDao.observeCalendarThumbnails(
+            args[0], args[1], filter.type?.name, filter.accountId?.value, filter.categoryId?.value,
+        )
+        return combine(totals, thumbnails) { days, images ->
+            val currency = settingsRepository.settings.first().currency
+            PerfTrace.blocking(PerfTrace.CALENDAR_PROCESS) {
+                val uris = images.groupBy({ it.epochDay }, { it.contentUri })
+                days.map { day ->
+                    CalendarDaySummary(
+                        epochDay = day.epochDay,
+                        income = Money(day.incomeMinor, currency),
+                        expense = Money(day.expenseMinor, currency),
+                        transactionCount = day.transactionCount,
+                        thumbnailUris = uris[day.epochDay].orEmpty().take(4),
+                    )
+                }
+            }
+        }.distinctUntilChanged()
+    }
+
+    /** Original implementation, kept as the "before" (PerfFlags.sqlAggregation = false). */
+    private fun observeCalendarLegacy(range: DateRange, filter: TransactionFilter): Flow<List<CalendarDaySummary>> =
         transactionDao.observeCalendarRange(
             range.startEpochDay,
             range.endInclusiveEpochDay,
