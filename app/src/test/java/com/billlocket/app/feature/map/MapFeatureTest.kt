@@ -1,6 +1,5 @@
 package com.billlocket.app.feature.map
 
-import com.billlocket.app.domain.model.CategoryId
 import com.billlocket.app.domain.model.CurrencyCode
 import com.billlocket.app.domain.model.GeoPoint
 import com.billlocket.app.domain.model.InstantAtZone

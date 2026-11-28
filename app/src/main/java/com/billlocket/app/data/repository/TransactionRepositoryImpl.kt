@@ -11,6 +11,7 @@ import com.billlocket.app.data.local.dao.ProjectionDao
 import com.billlocket.app.data.local.entity.TransactionEntity
 import com.billlocket.app.data.local.entity.TransactionImageEntity
 import com.billlocket.app.data.local.entity.TransactionSearchEntity
+import com.billlocket.app.data.local.model.TransactionSummary as TransactionSummaryRow
 import com.billlocket.app.domain.model.*
 import com.billlocket.app.domain.port.Clock
 import com.billlocket.app.domain.port.IdGenerator
@@ -325,6 +326,14 @@ class TransactionRepositoryImpl @Inject constructor(
             Outcome.Failure(DomainFailure.NotFound("account", command.account.id.value))
         } else Outcome.Failure(DomainFailure.NotFound("category", command.category.id.value))
 }
+
+internal fun String.toFtsMatchQuery(): String? =
+    Regex("[\\p{L}\\p{N}]+")
+        .findAll(this)
+        .map { match -> "\"${match.value}\"*" }
+        .toList()
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(" AND ")
 
 private fun TransactionDetails.matches(filter: TransactionFilter): Boolean =
     (filter.range == null || occurred.localDateEpochDay in filter.range.startEpochDay..filter.range.endInclusiveEpochDay) &&

@@ -12,21 +12,18 @@ import java.time.ZoneId
  *
  * Characteristics:
  * - Deterministic, reproducible, and idempotent
- * - 20 transactions strictly between 2026-09-01 and 2026-09-30
- * - 2026-09-20 is designed to be the most active day (3 transactions)
- * - "Ăn uống" is designed to be the leading expense category
- * - At least 3 transactions without photos
- * - 4 transactions with multiple photos
- * - 22 photo slots rotating across 10 distinct fake Hanoi locations
+ * - 49 transactions in each of September and October 2026
+ * - Every transaction has exactly one source photo
+ * - The two months use different amounts, times, and location distributions
  * - Uses Vietnam local time (Asia/Ho_Chi_Minh)
  */
 object MonthlyRecapSeedPlanner {
 
-    const val DEMO_MARKER = "DEMO_MONTHLY_RECAP_2026_09"
+    const val DEMO_MARKER = "DEMO_MONTHLY_RECAP_2026_09_10"
     val ZONE_VIETNAM: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
 
-    const val MAX_IMAGE_BOUND = 22
-    const val MIN_RECOMMENDED_IMAGES = 6
+    const val MAX_IMAGE_BOUND = 49
+    const val MIN_RECOMMENDED_IMAGES = 49
 
     data class FakeLocation(
         val name: String,
@@ -35,16 +32,26 @@ object MonthlyRecapSeedPlanner {
     )
 
     val FAKE_LOCATIONS: List<FakeLocation> = listOf(
-        FakeLocation("Hồ Hoàn Kiếm", 21.0285, 105.8542),
-        FakeLocation("Tây Hồ", 21.0583, 105.8120),
-        FakeLocation("Cầu Giấy", 21.0362, 105.7906),
-        FakeLocation("Ba Đình", 21.0338, 105.8141),
-        FakeLocation("Hai Bà Trưng", 21.0064, 105.8411),
-        FakeLocation("Thanh Xuân", 20.9959, 105.8067),
-        FakeLocation("Hà Đông", 20.9712, 105.7789),
-        FakeLocation("Long Biên", 21.0458, 105.8932),
-        FakeLocation("Nam Từ Liêm", 21.0120, 105.7607),
-        FakeLocation("Đống Đa", 21.0181, 105.8291),
+        FakeLocation("57B Đinh Tiên Hoàng, Hoàn Kiếm, Hà Nội", 21.0314, 105.8527),
+        FakeLocation("1 Tràng Tiền, Hoàn Kiếm, Hà Nội", 21.0254, 105.8555),
+        FakeLocation("13 Thanh Niên, Tây Hồ, Hà Nội", 21.0527, 105.8360),
+        FakeLocation("144 Xuân Thủy, Cầu Giấy, Hà Nội", 21.0373, 105.7826),
+        FakeLocation("302 Cầu Giấy, Cầu Giấy, Hà Nội", 21.0355, 105.7935),
+        FakeLocation("1 Hùng Vương, Ba Đình, Hà Nội", 21.0378, 105.8345),
+        FakeLocation("19 Ngọc Hà, Ba Đình, Hà Nội", 21.0388, 105.8317),
+        FakeLocation("1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội", 21.0058, 105.8430),
+        FakeLocation("458 Minh Khai, Hai Bà Trưng, Hà Nội", 20.9958, 105.8680),
+        FakeLocation("191 Bà Triệu, Hai Bà Trưng, Hà Nội", 21.0113, 105.8495),
+        FakeLocation("72A Nguyễn Trãi, Thanh Xuân, Hà Nội", 21.0020, 105.8154),
+        FakeLocation("334 Nguyễn Trãi, Thanh Xuân, Hà Nội", 20.9907, 105.8015),
+        FakeLocation("2 Quang Trung, Hà Đông, Hà Nội", 20.9711, 105.7781),
+        FakeLocation("8 Phạm Hùng, Nam Từ Liêm, Hà Nội", 21.0162, 105.7830),
+        FakeLocation("32 Lê Đức Thọ, Nam Từ Liêm, Hà Nội", 21.0284, 105.7658),
+        FakeLocation("7 Nguyễn Văn Linh, Long Biên, Hà Nội", 21.0457, 105.8927),
+        FakeLocation("2 Long Biên, Long Biên, Hà Nội", 21.0412, 105.8569),
+        FakeLocation("178 Tây Sơn, Đống Đa, Hà Nội", 21.0086, 105.8242),
+        FakeLocation("1 Tôn Thất Tùng, Đống Đa, Hà Nội", 21.0026, 105.8303),
+        FakeLocation("136 Hồ Tùng Mậu, Bắc Từ Liêm, Hà Nội", 21.0395, 105.7702),
     )
 
     data class TransactionBlueprint(
@@ -274,7 +281,7 @@ object MonthlyRecapSeedPlanner {
         val preferredCategoryName: String,
         val fallbackCategoryName: String,
         val amountMinor: Long,
-        val note: String,
+        val note: String?,
         val photos: List<PlannedPhoto>,
     )
 
@@ -297,50 +304,55 @@ object MonthlyRecapSeedPlanner {
         require(availableImageFileNames.isNotEmpty()) {
             "Không tìm thấy ảnh demo nào trong thư mục đầu vào."
         }
+        require(availableImageFileNames.size == 49) {
+            "Bộ ảnh demo phải có đúng 49 ảnh, hiện có ${availableImageFileNames.size}."
+        }
 
-        val sortedImages = availableImageFileNames.sorted().take(MAX_IMAGE_BOUND)
-        val isWarningFewImages = sortedImages.size < MIN_RECOMMENDED_IMAGES
-
-        var imagePointer = 0
-        var locationPointer = 0
-        val plannedTransactions = mutableListOf<PlannedTransaction>()
-        var totalPhotos = 0
-
-        BLUEPRINTS.forEach { blueprint ->
-            val dateTime = LocalDateTime.of(blueprint.date, blueprint.time)
-            val zonedDateTime = dateTime.atZone(ZONE_VIETNAM)
-            val occurred = InstantAtZone(
-                epochMillis = zonedDateTime.toInstant().toEpochMilli(),
-                localDateEpochDay = blueprint.date.toEpochDay(),
-                zoneId = ZONE_VIETNAM.id,
-            )
-
-            val transactionPhotos = mutableListOf<PlannedPhoto>()
-            for (i in 0 until blueprint.targetPhotoCount) {
-                if (imagePointer < sortedImages.size) {
-                    val imageName = sortedImages[imagePointer++]
-                    val location = FAKE_LOCATIONS[locationPointer % FAKE_LOCATIONS.size]
-                    locationPointer++
-                    transactionPhotos += PlannedPhoto(
-                        fileName = imageName,
-                        location = location,
+        val sortedImages = availableImageFileNames.sorted()
+        val plannedTransactions = buildList {
+            listOf(
+                LocalDate.of(2026, 9, 1) to 30,
+                LocalDate.of(2026, 10, 1) to 31,
+            ).forEachIndexed { monthIndex, (monthStart, monthDays) ->
+                repeat(49) { index ->
+                    val date = monthStart.plusDays((index * 3L + monthIndex * 2L) % monthDays)
+                    val type = if (index == 0) TransactionType.INCOME else TransactionType.EXPENSE
+                    val amount = if (type == TransactionType.INCOME) {
+                        25_000_000L + monthIndex * 1_500_000L
+                    } else {
+                        (75_000L + ((index * 47_000L + monthIndex * 31_000L) % 1_900_000L))
+                    }
+                    val time = LocalTime.of(
+                        7 + ((index * 2 + monthIndex) % 14),
+                        (index * 11 + monthIndex * 7) % 60,
+                    )
+                    val locationPool = if (monthIndex == 0) FAKE_LOCATIONS else FAKE_LOCATIONS.asReversed()
+                    val location = locationPool[index % locationPool.size]
+                    val dateTime = LocalDateTime.of(date, time).atZone(ZONE_VIETNAM)
+                    add(
+                        PlannedTransaction(
+                            occurred = InstantAtZone(
+                                dateTime.toInstant().toEpochMilli(),
+                                date.toEpochDay(),
+                                ZONE_VIETNAM.id,
+                            ),
+                            localDate = date,
+                            type = type,
+                            preferredCategoryName = if (type == TransactionType.INCOME) "Lương" else
+                                listOf("Ăn uống", "Mua sắm", "Di chuyển", "Cà phê", "Giải trí")[index % 5],
+                            fallbackCategoryName = if (type == TransactionType.INCOME) "Thu nhập khác" else "Ăn uống",
+                            amountMinor = amount,
+                            note = null,
+                            photos = listOf(
+                                PlannedPhoto(
+                                    sortedImages[index],
+                                    location,
+                                ),
+                            ),
+                        ),
                     )
                 }
             }
-            totalPhotos += transactionPhotos.size
-
-            val formattedNote = "${blueprint.baseNote} [$DEMO_MARKER]"
-
-            plannedTransactions += PlannedTransaction(
-                occurred = occurred,
-                localDate = blueprint.date,
-                type = blueprint.type,
-                preferredCategoryName = blueprint.preferredCategoryName,
-                fallbackCategoryName = blueprint.fallbackCategoryName,
-                amountMinor = blueprint.amountMinor,
-                note = formattedNote,
-                photos = transactionPhotos,
-            )
         }
 
         val totalIncome = plannedTransactions.filter { it.type == TransactionType.INCOME }.sumOf { it.amountMinor }
@@ -349,9 +361,9 @@ object MonthlyRecapSeedPlanner {
 
         return SeedPlan(
             transactions = plannedTransactions,
-            totalPhotosPlanned = totalPhotos,
+            totalPhotosPlanned = plannedTransactions.sumOf { it.photos.size },
             availableImagesCount = availableImageFileNames.size,
-            isWarningFewImages = isWarningFewImages,
+            isWarningFewImages = false,
             totalIncomeMinor = totalIncome,
             totalExpenseMinor = totalExpense,
             mostActiveDate = mostActive?.key ?: LocalDate.of(2026, 9, 20),
@@ -360,5 +372,5 @@ object MonthlyRecapSeedPlanner {
     }
 
     fun isDemoTransaction(note: String?): Boolean =
-        note?.contains(DEMO_MARKER) == true
+        note?.contains(DEMO_MARKER) == true || note?.contains("DEMO_MONTHLY_RECAP_2026_09") == true
 }

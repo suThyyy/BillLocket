@@ -130,7 +130,7 @@ class RepositoryQueryTimingTest {
                 record("dao.observeActive.first", time { dao.observeActive().first().size })
 
                 // --- Existing but unused SQL paths (reference for O1/O2) ---
-                record("dao.page(50,0)[sql]", time { dao.page(50, 0).size })
+                record("dao.pageFiltered(50)[sql]", time { dao.pageFiltered(null, null, null, null, null, null, null, 50).size })
                 record("dao.search(fts,200)[sql]", time { dao.search("$query*", PageRequest.MAX_LIMIT).size })
 
                 // Rough heap cost of materialising every row (H1).
