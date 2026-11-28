@@ -722,6 +722,8 @@ private fun observeCategoryNames(): Flow<Map<String, String>> =
 | --- | --- | --- |
 | `legacy_listActive` (trước O1) | `SEARCH transactions USING INDEX index_transactions_deleted_at_local_date_epoch_day (deleted_at=?)` → `USE TEMP B-TREE FOR ORDER BY` | Chọn nhầm index `deleted_at`, phải đọc toàn bộ bảng và dựng cây tạm để sắp xếp |
 | `page_new_all` & `page_new_all_keyset_p2` (sau O1) | `SCAN t USING INDEX index_transactions_occurred_at_id` + `CORRELATED SCALAR SUBQUERY 1`: `SEARCH i USING INDEX index_transaction_images_transaction_id_position (transaction_id=?)` | Đi đúng thứ tự `occurred_at DESC, id DESC`, dừng ngay sau `LIMIT`, **không còn `TEMP B-TREE`** |
+| `page_new_day` (lọc 1 ngày) | `SEARCH t USING INDEX index_transactions_deleted_at_local_date_epoch_day (deleted_at=? AND local_date_epoch_day>? AND local_date_epoch_day<?)` → subquery ảnh `SEARCH i ...` → `USE TEMP B-TREE FOR ORDER BY` | Chỉ đọc các dòng của khoảng ngày qua chỉ mục; sắp xếp tạm chỉ trên vài dòng của ngày đó |
+| `page_new_search_fts` | `SEARCH t USING INDEX sqlite_autoindex_transactions_1 (id=?)` + `LIST SUBQUERY` trên `transaction_search VIRTUAL TABLE INDEX 4` → `USE TEMP B-TREE FOR ORDER BY` | FTS trả tập id khớp từ khóa, tra khóa chính rồi sắp xếp tạm trên tập khớp (không phải toàn bảng) |
 | `widget_old_candidates` (trước) | `SEARCH t USING INDEX index_transactions_deleted_at_local_date_epoch_day (deleted_at=?)` → `SEARCH c` → `SEARCH i` → `USE TEMP B-TREE FOR ORDER BY` | Kết và sắp xếp toàn bộ bảng ảnh trước khi `LIMIT` |
 | `widget_new_photo_latest` & `widget_new_photo_by_id` (sau) | Latest: `SEARCH t USING INDEX index_transactions_occurred_at_id (occurred_at<?)` + `RIGHT PART OF ORDER BY` (chỉ phần `position`). ById: `SEARCH t (id=?)` → `SEARCH i (transaction_id=?)` → `SEARCH c (id=?)` | Dừng sớm trên `occurred_at` hoặc tra cứu trực tiếp khóa chính $O(1)$ không sắp xếp |
 | `thumbnail_subquery` (đánh giá N7) | `SEARCH i USING INDEX index_transaction_images_transaction_id_position (transaction_id=?)` | Tra cứu trực tiếp B-Tree duy nhất cho tối đa `limit + 1` dòng đã cắt |
@@ -741,7 +743,7 @@ private fun observeCategoryNames(): Flow<Map<String, String>> =
 
 *Bảng 3.3. Kết quả thí nghiệm N7 đánh giá chi phí subquery ảnh đại diện tại 10.000 và 50.000 giao dịch (nguồn: `docs/assets/perf/final-emulator-api34/flow-emission-and-n7-timing.txt`, build `debug`, Emulator API 34)*
 
-- **Hiệu quả và kết luận N7:** Bằng chứng `EXPLAIN QUERY PLAN` xác nhận truy vấn mới loại bỏ hoàn toàn bước `USE TEMP B-TREE FOR ORDER BY` trên `page()` và `widgetPhotoById()`, còn subquery ảnh đại diện khai thác trực tiếp chỉ mục duy nhất `(transaction_id, position)`. Tại 50.000 giao dịch (29.867 ảnh), chi phí cộng thêm của subquery chỉ từ **1,25 ms đến 4,00 ms** trên bản `debug` (ngay cả khi tải 200 dòng). Do đó, nhóm **kết luận không cần tạo bảng/cột ảnh đại diện tính sẵn (N7)** — tránh nâng schema Room lên version 3, tránh chi phí đồng bộ khi thêm/sửa/xóa/đổi thứ tự ảnh và tránh rủi ro sai lệch dữ liệu.
+- **Hiệu quả và kết luận N7:** Bằng chứng `EXPLAIN QUERY PLAN` xác nhận truy vấn `page()` không lọc (kể cả trang keyset thứ hai) và `widgetPhotoById()` không còn bước `USE TEMP B-TREE FOR ORDER BY`; các biến thể lọc theo ngày và tìm FTS vẫn sắp xếp tạm nhưng chỉ trên tập dòng đã lọc qua chỉ mục (một ngày, hoặc các dòng khớp từ khóa), không phải toàn bảng; còn subquery ảnh đại diện khai thác trực tiếp chỉ mục duy nhất `(transaction_id, position)`. Tại 50.000 giao dịch (29.867 ảnh), chi phí cộng thêm của subquery chỉ từ **1,25 ms đến 4,00 ms** trên bản `debug` (ngay cả khi tải 200 dòng). Do đó, nhóm **kết luận không cần tạo bảng/cột ảnh đại diện tính sẵn (N7)** — tránh nâng schema Room lên version 3, tránh chi phí đồng bộ khi thêm/sửa/xóa/đổi thứ tự ảnh và tránh rủi ro sai lệch dữ liệu.
 
 ---
 
@@ -1108,7 +1110,7 @@ Bộ dữ liệu được sinh tất định bằng `PerfDatasetGenerator` với
 | Java Heap đỉnh, RSS Anon/File | KB / MB | Macrobenchmark `MemoryUsageMetric(Mode.Max)` | `benchmark` | Ghi nhận song song trong mỗi lần lặp |
 | TOTAL PSS, Native Heap, Graphics, % Janky frames | KB, % | `adb shell dumpsys meminfo` & `dumpsys gfxinfo` | `benchmark` / `release` | Số liệu phụ trợ theo quy chuẩn Android (quy đổi MB chia 1024) |
 | Thời gian truy vấn thuần DAO/Repository (S8) | ms | `RepositoryQueryTimingTest` (`System.nanoTime`) | `debug` (`androidTest`) | Dùng so sánh tương đối trước/sau và độ tăng theo $N$ trên DB in-memory |
-| Kế hoạch thực thi SQLite | văn bản | `EXPLAIN QUERY PLAN` (instrumented test) | `debug` (`androidTest`) | Kiểm chứng loại bỏ `SCAN` và `TEMP B-TREE` |
+| Kế hoạch thực thi SQLite | văn bản | `EXPLAIN QUERY PLAN` (instrumented test) | `debug` (`androidTest`) | Kiểm chứng truy vấn dùng chỉ mục và bước `TEMP B-TREE` chỉ còn trên tập đã lọc |
 | Số lần `Flow` phát lại không cần thiết | lần | Bộ đếm phát lại + `CalendarFlowTest` | `debug` / `benchmark` | Kiểm chứng tách biệt với thao tác ghi ngoài phạm vi |
 | Kích thước APK, số method DEX | MB, method | `apkanalyzer` | `benchmark` / `release` | Đối sánh trước/sau bật R8 và `isShrinkResources` |
 
