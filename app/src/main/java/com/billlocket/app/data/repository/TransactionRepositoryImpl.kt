@@ -1,8 +1,12 @@
 package com.billlocket.app.data.repository
 
+import com.billlocket.app.perf.FlowMetric
 import com.billlocket.app.perf.PerfFlags
 import com.billlocket.app.perf.PerfStats
 import com.billlocket.app.perf.PerfTrace
+import com.billlocket.app.perf.countEmissions
+import com.billlocket.app.data.local.model.MapPhotoRow
+import com.billlocket.app.data.local.model.WidgetPhotoRow
 import com.billlocket.app.data.local.SearchText
 import com.billlocket.app.data.local.dao.AccountDao
 import com.billlocket.app.data.local.dao.CategoryDao
@@ -76,7 +80,7 @@ class TransactionRepositoryImpl @Inject constructor(
                     )
                 }
             }
-        }.distinctUntilChanged()
+        }.countEmissions(FlowMetric.CALENDAR, distinct = true)
     }
 
     /** Original implementation, kept as the "before" (PerfFlags.sqlAggregation = false). */
@@ -103,7 +107,7 @@ class TransactionRepositoryImpl @Inject constructor(
                     }
                     .sortedBy { it.epochDay }
             }
-        }
+        }.countEmissions(FlowMetric.CALENDAR, distinct = false)
 
     override fun observeRecapTransactions(range: DateRange): Flow<List<TransactionDetails>> =
         transactionDao.observeCalendarRange(
@@ -125,6 +129,42 @@ class TransactionRepositoryImpl @Inject constructor(
         }
 
     override fun observeMapPhotos(filter: TransactionFilter): Flow<List<MapPhoto>> =
+        if (PerfFlags.sqlAggregation) observeMapPhotosSql(filter) else observeMapPhotosLegacy(filter)
+
+    /**
+     * H7 (docs/21): loads only located images via dedicated range/unbounded queries, caches
+     * localized category names via Flow instead of calling `categoryDao.listAll()` on each
+     * emission, and drops unchanged emissions with `distinctUntilChanged`.
+     */
+    private fun observeMapPhotosSql(filter: TransactionFilter): Flow<List<MapPhoto>> {
+        val rowsFlow = if (filter.range != null) {
+            transactionDao.observeMapPhotosInRange(
+                fromDay = filter.range.startEpochDay,
+                toDay = filter.range.endInclusiveEpochDay,
+                type = filter.type?.name,
+                accountId = filter.accountId?.value,
+                categoryId = filter.categoryId?.value,
+            )
+        } else {
+            transactionDao.observeMapPhotosAll(
+                type = filter.type?.name,
+                accountId = filter.accountId?.value,
+                categoryId = filter.categoryId?.value,
+            )
+        }
+        val noteQuery = filter.noteQuery?.trim()?.takeIf { it.isNotEmpty() }
+        return rowsFlow.combine(observeCategoryNames()) { rows, categoryNames ->
+            PerfTrace.blocking(PerfTrace.MAP_PROCESS) {
+                rows.asSequence()
+                    .filter { row -> noteQuery == null || row.note.orEmpty().contains(noteQuery, ignoreCase = true) }
+                    .map { row -> row.toMapPhoto(categoryNames) }
+                    .toList()
+            }
+        }.countEmissions(FlowMetric.MAP_PHOTOS, distinct = true)
+    }
+
+    /** Original map implementation, kept behind PerfFlags.sqlAggregation = false. */
+    private fun observeMapPhotosLegacy(filter: TransactionFilter): Flow<List<MapPhoto>> =
         transactionDao.observeCalendarRange(
             filter.range?.startEpochDay ?: -365_243_219_162L,
             filter.range?.endInclusiveEpochDay ?: 365_241_780_471L,
@@ -151,9 +191,33 @@ class TransactionRepositoryImpl @Inject constructor(
                         }
                     }
             }
-        }
+        }.countEmissions(FlowMetric.MAP_PHOTOS, distinct = false)
 
     override fun observeWidgetPhoto(selection: WidgetSelection): Flow<WidgetPhoto?> =
+        if (PerfFlags.sqlAggregation) observeWidgetPhotoSql(selection) else observeWidgetPhotoLegacy(selection)
+
+    /**
+     * H4 (docs/21): replaces full-table `observeActive()` + `categoryDao.listAll()` with an
+     * indexed LIMIT 1 lookup and `distinctUntilChanged`. Uses a lightweight table-invalidation
+     * trigger so `clock.nowEpochMillis()` stays fresh across emissions.
+     */
+    private fun observeWidgetPhotoSql(selection: WidgetSelection): Flow<WidgetPhoto?> =
+        transactionDao.observeWidgetPhotoTrigger()
+            .combine(financialNames.languageChanges) { _, _ ->
+                val now = clock.nowEpochMillis()
+                val row = if (selection.transactionId != null) {
+                    transactionDao.widgetPhotoById(selection.transactionId.value, now)
+                } else {
+                    transactionDao.widgetPhotoCandidatesAtOrBefore(now, 1).firstOrNull()
+                }
+                PerfTrace.blocking(PerfTrace.WIDGET_PHOTO_PROCESS) {
+                    row?.toWidgetPhoto(financialNames)
+                }
+            }
+            .countEmissions(FlowMetric.WIDGET_PHOTO, distinct = true)
+
+    /** Original widget photo implementation, kept behind PerfFlags.sqlAggregation = false. */
+    private fun observeWidgetPhotoLegacy(selection: WidgetSelection): Flow<WidgetPhoto?> =
         transactionDao.observeActive().combine(financialNames.languageChanges) { rows, _ ->
             val now = clock.nowEpochMillis()
             val categoryNames = categoryDao.listAll().associate { it.id to financialNames.categoryName(it.id, it.name) }
@@ -175,27 +239,39 @@ class TransactionRepositoryImpl @Inject constructor(
                     }
                     .firstOrNull()
             }
-        }
+        }.countEmissions(FlowMetric.WIDGET_PHOTO, distinct = false)
 
     override suspend fun widgetPhotoCandidates(limit: Int): List<WidgetPhoto> = PerfTrace.suspending(PerfTrace.WIDGET_CANDIDATES) {
         val now = clock.nowEpochMillis()
-        val categoryIdsByTransaction = transactionDao.listActive()
-            .associate { it.transaction.id to it.transaction.categoryId }
-        projectionDao.widgetCandidates(limit.coerceIn(1, 100))
-            .filter { it.occurredAt <= now }
-            .map { row ->
-                WidgetPhoto(
-                    transactionId = TransactionId(row.transactionId),
-                    imageId = TransactionImageId(row.imageId),
-                    mediaUri = row.contentUri,
-                    amount = Money(row.amountMinor, CurrencyCode.of(row.currencyCode)),
-                    categoryName = financialNames.categoryName(
-                        categoryIdsByTransaction[row.transactionId].orEmpty(),
-                        row.categoryName,
-                    ),
-                )
-            }
+        val bounded = limit.coerceIn(1, 100)
+        if (PerfFlags.sqlAggregation) {
+            transactionDao.widgetPhotoCandidatesAtOrBefore(now, bounded).map { it.toWidgetPhoto(financialNames) }
+        } else {
+            val categoryIdsByTransaction = transactionDao.listActive()
+                .associate { it.transaction.id to it.transaction.categoryId }
+            projectionDao.widgetCandidates(bounded)
+                .filter { it.occurredAt <= now }
+                .map { row ->
+                    WidgetPhoto(
+                        transactionId = TransactionId(row.transactionId),
+                        imageId = TransactionImageId(row.imageId),
+                        mediaUri = row.contentUri,
+                        amount = Money(row.amountMinor, CurrencyCode.of(row.currencyCode)),
+                        categoryName = financialNames.categoryName(
+                            categoryIdsByTransaction[row.transactionId].orEmpty(),
+                            row.categoryName,
+                        ),
+                    )
+                }
+        }
     }
+
+    private fun observeCategoryNames(): Flow<Map<String, String>> =
+        categoryDao.observeAll()
+            .combine(financialNames.languageChanges) { categories, _ ->
+                categories.associate { it.id to financialNames.categoryName(it.id, it.name) }
+            }
+            .distinctUntilChanged()
 
     override suspend fun page(filter: TransactionFilter, page: PageRequest): Outcome<Page<TransactionSummary>> =
         persistenceOutcome("page_transactions") { PerfTrace.suspending(PerfTrace.PAGE) {
@@ -344,6 +420,32 @@ private fun TransactionDetails.matches(filter: TransactionFilter): Boolean =
 
 private fun TransactionDetails.toSummary(accounts: Map<String, String>, categories: Map<String, String>) =
     TransactionSummary(id, type, amount, categories[categoryId.value].orEmpty(), accounts[accountId.value].orEmpty(), note, occurred, images.firstOrNull()?.mediaUri)
+
+internal fun WidgetPhotoRow.toWidgetPhoto(financialNames: FinancialNameLocalizer) =
+    WidgetPhoto(
+        transactionId = TransactionId(transactionId),
+        imageId = TransactionImageId(imageId),
+        mediaUri = contentUri,
+        amount = Money(amountMinor, CurrencyCode.of(currencyCode)),
+        categoryName = financialNames.categoryName(categoryId, categoryName),
+    )
+
+internal fun MapPhotoRow.toMapPhoto(categoryNames: Map<String, String>) =
+    MapPhoto(
+        imageId = TransactionImageId(imageId),
+        transactionId = TransactionId(transactionId),
+        mediaUri = contentUri,
+        location = PhotoLocation(
+            point = GeoPoint(latitude, requireNotNull(longitude)),
+            source = LocationSource.valueOf(requireNotNull(locationSource)),
+            confirmedAtEpochMillis = requireNotNull(locationConfirmedAt),
+            accuracyMeters = accuracyMeters,
+            placeName = placeName,
+        ),
+        amount = Money(amountMinor, CurrencyCode.of(currencyCode)),
+        categoryName = categoryNames[categoryId].orEmpty(),
+        occurred = InstantAtZone(occurredAt, localDateEpochDay, zoneId),
+    )
 
 private fun CreateTransactionCommand.toEntity(id: TransactionId, createdAt: Long, updatedAt: Long) =
     TransactionEntity(

@@ -95,8 +95,8 @@ class PerfControlActivity : ComponentActivity() {
                     }
                 }
                 SwitchRow(
-                    title = if (aggregation) "Lịch & widget: tổng hợp bằng SQL" else "Lịch & widget: cách CŨ",
-                    subtitle = if (aggregation) "SUM/GROUP BY + distinctUntilChanged (mở lại màn hình sau khi đổi)" else "Nạp mọi giao dịch của tháng rồi gom nhóm bằng Kotlin",
+                    title = if (aggregation) "Lịch, widget & bản đồ: SQL + lọc phát lại" else "Lịch, widget & bản đồ: cách CŨ",
+                    subtitle = if (aggregation) "SUM/GROUP BY, LIMIT, cache danh mục + distinctUntilChanged (mở lại màn hình sau khi đổi)" else "Nạp toàn bộ bảng/tháng rồi lọc bằng Kotlin, không distinctUntilChanged",
                     checked = aggregation,
                 ) {
                     aggregation = it

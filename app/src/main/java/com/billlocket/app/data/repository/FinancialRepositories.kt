@@ -1,6 +1,9 @@
 package com.billlocket.app.data.repository
 
+import com.billlocket.app.perf.FlowMetric
+import com.billlocket.app.perf.PerfFlags
 import com.billlocket.app.perf.PerfTrace
+import com.billlocket.app.perf.countEmissions
 import com.billlocket.app.data.local.dao.*
 import com.billlocket.app.data.local.entity.*
 import com.billlocket.app.domain.model.*
@@ -324,5 +327,5 @@ class InsightsRepositoryImpl @Inject constructor(
                     comparison,
                 )
             }
-        }
+        }.countEmissions(FlowMetric.INSIGHTS_PERIOD, distinct = PerfFlags.sqlAggregation)
 }

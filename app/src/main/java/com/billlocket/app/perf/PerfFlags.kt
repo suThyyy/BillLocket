@@ -32,8 +32,10 @@ object PerfFlags {
         private set
 
     /**
-     * O4: calendar totals/thumbnails aggregated in SQL with `distinctUntilChanged`, and widget queries
-     * that stop at LIMIT. Read when a flow is collected, so re-open the screen after toggling.
+     * O3/O4: SQL aggregation for calendar, LIMIT-based widget photo/candidate queries,
+     * located-only map queries with cached category names, and `distinctUntilChanged` across
+     * calendar/widget/map/insights flows. Read when a flow is collected, so re-open the screen
+     * after toggling.
      */
     @Volatile
     var sqlAggregation: Boolean = true
