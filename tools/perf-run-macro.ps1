@@ -25,6 +25,12 @@ $env:JAVA_HOME = 'C:\Program Files\Java\jdk-17'
 $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
 
 $extra = @(); if ($NoMinify) { $extra += '-PperfNoMinify=true' }
+if (-not $SkipInstall) {
+    # Clean install each run: no stale data, compiled code or Coil cache filling the device.
+    & $adb shell am force-stop com.billlocket.app
+    & $adb shell pm clear com.billlocket.app 2>$null | Out-Null
+    & $adb uninstall com.billlocket.app 2>$null | Out-Null
+}
 if (-not $SkipInstall) { .\gradlew.bat :app:installBenchmark @extra; if ($LASTEXITCODE -ne 0) { throw 'installBenchmark failed' } }
 
 & $adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity --ez optimized $Optimized --ez fts $Fts --ez aggregation $Aggregation --ez paging $Paging --ez deferredStartup $Deferred | Out-Null
