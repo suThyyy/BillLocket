@@ -20,11 +20,13 @@ import androidx.test.uiautomator.Until
  * - perfIterations  (10)    iterations per benchmark
  * - perfCompilation (none)  none | full | baseline
  * - perfQuery       (cafe)  search text for S4
+ * - perfDeferredStartup (unset) true | false: PerfFlags.deferredStartup for S1/S2 before/after
  */
 object Perf {
     const val PACKAGE = "com.billlocket.app"
 
     // Must match com.billlocket.app.perf.PerfTrace.
+    const val APP_ON_CREATE = "perf.app.onCreate"
     const val PAGE = "perf.page"
     const val PAGE_PROCESS = "perf.page.process"
     const val CALENDAR_PROCESS = "perf.calendar.process"
@@ -36,6 +38,7 @@ object Perf {
     val seed: Long get() = args.getString("perfSeed")?.toLong() ?: 42L
     val iterations: Int get() = args.getString("perfIterations")?.toInt() ?: 10
     val query: String get() = args.getString("perfQuery") ?: "cafe"
+    val deferredStartup: Boolean? get() = args.getString("perfDeferredStartup")?.toBooleanStrict()
     val compilationMode: CompilationMode
         get() = when (args.getString("perfCompilation") ?: "none") {
             "full" -> CompilationMode.Full()
@@ -62,6 +65,9 @@ object Perf {
         val status = device.findObject(By.textStartsWith("PERF_SEED"))?.text
         check(done) { "Perf seeding did not finish: $status" }
         Log.i("PerfBenchmark", "dataset ready: $status")
+        deferredStartup?.let {
+            device.executeShellCommand("am start -W -n $PACKAGE/.perf.PerfControlActivity --ez deferredStartup $it")
+        }
         device.executeShellCommand("am force-stop $PACKAGE")
     }
 

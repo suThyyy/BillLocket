@@ -17,6 +17,7 @@ object PerfFlags {
     private const val KEY_OPTIMIZED_QUERIES = "optimized_queries"
     private const val KEY_FTS_SEARCH = "fts_search"
     private const val KEY_SQL_AGGREGATION = "sql_aggregation"
+    private const val KEY_DEFERRED_STARTUP = "deferred_startup"
 
     /** O1: `page()` filters/sorts/limits in SQL instead of loading every transaction into memory. */
     @Volatile
@@ -39,10 +40,25 @@ object PerfFlags {
     var sqlAggregation: Boolean = true
         private set
 
+    /**
+     * Nhóm 4: `MainApplication.onCreate` only builds `AndroidPortableBackup` (and its DB/media graph)
+     * when an interrupted import needs recovery. Off = build it eagerly on every start, as before.
+     * Read once in `Application.onCreate`, so force-stop the app after toggling.
+     */
+    @Volatile
+    var deferredStartup: Boolean = true
+        private set
+
     fun load(context: Context) {
         optimizedQueries = prefs(context).getBoolean(KEY_OPTIMIZED_QUERIES, true)
         ftsSearch = prefs(context).getBoolean(KEY_FTS_SEARCH, true)
         sqlAggregation = prefs(context).getBoolean(KEY_SQL_AGGREGATION, true)
+        deferredStartup = prefs(context).getBoolean(KEY_DEFERRED_STARTUP, true)
+    }
+
+    fun setDeferredStartup(context: Context, enabled: Boolean) {
+        deferredStartup = enabled
+        prefs(context).edit().putBoolean(KEY_DEFERRED_STARTUP, enabled).commit()
     }
 
     fun setSqlAggregation(context: Context, enabled: Boolean) {

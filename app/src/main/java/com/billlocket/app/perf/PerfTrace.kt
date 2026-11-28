@@ -20,6 +20,7 @@ object PerfTrace {
 
     inline fun <T> blocking(name: String, crossinline block: () -> T): T = trace(name) { block() }
 
+    const val APP_ON_CREATE = "perf.app.onCreate"
     const val PAGE = "perf.page"
     const val PAGE_PROCESS = "perf.page.process"
     const val CALENDAR_PROCESS = "perf.calendar.process"

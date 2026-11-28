@@ -24,7 +24,7 @@ class StartupBenchmark(private val mode: StartupMode) {
     fun startup() = rule.measureRepeated(
         packageName = Perf.PACKAGE,
         metrics = listOf(StartupTimingMetric(), MemoryUsageMetric(MemoryUsageMetric.Mode.Max)) +
-            Perf.sections(Perf.PAGE, Perf.PAGE_PROCESS, Perf.CALENDAR_PROCESS),
+            Perf.sections(Perf.APP_ON_CREATE, Perf.PAGE, Perf.PAGE_PROCESS, Perf.CALENDAR_PROCESS),
         compilationMode = Perf.compilationMode,
         startupMode = mode,
         iterations = Perf.iterations,

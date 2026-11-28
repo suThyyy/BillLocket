@@ -2,6 +2,7 @@
 plugins {
   alias(libs.plugins.android.application) apply false
   alias(libs.plugins.android.test) apply false
+  alias(libs.plugins.androidx.baselineprofile) apply false
   alias(libs.plugins.jetbrains.kotlin.android) apply false
   alias(libs.plugins.secrets.gradle.plugin) apply false
   id("com.google.dagger.hilt.android") version "2.51.1" apply false
