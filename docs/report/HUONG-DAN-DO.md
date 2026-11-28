@@ -58,19 +58,22 @@ adb install -r app\build\outputs\apk\benchmark\app-benchmark.apk
 
 ### Đo S9 — Kích thước APK và số phương thức DEX
 
+Cờ `-PperfNoMinify=true` trong `app/build.gradle.kts` cho phép build biến thể `release` hoặc `benchmark` **không bật R8/shrinkResources** trên cùng một commit để đối sánh S9 và tách đóng góp R8 trong Bảng B:
+
 ```powershell
-# Tổng quan kích thước file và kích thước tải về (download size)
-& "$env:ANDROID_HOME\cmdline-tools\latest\bin\apkanalyzer.bat" apk summary app\build\outputs\apk\benchmark\app-benchmark.apk
+# Build KHÔNG R8 (trước tối ưu đóng gói)
+.\gradlew.bat :app:assembleRelease :app:assembleBenchmark -PperfNoMinify=true
 
-# Dung lượng tải ước tính (byte)
-& "$env:ANDROID_HOME\cmdline-tools\latest\bin\apkanalyzer.bat" apk download-size app\build\outputs\apk\benchmark\app-benchmark.apk
+# Build CÓ R8 + isShrinkResources (mặc định)
+.\gradlew.bat :app:assembleRelease :app:assembleBenchmark
 
-# Tổng số tham chiếu method trong các file DEX
-& "$env:ANDROID_HOME\cmdline-tools\latest\bin\apkanalyzer.bat" dex references app\build\outputs\apk\benchmark\app-benchmark.apk
+# Đo bằng apkanalyzer (nếu máy có cài Android SDK cmdline-tools)
+& "$env:ANDROID_HOME\cmdline-tools\latest\bin\apkanalyzer.bat" apk summary app\build\outputs\apk\release\app-release-unsigned.apk
+& "$env:ANDROID_HOME\cmdline-tools\latest\bin\apkanalyzer.bat" apk download-size app\build\outputs\apk\release\app-release-unsigned.apk
+& "$env:ANDROID_HOME\cmdline-tools\latest\bin\apkanalyzer.bat" dex references app\build\outputs\apk\release\app-release-unsigned.apk
 ```
 
-> Lưu kết quả S9 ở cả hai trạng thái: trước khi bật R8 (tại tag `perf-baseline` hoặc khi `isMinifyEnabled = false`) và sau khi bật R8 + `isShrinkResources = true`.
-<!-- TODO lead: cập nhật đường dẫn hoặc task assembleRelease nếu W1 tách cấu hình R8 riêng giữa benchmark và release -->
+> Nếu máy không cài `cmdline-tools`/`apkanalyzer`, có thể đọc trực tiếp kích thước tệp, số tệp `classes*.dex`, tổng `method_ids_size`/`class_defs_size` trong header DEX và dung lượng nén `res/` + `resources.arsc` bằng Python (`zipfile`, xem cách tính trong `docs/report/logs/startup.md`).
 
 ---
 
@@ -102,34 +105,55 @@ adb logcat -d -s PerfSeed:I
 
 ## 4. Bật/tắt từng kỹ thuật tối ưu qua `PerfFlags` và `PerfControlActivity`
 
-Bản `benchmark` có thêm biểu tượng ứng dụng **BillLocket Perf** (`PerfControlActivity`) cho phép bật/tắt từng kỹ thuật bằng công tắc hoặc bằng lệnh `adb` (ứng dụng lưu cờ vào `SharedPreferences` rồi tự đóng ngay):
+Bản `benchmark` cung cấp **5 cờ bật/tắt độc lập** (`optimized`, `fts`, `aggregation`, `paging`, `deferredStartup`) trong `PerfControlActivity` (biểu tượng **BillLocket Perf**), cho phép đặt bằng công tắc giao diện hoặc lệnh `adb` (ứng dụng lưu vào `SharedPreferences` rồi tự đóng ngay và in `PERF_FLAGS mode=... paging=... deferredStartup=...`):
 
 ```powershell
-# Tắt toàn bộ tối ưu dữ liệu (tương đương Baseline cho O1/FTS/O4)
+# Tắt toàn bộ tối ưu dữ liệu + khởi tạo trì hoãn (cấu hình cũ)
 adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity `
-  --ez optimized false --ez fts false --ez aggregation false
+  --ez optimized false --ez fts false --ez aggregation false --ez paging false --ez deferredStartup false
 
 # Chỉ bật Nhóm 1a (O1: SQL + Keyset, tìm kiếm dùng LIKE)
 adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity `
-  --ez optimized true --ez fts false --ez aggregation false
+  --ez optimized true --ez fts false --ez aggregation false --ez paging false --ez deferredStartup false
 
 # Bật thêm Nhóm 2a (FTS4 bỏ dấu tiếng Việt)
 adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity `
-  --ez optimized true --ez fts true --ez aggregation false
+  --ez optimized true --ez fts true --ez aggregation false --ez paging false --ez deferredStartup false
 
-# Bật thêm Nhóm 2b & 3a (Calendar SQL + distinctUntilChanged + Widget SQL)
+# Bật thêm Nhóm 2b & 3a/3b (Calendar/Widget/Map SQL + distinctUntilChanged) và Nhóm 1b (Paging 3 Keyset)
 adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity `
-  --ez optimized true --ez fts true --ez aggregation true
+  --ez optimized true --ez fts true --ez aggregation true --ez paging true --ez deferredStartup false
+
+# Bật đầy đủ cả Nhóm 4a (khởi tạo trì hoãn AndroidPortableBackup)
+adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity `
+  --ez optimized true --ez fts true --ez aggregation true --ez paging true --ez deferredStartup true
 ```
 
-> **Lưu ý:** Luôn chạy `adb shell am force-stop com.billlocket.app` sau khi đổi cờ `aggregation` (vì cờ `sqlAggregation` được đọc lúc khởi tạo `Flow` khi mở màn hình).
-<!-- TODO lead: bổ sung các extra mới của PerfControlActivity từ W1 (lazy backup), W2 (paging/compose stability), W3 (widget/map H4/H7) sau khi merge -->
+> **Lưu ý hiệu lực cờ:**
+> - `aggregation` và `paging` được đọc lúc mở màn hình (tạo `Flow` / `ViewModel`) → cần mở lại màn hình hoặc `force-stop`.
+> - `deferredStartup` dùng `commit()` và chỉ đọc một lần trong `MainApplication.onCreate()` → **bắt buộc** chạy `adb shell am force-stop com.billlocket.app` sau khi đổi.
+> - Khi chạy Macrobenchmark nối tiếp nhiều cấu hình trên cùng APK, truyền `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` để Gradle không gỡ app (giữ nguyên `SharedPreferences` của `PerfFlags`).
 
 ---
 
-## 5. Chạy Macrobenchmark (S1, S2, S3, S4, S5, S6)
+## 5. Sinh Baseline Profile và chạy Macrobenchmark (S1–S6)
 
-Module `:macrobenchmark` nhận các tham số dòng lệnh sau:
+### 5.1. Sinh Baseline Profile (trước khi đo chế độ `perfCompilation=baseline`)
+
+Trên thiết bị Android API 33+ (không cần root) hoặc API 28–32 (đã root), chạy tác vụ Gradle sau để thu thập `app/src/main/generated/baselineProfiles/baseline-prof.txt` và `startup-prof.txt`:
+
+```powershell
+# Máy thật (bỏ suppressErrors nếu là máy thật không mở khóa)
+.\gradlew.bat :app:generateBaselineProfile
+
+# Nếu chạy thử trên emulator
+.\gradlew.bat :app:generateBaselineProfile `
+  -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
+```
+
+Do `mergeIntoMain = true`, hai tệp profile sinh ra sẽ tự động được đóng gói vào cả `release` lẫn `benchmark` ở lần build kế tiếp. Sau khi sinh profile xong, **cài lại bản `benchmark`** (`:app:installBenchmark`) trước khi chạy Macrobenchmark.
+
+### 5.2. Tham số dòng lệnh của `:macrobenchmark`
 
 | Tham số | Mặc định | Giá trị hỗ trợ | Ý nghĩa |
 | --- | --- | --- | --- |
@@ -138,12 +162,43 @@ Module `:macrobenchmark` nhận các tham số dòng lệnh sau:
 | `perfIterations` | `10` | `5`, `10` | Số vòng lặp trong một phiên đo |
 | `perfCompilation` | `none` | `none`, `baseline`, `full` | Chế độ biên dịch ART (`None`, `Partial(BaselineProfile)`, `Full`) |
 | `perfQuery` | `cafe` | Chuỗi bất kỳ | Từ khóa tìm kiếm cho kịch bản S4 |
+| `perfDeferredStartup` | *(không đặt)* | `true`, `false` | Đặt trực tiếp `PerfFlags.deferredStartup` qua `PerfControlActivity` trong `ensureDataset()` |
 
-### 5.1. Chạy từng class benchmark trên thiết bị thật
+### 5.3. Chạy nhanh bằng script tự động hóa (`tools/perf-run-macro.ps1` và `tools/perf-run-table-b.ps1`)
+
+Repository đã cung cấp hai script PowerShell tự thiết lập `JAVA_HOME`/`ANDROID_HOME`, cài bản `benchmark` (tùy chọn `-NoMinify` hoặc `-SkipInstall`), đặt đủ 5 cờ `PerfFlags`, chạy `:macrobenchmark:connectedBenchmarkAndroidTest` và lưu JSON + `config.txt`:
 
 ```powershell
+# Đo một cấu hình tùy ý (tham số: -OutName, -Count, -Iterations, -Compilation,
+# -Optimized, -Fts, -Aggregation, -Paging, -Deferred, -NoMinify, -Class, -SkipInstall)
+
+# Ví dụ: cấu hình cũ (không R8, tắt hết PerfFlags) ở D2, 10 vòng lặp
+.\tools\perf-run-macro.ps1 -OutName macro-d2-old -Count 10000 -Iterations 10 `
+  -Optimized false -Fts false -Aggregation false -Paging false -Deferred false -NoMinify
+
+# Ví dụ: cấu hình mới (có R8, bật hết PerfFlags, chưa Baseline Profile)
+.\tools\perf-run-macro.ps1 -OutName macro-d2-new -Count 10000 -Iterations 10
+
+# Ví dụ: thêm Baseline Profile trên APK vừa cài (-SkipInstall)
+.\tools\perf-run-macro.ps1 -OutName macro-d2-bp -Count 10000 -Iterations 10 -Compilation baseline -SkipInstall
+
+# Chạy chuỗi lũy tiến Bảng B (R0 baseline -> R1 nhóm 1-3 -> R2 +R8 -> R3 +lazy init) tại D2:
+.\tools\perf-run-table-b.ps1 -Count 10000 -Iterations 10
+# Sau khi sinh Baseline Profile, chạy riêng bước cuối R4:
+.\tools\perf-run-macro.ps1 -OutName tableB-R4-baselineprofile -Count 10000 -Iterations 10 -Compilation baseline
+```
+
+> **Lưu ý khi chạy trên máy thật:** Script `tools/perf-run-macro.ps1` hiện có dòng `-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED` và ghi đích vào `docs\assets\perf\final-emulator-api34\<OutName>`. Khi đo chính thức trên máy thật, đổi thư mục lưu đích sang `docs\assets\perf\real-device\<OutName>` và bỏ cờ `suppressErrors` (hoặc chạy trực tiếp lệnh Gradle ở mục 5.4).
+
+### 5.4. Chạy thủ công từng class benchmark trên thiết bị thật
+
+```powershell
+# Cài trước APK benchmark và giữ app lại giữa các lượt để bảo toàn PerfFlags
+.\gradlew.bat :app:installBenchmark
+
 # S1 & S2 — Khởi động lạnh (COLD) và ấm (WARM)
 .\gradlew.bat :macrobenchmark:connectedBenchmarkAndroidTest `
+  -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true `
   -Pandroid.testInstrumentationRunnerArguments.class=com.billlocket.macrobenchmark.StartupBenchmark `
   -Pandroid.testInstrumentationRunnerArguments.perfCount=10000 `
   -Pandroid.testInstrumentationRunnerArguments.perfIterations=10 `
@@ -151,6 +206,7 @@ Module `:macrobenchmark` nhận các tham số dòng lệnh sau:
 
 # S3 (cuộn Search) & S4 (tìm kiếm "cafe")
 .\gradlew.bat :macrobenchmark:connectedBenchmarkAndroidTest `
+  -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true `
   -Pandroid.testInstrumentationRunnerArguments.class=com.billlocket.macrobenchmark.SearchBenchmark `
   -Pandroid.testInstrumentationRunnerArguments.perfCount=10000 `
   -Pandroid.testInstrumentationRunnerArguments.perfIterations=10 `
@@ -159,6 +215,7 @@ Module `:macrobenchmark` nhận các tham số dòng lệnh sau:
 
 # S3 (cuộn Home), S5 (Thống kê) & S6 (Bản đồ)
 .\gradlew.bat :macrobenchmark:connectedBenchmarkAndroidTest `
+  -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true `
   -Pandroid.testInstrumentationRunnerArguments.class=com.billlocket.macrobenchmark.NavigationBenchmark `
   -Pandroid.testInstrumentationRunnerArguments.perfCount=10000 `
   -Pandroid.testInstrumentationRunnerArguments.perfIterations=10 `
@@ -166,11 +223,11 @@ Module `:macrobenchmark` nhận các tham số dòng lệnh sau:
 ```
 
 - Để chạy toàn bộ ba class cùng lúc, bỏ dòng `-Pandroid.testInstrumentationRunnerArguments.class=...`.
-- Để đo hiệu quả riêng của **Baseline Profile** (Nhóm 4), đổi `-Pandroid.testInstrumentationRunnerArguments.perfCompilation=baseline`.
-- **Chỉ khi thử nghiệm trên Emulator** (không dùng cho số liệu chính thức): thêm `-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED`.
-<!-- TODO lead: bổ sung lệnh chạy BaselineProfileGenerator sau khi W1 hoàn thành module/task sinh Baseline Profile -->
+- Để đo riêng hiệu quả **Baseline Profile**, đổi `perfCompilation=baseline` (lưu ý: `BaselineProfileMode.Require` sẽ báo lỗi ngay nếu APK chưa đóng gói profile).
+- Để đo riêng không R8 trên cùng commit, thêm `-PperfNoMinify=true` vào cả `:app:installBenchmark` và `:macrobenchmark:connectedBenchmarkAndroidTest`.
+- **Chỉ khi thử trên Emulator:** thêm `-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,UNLOCKED`.
 
-### 5.2. Thu thập kết quả JSON và Perfetto trace
+### 5.5. Thu thập kết quả JSON và Perfetto trace
 
 Sau khi lệnh kết thúc, Gradle tự kéo báo cáo JSON và các tệp `.perfetto-trace` về máy tính tại:
 
@@ -211,23 +268,56 @@ adb logcat -d -v raw PerfTiming:I '*:S' | Out-File -Encoding utf8 docs\assets\pe
 
 > Lưu ý: Vì S8 chạy trên build `debug`, chỉ dùng số liệu S8 để so sánh **tương đối** trước/sau và xem tốc độ tăng theo quy mô $N$ (1k → 10k → 50k).
 
-### 6.2. Chạy bộ kiểm thử xác minh tính đúng đắn, phát lại Flow và `EXPLAIN QUERY PLAN`
+### 6.2. Chạy bộ kiểm thử xác minh tính đúng đắn, phát lại Flow (S7), `EXPLAIN QUERY PLAN` (N7) và Paging 3
+
+| Kiểm thử (`com.billlocket.app.perf.*`) | Mục đích | Tag logcat thu kết quả |
+| --- | --- | --- |
+| `FlowEmissionTest` | Đối chứng tương đương H4/H5/H7 và đo số lần phát lại trước/sau `distinctUntilChanged` trên 4 Flow (S7) | `PerfTiming` |
+| `QueryPlanTest` | Xuất `EXPLAIN QUERY PLAN` cho các truy vấn cốt lõi và đo thí nghiệm N7 (subquery ảnh đại diện ở 10k/50k) | `PerfQueryPlan` (và `PerfTiming`) |
+| `SearchPagingTimingTest` | Đo thời gian từng trang và heap tăng thêm qua 40 trang Keyset (`TransactionPagingSource`) ở 10k/50k | `PerfPaging` |
+| `PageParityTest` | Kiểm chứng SQL/FTS trả kết quả giống đường cũ và tìm không phân biệt dấu tiếng Việt | *(JUnit assert)* |
+| `CalendarFlowTest` | Kiểm chứng lịch tháng SQL + widget + 0 lần phát lại thừa sau 5 lần ghi ngoài tháng | `PerfTiming` |
+| `data.local.SearchIndexMigrationTest` | Kiểm chứng `MIGRATION_1_2` lập lại chỉ mục FTS4 từ dữ liệu v1 | *(JUnit assert)* |
 
 ```powershell
-# Kiểm chứng SQL/FTS trả kết quả giống hệt đường cũ + hỗ trợ tiếng Việt không dấu
+# 1) FlowEmissionTest (S7 + parity H4/H5/H7) — tag PerfTiming
+adb logcat -c
 .\gradlew.bat :app:connectedDebugAndroidTest `
-  -Pandroid.testInstrumentationRunnerArguments.class=com.billlocket.app.perf.PageParityTest
+  -Pandroid.testInstrumentationRunnerArguments.class=com.billlocket.app.perf.FlowEmissionTest
+adb logcat -d -v raw PerfTiming:I '*:S'
 
-# Kiểm chứng lịch tháng SQL + widget + không phát lại thừa khi ghi ngoài tháng
+# 2) QueryPlanTest (EXPLAIN QUERY PLAN + N7) — tag PerfQueryPlan
+adb logcat -c
 .\gradlew.bat :app:connectedDebugAndroidTest `
-  -Pandroid.testInstrumentationRunnerArguments.class=com.billlocket.app.perf.CalendarFlowTest
+  -Pandroid.testInstrumentationRunnerArguments.class=com.billlocket.app.perf.QueryPlanTest `
+  -Pandroid.testInstrumentationRunnerArguments.perfSizes=10000,50000
+adb logcat -d -v raw PerfQueryPlan:I '*:S'
 
-# Kiểm chứng migration 1 -> 2 lập lại chỉ mục FTS4
+# 3) SearchPagingTimingTest (Paging 3 Keyset, 40 trang × 50 dòng) — tag PerfPaging
+adb logcat -c
 .\gradlew.bat :app:connectedDebugAndroidTest `
-  -Pandroid.testInstrumentationRunnerArguments.class=com.billlocket.app.data.local.SearchIndexMigrationTest
+  -Pandroid.testInstrumentationRunnerArguments.class=com.billlocket.app.perf.SearchPagingTimingTest `
+  -Pandroid.testInstrumentationRunnerArguments.perfTiming=true `
+  -Pandroid.testInstrumentationRunnerArguments.perfSizes=10000,50000 `
+  -Pandroid.testInstrumentationRunnerArguments.perfPages=40
+adb logcat -d -v raw PerfPaging:I '*:S'
+
+# 4) Bộ kiểm thử tương đương và migration
+.\gradlew.bat :app:connectedDebugAndroidTest `
+  -Pandroid.testInstrumentationRunnerArguments.class=com.billlocket.app.perf.PageParityTest,com.billlocket.app.perf.CalendarFlowTest,com.billlocket.app.data.local.SearchIndexMigrationTest
 ```
 
-<!-- TODO lead: bổ sung lệnh chạy test EXPLAIN QUERY PLAN, bộ đếm Flow S7 (từ W3), test Paging 3 và recomposition count (từ W2) sau khi merge -->
+### 6.3. Xuất Compose Compiler Reports (N4 — không cần thiết bị)
+
+```powershell
+# Mặc định (Kotlin 2.0.21 bật Strong Skipping)
+.\gradlew.bat :app:compileDebugKotlin --rerun -PcomposeReports=true "-Pkotlin.incremental=false"
+
+# Thí nghiệm tắt Strong Skipping để đối chứng
+.\gradlew.bat :app:compileDebugKotlin --rerun -PcomposeReports=true -PcomposeStrongSkipping=false "-Pkotlin.incremental=false"
+```
+
+Kết quả xuất tại `app\build\compose_compiler\` (`app_debug-module.json`, `-composables.txt/.csv`, `-classes.txt`). Trong PowerShell, cần đặt `"-Pkotlin.incremental=false"` trong ngoặc kép để tránh tách tham số tại dấu chấm.
 
 ---
 
@@ -314,3 +404,20 @@ Get-ChildItem "$dir\*.json" | ForEach-Object {
 Công thức tính phần trăm cải thiện cho cột **Cải thiện D3** (áp dụng cho chỉ số càng nhỏ càng tốt):
 
 $$\text{Cải thiện (\%)} = \frac{\text{Giá trị trước} - \text{Giá trị sau}}{\text{Giá trị trước}} \times 100\%$$
+
+---
+
+## 10. Lưu ý tránh sự cố khi đo
+
+1. **Không gọi `:baselineprofile:assemble` (hoặc `build`, `check`) khi đang có thiết bị đo nối vào:** Plugin `androidx.baselineprofile` gắn tác vụ thu thập trên thiết bị (`connectedNonMinifiedReleaseAndroidTest`) vào lifecycle `assemble` của module `:baselineprofile`, sẽ tự cài đè `nonMinifiedRelease` và xóa sạch bộ dữ liệu đang đo. Nếu chỉ muốn kiểm tra biên dịch, dùng đúng variant:
+   ```powershell
+   .\gradlew.bat :baselineprofile:assembleNonMinifiedRelease :baselineprofile:assembleBenchmarkRelease
+   ```
+   Trước khi chạy tổ hợp task Gradle lạ, luôn kiểm tra bằng cờ `--dry-run` (`-m`) để chắc chắn không có task `connected*`/`collect*`/`install*`.
+2. **Kiểm tra dung lượng phân vùng `/data` trước mỗi đợt đo:** Dữ liệu 50.000 giao dịch cùng nhiều lần cài APK có thể làm đầy bộ nhớ máy ảo/thiết bị. Kiểm tra trước khi bắt đầu:
+   ```powershell
+   adb shell df -h /data
+   ```
+   Nếu phân vùng gần đầy (> 85–90%), dọn sạch bằng `adb shell pm clear com.billlocket.app` và `adb uninstall com.billlocket.app` trước khi cài lại bản `benchmark`.
+3. **Luôn mở `MainActivity` tường minh qua `Perf.launchHome()`:** Vì bản `benchmark` đăng ký `PerfControlActivity` làm `LAUNCHER` thứ hai, hàm `startActivityAndWait()` không tham số của Macrobenchmark có thể mở nhầm `PerfControlActivity` khiến kiểm thử báo `Home list not shown`. Mọi benchmark mới và `BaselineProfileGenerator` đều phải khởi chạy tường minh `com.billlocket.app.MainActivity` qua `Perf.launchHome()`.
+4. **Cấu hình PowerShell khi tự động hóa:** Đặt `$ErrorActionPreference = 'Continue'` (như trong `tools/perf-run-macro.ps1`) thay vì `'Stop'` để các cảnh báo `stderr` của Gradle không làm ngắt script giữa chừng, và kiểm tra lỗi qua `$LASTEXITCODE`. Với tham số Gradle có dấu chấm (như `-Pkotlin.incremental=false`), luôn bọc trong ngoặc kép `"-Pkotlin.incremental=false"`.

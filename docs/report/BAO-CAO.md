@@ -26,6 +26,7 @@
 
 - [DANH MỤC HÌNH ẢNH](#danh-mục-hình-ảnh)
 - [DANH MỤC BẢNG BIỂU](#danh-mục-bảng-biểu)
+- [DANH MỤC ĐOẠN MÃ](#danh-mục-đoạn-mã)
 - [DANH MỤC TỪ VIẾT TẮT](#danh-mục-từ-viết-tắt)
 - [LỜI MỞ ĐẦU](#lời-mở-đầu)
   - [1. Tính cấp thiết của đề tài](#1-tính-cấp-thiết-của-đề-tài)
@@ -53,6 +54,7 @@
   - [3.5. Nhóm kỹ thuật 4: Tối ưu thời gian khởi động và đóng gói](#35-nhóm-kỹ-thuật-4-tối-ưu-thời-gian-khởi-động-và-đóng-gói)
   - [3.6. Điều chỉnh so với kế hoạch ban đầu](#36-điều-chỉnh-so-với-kế-hoạch-ban-đầu)
   - [3.7. Tổng hợp các kỹ thuật tối ưu](#37-tổng-hợp-các-kỹ-thuật-tối-ưu)
+  - [3.8. Sự cố trong quá trình thực hiện](#38-sự-cố-trong-quá-trình-thực-hiện)
 - [CHƯƠNG 4: THỰC NGHIỆM VÀ ĐÁNH GIÁ KẾT QUẢ](#chương-4-thực-nghiệm-và-đánh-giá-kết-quả)
   - [4.1. Môi trường thử nghiệm, bộ dữ liệu và công cụ đo](#41-môi-trường-thử-nghiệm-bộ-dữ-liệu-và-công-cụ-đo)
   - [4.2. Kết quả đo sơ bộ trên Emulator API 37](#42-kết-quả-đo-sơ-bộ-trên-emulator-api-37)
@@ -81,8 +83,13 @@
 - **Bảng 1.2.** Các điểm nghẽn hiệu năng đã xác định trong mã nguồn trước tối ưu
 - **Bảng 1.3.** Mục tiêu kỹ thuật (KPIs) và giả thuyết kiểm chứng
 - **Bảng 3.1.** Ánh xạ giữa bốn nhóm kỹ thuật báo cáo và mã hạng mục trong kế hoạch đo ban đầu
-- **Bảng 3.2.** Các điều chỉnh và kỹ thuật bổ sung so với kế hoạch ban đầu
-- **Bảng 3.3.** Tóm tắt các kỹ thuật tối ưu triển khai trên BillLocket
+- **Bảng 3.2.** Kế hoạch thực thi truy vấn (`EXPLAIN QUERY PLAN`) tiêu biểu trước và sau tối ưu
+- **Bảng 3.3.** Kết quả thí nghiệm N7 đánh giá chi phí subquery ảnh đại diện tại 10.000 và 50.000 giao dịch
+- **Bảng 3.4.** Số lần phát lại `Flow` trước và sau `distinctUntilChanged` sau khi ghi dữ liệu không liên quan (S7)
+- **Bảng 3.5.** Kết quả phân tích Compose Compiler Reports cho module `app` (variant `debug`)
+- **Bảng 3.6.** Kích thước APK và số lượng tham chiếu DEX trước và sau R8 + Resource Shrinking (S9)
+- **Bảng 3.7.** Các điều chỉnh và phát hiện kỹ thuật so với kế hoạch ban đầu
+- **Bảng 3.8.** Tóm tắt các kỹ thuật tối ưu triển khai trên BillLocket
 - **Bảng 4.1.** Thông số môi trường và thiết bị thử nghiệm
 - **Bảng 4.2.** Cấu trúc ba bộ dữ liệu thử nghiệm D1, D2, D3
 - **Bảng 4.3.** Danh sách kịch bản đo hiệu năng S1–S9
@@ -91,6 +98,23 @@
 - **Bảng 4.6.** Kết quả Macrobenchmark trạng thái baseline trên Emulator API 37 theo quy mô D1–D3
 - **Bảng 4.7.** Bảng A — Đối sánh trước/sau theo mức dữ liệu D1–D3 trên thiết bị thật (trung vị)
 - **Bảng 4.8.** Bảng B — Đóng góp lũy tiến của từng kỹ thuật tối ưu tại D2 trên thiết bị thật
+
+---
+
+## DANH MỤC ĐOẠN MÃ
+
+- **Đoạn mã 3.1:** Cơ chế chuyển mạch `PerfFlags`, gắn nhãn `PerfTrace` và `Perf.launchHome()`
+- **Đoạn mã 3.2:** Xây dựng truy vấn SQL có Keyset và chọn chỉ mục trong `TransactionPageQuery.kt`
+- **Đoạn mã 3.3:** `TransactionPagingSource` Keyset và `Pager` trong `TransactionSearchViewModel.kt`
+- **Đoạn mã 3.4:** Chuẩn hóa tiếng Việt không dấu và `MIGRATION_1_2` trong `SearchText.kt` và `BillLocketDatabase.kt`
+- **Đoạn mã 3.5:** Trigger `MAX(rowid)` và truy vấn `LIMIT` cho Widget (H4/H5) trong `Daos.kt` và `TransactionRepositoryImpl.kt`
+- **Đoạn mã 3.6:** Truy vấn ảnh bản đồ chuyên dụng và cache tên danh mục (H7) trong `Daos.kt` và `TransactionRepositoryImpl.kt`
+- **Đoạn mã 3.7:** Đẩy tổng hợp lịch tháng xuống SQL và lọc phát lại bằng `distinctUntilChanged` trong `Daos.kt` và `TransactionRepositoryImpl.kt`
+- **Đoạn mã 3.8:** Bộ đếm phát lại `Flow` (`PerfCounters.kt`) cho kịch bản S7
+- **Đoạn mã 3.9:** Tránh tạo thực thể mới và truyền trạng thái hẹp trong `HomeExperience.kt`
+- **Đoạn mã 3.10:** Khởi tạo trì hoãn `AndroidPortableBackup` bằng `dagger.Lazy` trong `MainApplication.kt` và `AndroidPortableBackup.kt`
+- **Đoạn mã 3.11:** Cấu hình R8 với `-PperfNoMinify` (`app/build.gradle.kts`) và luật giữ chính (`app/proguard-rules.pro`)
+- **Đoạn mã 3.12:** Hành trình sinh Baseline Profile trong `BaselineProfileGenerator.kt`
 
 ---
 
@@ -195,12 +219,12 @@ Cơ sở dữ liệu `billlocket.db` gồm tám bảng: `accounts`, `categories`
 | Giao diện | Jetpack Compose (BOM `2023.08.00`), Material 3 (`1.3.2`) |
 | Kiến trúc UI | Single Activity, Navigation Compose `2.7.3`, MVVM/UDF |
 | Bất đồng bộ | Kotlin Coroutines, `Flow`, `StateFlow` |
-| Cơ sở dữ liệu | Room `2.7.1`, KSP `2.0.0-1.0.23`, SQLite |
+| Cơ sở dữ liệu & Phân trang | Room `2.7.1`, KSP, SQLite, Paging `3.3.6` |
 | Dependency Injection | Dagger Hilt `2.51.1` |
 | Xử lý ảnh & Camera | CameraX `1.4.2`, Coil 3 (`3.0.4`), ExifInterface `1.3.7` |
 | Bản đồ & AI cục bộ | Google Maps Compose `6.1.2`, ML Kit Image Labeling `17.0.9` |
 | Widget & Tác vụ nền | Jetpack Glance `1.1.1`, WorkManager `2.10.2` |
-| Đo lường hiệu năng | Macrobenchmark `1.5.0`, UIAutomator `2.3.0`, Tracing `1.2.0` |
+| Đo lường & Biên dịch ART | Macrobenchmark `1.5.0`, Baseline Profile plugin `1.4.1`, ProfileInstaller `1.4.1`, UIAutomator `2.3.0`, Tracing `1.2.0` |
 | Công cụ build | Gradle `8.11.1`, AGP `8.9.0`, JDK 17, `minSdk 26` / `targetSdk 35` |
 
 *Bảng 1.1. Công nghệ cốt lõi của ứng dụng BillLocket*
@@ -383,7 +407,7 @@ Room hiện thực truy vấn phản ứng (`Flow<T>`) bằng cơ chế `Invalid
 
 Trình biên dịch Compose phân tích từng kiểu tham số của hàm `@Composable` để gán nhãn *stable* hoặc *unstable*. Một kiểu được coi là **ổn định (stable)** khi thỏa mãn: kết quả `equals()` giữa hai thực thể luôn nhất quán; khi thuộc tính công khai thay đổi thì Composition được thông báo; và mọi thuộc tính công khai của nó đều ổn định.
 
-Các kiểu nguyên thủy, `String`, hàm lambda không nắm giữ tham chiếu bất ổn và các lớp bất biến được chú thích `@Immutable` (hoặc `@Stable`) là ổn định. Ngược lại, các giao diện tập hợp chuẩn của Kotlin như `List<T>`, `Set<T>`, `Map<K, V>` bị trình biên dịch Compose (ở phiên bản trước chế độ *Strong Skipping Mode* mặc định) coi là **không ổn định** vì có thể trỏ tới một thực thể khả biến (`MutableList`). Khi một composable nhận tham số không ổn định, Compose không thể chắc chắn dữ liệu chưa đổi nên buộc phải chạy lại composable đó trong mỗi lần cha tái cấu trúc (*non-skippable*). Việc bọc danh sách bằng lớp bất biến (`@Immutable`), ổn định hóa đối tượng trạng thái và tránh tạo lambda mới không cần thiết giúp Compose bỏ qua những nhánh giao diện không đổi.
+Các kiểu nguyên thủy, `String`, hàm lambda không nắm giữ tham chiếu bất ổn và các lớp bất biến được chú thích `@Immutable` (hoặc `@Stable`) là ổn định. Ngược lại, các giao diện tập hợp chuẩn của Kotlin như `List<T>`, `Set<T>`, `Map<K, V>` theo mặc định trước đây bị coi là **không ổn định** vì có thể trỏ tới thực thể khả biến (`MutableList`), khiến composable nhận chúng trở thành *non-skippable*. Tuy nhiên, từ trình biên dịch Compose tích hợp trong Kotlin `2.0.20+`, chế độ **Strong Skipping Mode** được bật mặc định: mọi hàm *restartable* đều trở thành *skippable*, trong đó tham số ổn định được so sánh bằng `equals()` còn tham số không ổn định được so sánh theo tham chiếu đối tượng (`===`). Dưới Strong Skipping, việc ngăn tái cấu trúc dư thừa tập trung vào việc tránh tạo thực thể mới cho tham số trong mỗi lần recompose (bằng `remember`) và tránh truyền cả đối tượng trạng thái lớn xuống các thành phần con chỉ cần một phần dữ liệu.
 
 ### 2.6. Chu trình khởi động Android, JIT/AOT, R8 và Baseline Profile
 
@@ -411,41 +435,36 @@ Ba đòn bẩy chính để rút ngắn công thức (2.12) gồm:
 
 ## CHƯƠNG 3: THIẾT KẾ VÀ TRIỂN KHAI CÁC GIẢI PHÁP TỐI ƯU TRÊN BILLLOCKET
 
-Mỗi kỹ thuật dưới đây được trình bày theo trình tự thống nhất: **Vấn đề → Giải pháp trong mã nguồn → Hiệu quả**. Các phần đã hoàn thiện trong mã nguồn trích dẫn trực tiếp đoạn mã thực tế từ repository; các hạng mục đang được tích hợp song song được đánh dấu rõ để cập nhật bổ sung sau khi hợp nhất.
+Mỗi kỹ thuật dưới đây được trình bày theo trình tự thống nhất: **Vấn đề → Giải pháp trong mã nguồn → Hiệu quả**. Các đoạn mã được trích rút gọn trực tiếp từ mã nguồn đã hợp nhất kèm tên tệp; số liệu đối sánh Macrobenchmark toàn luồng trước/sau và đóng góp lũy tiến được tổng hợp ở Chương 4.
 
-Để thống nhất giữa kế hoạch đo ban đầu (`docs/21-PERFORMANCE-MEASUREMENT-PLAN.md`) và bốn nhóm kỹ thuật theo đề tài, Bảng 3.1 ánh xạ rõ các mã cũ (`O1`–`O6`) sang bốn nhóm kỹ thuật của báo cáo.
+Để thống nhất giữa kế hoạch đo ban đầu (`docs/21-PERFORMANCE-MEASUREMENT-PLAN.md`) và bốn nhóm kỹ thuật theo đề tài, Bảng 3.1 ánh xạ các mã cũ (`O1`–`O6`) sang bốn nhóm kỹ thuật của báo cáo.
 
 | Nhóm kỹ thuật trong báo cáo | Mã trong kế hoạch 21 / mã nguồn | Nội dung chính |
 | --- | --- | --- |
-| Nhóm 1: Phân trang Paging 3 + Keyset | `O1` (SQL + Keyset), `O5` (Paging 3) | Viết lại `page()` bằng SQL + Keyset; tích hợp Paging 3 với `PagingSource` Keyset cho màn Tìm kiếm |
-| Nhóm 2: Tối ưu truy vấn SQLite | `O2` (commit ghi `O3`: FTS4), một phần `O3`/`O4` (Widget, Map), N7 | Index, FTS4 + chuẩn hóa bỏ dấu tiếng Việt, `CROSS JOIN` + `+deleted_at`, đánh giá bảng ảnh đại diện, `EXPLAIN QUERY PLAN` |
-| Nhóm 3: Giảm phát lại Flow & ổn định Compose | `O4` (Calendar SQL + `distinctUntilChanged`), phần còn lại `O3`, N4 | Tổng hợp SQL cho lịch tháng, lọc trùng `Flow`, bộ đếm phát lại, tối ưu `observeWidgetPhoto`/`observeMapPhotos`, `@Immutable` Compose |
-| Nhóm 4: Tối ưu khởi động & đóng gói | `O6`, N3 | Bật R8, tạo Baseline Profile, khởi tạo trì hoãn `AndroidPortableBackup` |
+| Nhóm 1: Phân trang Paging 3 + Keyset | `O1` (SQL + Keyset), `O5` (Paging 3) | Viết lại `page()` bằng SQL + Keyset; tích hợp Paging `3.3.6` với `TransactionPagingSource` Keyset cho màn Tìm kiếm |
+| Nhóm 2: Tối ưu truy vấn SQLite | `O2` (commit ghi `O3`: FTS4), `O3`/`O4` (Widget H4/H5, Map H7), N7 | Index, FTS4 + bỏ dấu tiếng Việt, `CROSS JOIN` + `+deleted_at`, trigger `MAX(rowid)`, `EXPLAIN QUERY PLAN` và đánh giá bảng ảnh đại diện |
+| Nhóm 3: Giảm phát lại Flow & ổn định Compose | `O4` (Calendar SQL + `distinctUntilChanged`), S7 (`PerfCounters`), N4 | Tổng hợp SQL lịch tháng, lọc trùng 4 `Flow`, bộ đếm `PerfCounters`, đánh giá Strong Skipping và tối ưu `HomeExperience` |
+| Nhóm 4: Tối ưu khởi động & đóng gói | `O6`, N3 | Khởi tạo trì hoãn `AndroidPortableBackup` (`dagger.Lazy`), bật R8 + `-PperfNoMinify`, tích hợp Baseline Profile (`1.4.1`) |
 
 *Bảng 3.1. Ánh xạ giữa bốn nhóm kỹ thuật báo cáo và mã hạng mục trong kế hoạch đo ban đầu*
 
 ### 3.1. Hạ tầng đo lường và cơ chế tách đóng góp bằng `PerfFlags`
 
-- **Vấn đề:** Nếu chỉ so sánh giữa hai bản build ở hai commit cách xa nhau, khó tách bạch mức đóng góp của từng kỹ thuật tối ưu khi đo trên cùng thiết bị và cùng tập dữ liệu. Ngoài ra, đo trên build `debug` sẽ bị sai lệch nặng do mã Compose debug không được tối ưu.
+- **Vấn đề:** Nếu chỉ so sánh giữa hai bản build ở hai commit cách xa nhau, khó tách bạch mức đóng góp của từng kỹ thuật tối ưu trên cùng thiết bị và cùng tập dữ liệu. Ngoài ra, đo trên build `debug` bị sai lệch nặng do mã Compose debug không được tối ưu; còn trên bản `benchmark`, việc khai báo `PerfControlActivity` là một `LAUNCHER` thứ hai từng khiến `startActivityAndWait()` của Macrobenchmark mở nhầm màn điều khiển thay vì `MainActivity`.
 - **Giải pháp trong mã nguồn:**
-  - Tạo build type `benchmark` trong `app/build.gradle.kts` kế thừa từ `release`, ký bằng debug key, `isDebuggable = false` và khai báo `<profileable android:shell="true" />` trong `app/src/benchmark/AndroidManifest.xml`.
-  - Xây dựng `PerfFlags` (`app/src/main/java/com/billlocket/app/perf/PerfFlags.kt`) lưu các cờ bật/tắt độc lập (`optimizedQueries`, `ftsSearch`, `sqlAggregation`) trong `SharedPreferences`. Trong bản `release` sản phẩm, mọi cờ luôn mặc định `true` và không có giao diện thay đổi; trong bản `benchmark`, `PerfControlActivity` cho phép bật/tắt bằng giao diện hoặc qua lệnh `adb shell am start` để tự động hóa đo lường (Đoạn mã 3.1, Hình 3.1).
-  - Bọc các hàm repository trọng yếu bằng `PerfTrace` (`androidx.tracing.traceAsync` cho hàm `suspend` có thể đổi luồng và `trace` cho đoạn xử lý CPU trên một luồng) và gắn `ReportDrawnWhen { !state.isLoading }` trong `HomeExperience.kt` để `StartupTimingMetric` đo được TTFD.
+  - Tạo build type `benchmark` trong `app/build.gradle.kts` kế thừa từ `release` (ký bằng debug key, `isDebuggable = false`, `<profileable android:shell="true" />` trong `app/src/benchmark/AndroidManifest.xml`), bổ sung thuộc tính Gradle `-PperfNoMinify=true` để có thể build không R8 nhằm tách riêng đóng góp của R8 trên cùng mã nguồn.
+  - Xây dựng `PerfFlags` (`app/src/main/java/com/billlocket/app/perf/PerfFlags.kt`) quản lý năm cờ độc lập (`optimizedQueries`, `ftsSearch`, `sqlAggregation`, `pagingSearch`, `deferredStartup`) trong `SharedPreferences`. Bản `release` luôn giữ mọi cờ ở `true`; bản `benchmark` cung cấp `PerfControlActivity` cho phép chuyển cờ qua giao diện hoặc lệnh `adb shell am start` (Hình 3.1).
+  - Bọc các đoạn thực thi trọng yếu bằng `PerfTrace` (`perf.app.onCreate`, `perf.page`, `perf.page.process`, `perf.calendar.process`, `perf.map.process`, `perf.widgetPhoto.process`, `perf.widgetCandidates`, `perf.period`), gắn `ReportDrawnWhen { !state.isLoading }` trong `HomeExperience.kt` để đo TTFD, và thêm `Perf.launchHome()` trong `macrobenchmark/.../Perf.kt` mở tường minh `MainActivity` (Đoạn mã 3.1).
 
-*Đoạn mã 3.1: Cơ chế chuyển mạch `PerfFlags` và gắn nhãn trace `PerfTrace` (rút gọn từ `PerfFlags.kt` và `PerfTrace.kt`)*
+*Đoạn mã 3.1: Cơ chế chuyển mạch `PerfFlags`, gắn nhãn `PerfTrace` và `Perf.launchHome()` (rút gọn từ `PerfFlags.kt`, `PerfTrace.kt` và `Perf.kt`)*
 ```kotlin
 // app/src/main/java/com/billlocket/app/perf/PerfFlags.kt
 object PerfFlags {
     @Volatile var optimizedQueries: Boolean = true; private set // O1: SQL + keyset
     @Volatile var ftsSearch: Boolean = true; private set        // FTS4 bỏ dấu
-    @Volatile var sqlAggregation: Boolean = true; private set   // O4: Calendar & widget SQL
-
-    val modeLabel: String
-        get() = when {
-            !optimizedQueries -> "CŨ"
-            ftsSearch -> "SQL+FTS"
-            else -> "SQL"
-        }
+    @Volatile var sqlAggregation: Boolean = true; private set   // H4/H5/H6/H7 + distinctUntilChanged
+    @Volatile var pagingSearch: Boolean = true; private set     // Paging 3 keyset cho Search
+    @Volatile var deferredStartup: Boolean = true; private set  // Trì hoãn AndroidPortableBackup
 }
 
 // app/src/main/java/com/billlocket/app/perf/PerfTrace.kt
@@ -454,7 +473,12 @@ object PerfTrace {
     suspend inline fun <T> suspending(name: String, crossinline block: suspend () -> T): T =
         traceAsync(name, cookies.incrementAndGet()) { block() }
     inline fun <T> blocking(name: String, crossinline block: () -> T): T = trace(name) { block() }
+    const val APP_ON_CREATE = "perf.app.onCreate"
 }
+
+// macrobenchmark/src/main/java/com/billlocket/macrobenchmark/Perf.kt
+fun MacrobenchmarkScope.launchHome() =
+    startActivityAndWait(Intent(Intent.ACTION_MAIN).setClassName(PACKAGE, "$PACKAGE.MainActivity"))
 ```
 
 <div align="center">
@@ -463,7 +487,7 @@ object PerfTrace {
 
 *Hình 3.1. Màn hình điều khiển bật/tắt kỹ thuật tối ưu (`PerfControlActivity`) và nhật ký thời gian thực thi*
 
-- **Hiệu quả:** Cho phép thực hiện phép đo công bằng trên **cùng một tệp APK và cùng một cơ sở dữ liệu đã nạp**, đồng thời tách riêng đóng góp của từng kỹ thuật (O1, FTS4, tổng hợp SQL) mà không bị nhiễu bởi sai khác môi trường.
+- **Hiệu quả:** Cho phép thực hiện phép đo công bằng trên **cùng một tệp APK và cùng cơ sở dữ liệu đã nạp**, tách riêng đóng góp của từng kỹ thuật (O1, FTS4, tổng hợp SQL + Flow, Paging 3, khởi tạo trì hoãn, R8 và Baseline Profile) và đảm bảo mọi kịch bản Macrobenchmark luôn khởi chạy đúng `MainActivity`.
 
 ---
 
@@ -526,17 +550,50 @@ internal object TransactionPageQuery {
 
 *Hình 3.2. Màn hình Tìm kiếm hiển thị kết quả tại D3 (50.000 giao dịch) sau khi tối ưu truy vấn SQL*
 
-- **Hiệu quả:** Trên bộ đo S8 (Emulator API 37), thời gian `repo.page(all, 50)` tại D3 (50.000 giao dịch) giảm từ **5.120,86 ms** xuống **8,47 ms** (giảm 99,8%, nhanh gấp ~605 lần), và gần như không đổi khi dữ liệu tăng từ 1.000 đến 50.000 bản ghi (8,82 ms → 7,13 ms → 8,47 ms). Màn hình Tìm kiếm hiển thị kết quả tức thì thay vì kẹt tải hơn 7 giây (Hình 3.2).
+- **Hiệu quả:** Trên bộ đo S8 (Emulator API 37), thời gian `repo.page(all, 50)` tại D3 (50.000 giao dịch) giảm từ **5.120,86 ms** xuống **8,47 ms** (giảm 99,8%, nhanh gấp ~605 lần), gần như không đổi khi dữ liệu tăng từ 1.000 lên 50.000 bản ghi (8,82 ms → 7,13 ms → 8,47 ms). Màn hình Tìm kiếm hiển thị kết quả tức thì thay vì kẹt tải hơn 7 giây (Hình 3.2).
 
 #### 3.2.2. Tích hợp Paging 3 với `PagingSource` Keyset tự viết cho màn Tìm kiếm
 
-- **Vấn đề:** Sau khi tối ưu SQL cho `page()`, màn hình Tìm kiếm (`TransactionSearchViewModel.kt`) vẫn chỉ gọi một lần `PageRequest(limit = PageRequest.MAX_LIMIT)` (cắt cứng tối đa 200 dòng, người dùng không thể cuộn xem tiếp các giao dịch cũ hơn khi có hàng nghìn kết quả khớp). Trong khi đó, màn Home thực tế chỉ hiển thị giao dịch của một ngày được chọn nên không cần phân trang dài. Ngoài ra, `PagingSource` do Room sinh tự động sử dụng `LIMIT ... OFFSET ...`, sẽ làm mất lợi ích $O(\log N + k)$ của Keyset khi cuộn sâu.
-- **Giải pháp dự kiến trong mã nguồn:**
-  - Bổ sung thư viện `androidx.paging:paging-runtime` và `androidx.paging:paging-compose`.
-  - Xây dựng `PagingSource<PageCursor, TransactionSummary>` tự viết gọi trực tiếp `TransactionRepository.page(filter, PageRequest(limit, before = params.key))`, truyền `page.next?.before` làm `nextKey` để giữ hoàn toàn cơ chế Keyset Pagination (không dùng `OFFSET`).
-  - Nối `Pager` + `cachedIn(viewModelScope)` vào `TransactionSearchViewModel` và hiển thị bằng `collectAsLazyPagingItems()` trong `TransactionSearchScreen`, có cấu hình `pageSize`, `prefetchDistance` và `maxSize` để giới hạn số phần tử giữ trong bộ nhớ.
-  <!-- TODO lead: cập nhật theo code + log worker W2 (paging) sau khi merge, bổ sung Đoạn mã 3.x trích từ PagingSource và TransactionSearchViewModel -->
-- **Hiệu quả dự kiến:** Cho phép cuộn không giới hạn qua toàn bộ tập kết quả tìm kiếm (vượt trần 200 dòng) với chi phí truy vấn mỗi trang $O(\log N + k)$ và mức chiếm dụng Java heap ổn định không phụ thuộc tổng số giao dịch $N$. <!-- TODO lead: cập nhật số liệu thực tế từ đo S3/heap sau khi tích hợp W2 -->
+- **Vấn đề:** Sau khi tối ưu SQL cho `page()`, màn hình Tìm kiếm (`TransactionSearchViewModel.kt`) vẫn gọi một lần `PageRequest(limit = PageRequest.MAX_LIMIT)` cắt cứng tối đa 200 dòng, khiến người dùng không thể cuộn xem các giao dịch cũ hơn khi tập kết quả lớn. Trong khi đó, màn Home chỉ hiển thị giao dịch của một ngày đang chọn nên không cần phân trang dài. Nếu dùng `PagingSource` mặc định do Room sinh ra, SQLite sẽ truy vấn bằng `LIMIT ... OFFSET ...`, làm mất độ phức tạp $O(\log N + k)$ của Keyset khi cuộn sâu. Ngoài ra, Paging `3.4+` kéo theo `compose.runtime 1.10.0`, đè Compose BOM `2023.08.00` của dự án.
+- **Giải pháp trong mã nguồn:**
+  - Chọn **Paging `3.3.6`** (`androidx-paging-runtime`, `androidx-paging-compose`, `androidx-paging-testing`), phiên bản ổn định cuối dòng 3.3 khớp đúng Compose `1.5.0` trong BOM `2023.08.00`.
+  - Viết `TransactionPagingSource` (`app/src/main/java/com/billlocket/app/feature/transaction/search/TransactionPagingSource.kt`) kế thừa `PagingSource<PageCursor, TransactionSummary>` đặt ở tầng `feature` (giữ lớp `domain` thuần Kotlin, chỉ phụ thuộc interface `TransactionRepository`). Hàm `load()` gọi `repository.page(filter, PageRequest(loadSize.coerceIn(1, 200), params.key))`, đặt `prevKey = null` và `nextKey = result.value.next?.before`. Hàm `getRefreshKey()` trả `null` vì con trỏ keyset chỉ đi tiếp về phía bản ghi cũ hơn (khởi động lại giữa danh sách sẽ mất các dòng phía trên).
+  - Trong `TransactionSearchViewModel.kt`, nối `requests.flatMapLatest` với `Pager(PagingConfig(pageSize = 50, enablePlaceholders = false))` (giữ debounce 250 ms khi gõ chữ, tải ngay khi đổi chip lọc) và `.cachedIn(viewModelScope)`, điều khiển bật/tắt qua `PerfFlags.pagingSearch` (`--ez paging`) (Đoạn mã 3.3). Trong `TransactionSearchScreen.kt`, hiển thị bằng `collectAsLazyPagingItems()`, khóa phần tử `itemKey { it.id.value }`, bổ sung trạng thái tải trang nối tiếp (`search_append_loading`) và nút thử lại khi lỗi.
+
+*Đoạn mã 3.3: `TransactionPagingSource` Keyset và `Pager` trong `TransactionSearchViewModel.kt` (rút gọn)*
+```kotlin
+// app/src/main/java/com/billlocket/app/feature/transaction/search/TransactionPagingSource.kt
+class TransactionPagingSource(
+    private val repository: TransactionRepository,
+    private val filter: TransactionFilter,
+) : PagingSource<PageCursor, TransactionSummary>() {
+    override suspend fun load(params: LoadParams<PageCursor>): LoadResult<PageCursor, TransactionSummary> {
+        if (params is LoadParams.Prepend) return LoadResult.Page(emptyList(), prevKey = null, nextKey = null)
+        val request = PageRequest(params.loadSize.coerceIn(1, PageRequest.MAX_LIMIT), params.key)
+        return when (val result = repository.page(filter, request)) {
+            is Outcome.Success -> LoadResult.Page(result.value.items, prevKey = null, nextKey = result.value.next?.before)
+            is Outcome.Failure -> LoadResult.Error(PageLoadException(result.reason))
+        }
+    }
+    override fun getRefreshKey(state: PagingState<PageCursor, TransactionSummary>): PageCursor? = null
+}
+
+// app/src/main/java/com/billlocket/app/feature/transaction/search/TransactionSearchViewModel.kt
+val results: Flow<PagingData<TransactionSummary>> =
+    if (!pagingEnabled) emptyFlow()
+    else requests.flatMapLatest { request ->
+        flow {
+            if (request.debounce) delay(SEARCH_DEBOUNCE_MS)
+            emitAll(
+                Pager(PagingConfig(pageSize = PAGE_SIZE, enablePlaceholders = false)) {
+                    TransactionPagingSource(transactions, request.filter)
+                }.flow,
+            )
+        }
+    }.cachedIn(viewModelScope)
+```
+
+- **Hiệu quả:** Bỏ hoàn toàn giới hạn 200 dòng trên màn Tìm kiếm; 7/7 kiểm thử đơn vị trong `TransactionPagingSourceTest` (gồm trường hợp 437 dòng cắt qua nhiều mốc thời gian trùng `occurred_at`) đều đạt. Kết quả đo `SearchPagingTimingTest` trên emulator API 34 (`docs/assets/perf/final-emulator-api34/search-paging-timing.txt`, tải liên tiếp 40 trang × 50 dòng = 2.000 dòng) xác nhận thời gian mỗi trang giữ phẳng theo độ sâu (10k: trang 1 = 46,6 ms, trang 40 = 25,7 ms; 50k: trang 1 = 33,1 ms, trang 40 = 20,2 ms; tìm từ khóa `"cafe"` ở 50k: 43,9 ms → 34,0 ms), không xuất hiện hiện tượng chậm dần như `OFFSET` và mức chênh lệch heap dao động quanh 0 nhờ GC. Hiệu quả trên luồng UI Macrobenchmark (S3/S4) được đối sánh ở Chương 4.
 
 ---
 
@@ -546,12 +603,12 @@ internal object TransactionPageQuery {
 
 - **Vấn đề:** Trước tối ưu, tìm kiếm ghi chú duyệt toàn bộ danh sách trong bộ nhớ bằng `String.contains(ignoreCase = true)` ($O(N)$). Khi chuyển sang SQL `LIKE '%q%'`, truy vấn không dùng được B-Tree nên khi tìm từ khóa hiếm hoặc không tồn tại vẫn phải quét toàn bảng (`repo.page(search-none, 200)[sql]` mất 42,19 ms ở D3), đồng thời `LIKE` mặc định của SQLite chỉ không phân biệt hoa/thường cho ASCII và không khớp giữa `"ca phe"` với `"Cà phê"`.
 - **Giải pháp trong mã nguồn:**
-  - Xây dựng tiện ích `SearchText` (`app/src/main/java/com/billlocket/app/data/local/SearchText.kt`) chuẩn hóa văn bản theo chuỗi: chuyển chữ thường, đổi `'đ' → 'd'`, phân tách chuẩn Unicode `NFD`, xóa dấu tổ hợp `\p{Mn}+`, thay ký tự phân cách bằng khoảng trắng (Đoạn mã 3.3).
+  - Xây dựng tiện ích `SearchText` (`app/src/main/java/com/billlocket/app/data/local/SearchText.kt`) chuẩn hóa văn bản theo chuỗi: chuyển chữ thường, đổi `'đ' → 'd'`, phân tách chuẩn Unicode `NFD`, xóa dấu tổ hợp `\p{Mn}+`, thay ký tự phân cách bằng khoảng trắng (Đoạn mã 3.4).
   - Văn bản gốc vẫn giữ nguyên trong `transactions.note`; chỉ bảng ảo `@Fts4(notIndexed = ["transaction_id"])` `transaction_search` lưu bản đã chuẩn hóa.
   - Hàm `SearchText.matchQuery()` tách truy vấn người dùng thành các token chuẩn hóa dạng tiền tố (`"ca* phe*"`), đưa vào câu truy vấn `t.id IN (SELECT transaction_id FROM transaction_search WHERE transaction_search MATCH ?)` trong `TransactionPageQuery.kt`. Do token chỉ gồm chữ thường và chữ số, truy vấn miễn nhiễm với lỗi cú pháp toán tử `MATCH`.
   - Bổ sung `MIGRATION_1_2` trong `BillLocketDatabase.kt` (nâng phiên bản schema từ 1 lên 2, không đổi cấu trúc bảng) gọi `SearchText.rebuildIndex(db)` để lập lại chỉ mục cho dữ liệu cũ; kiểm chứng tương thích bằng `SearchIndexMigrationTest` và `PageParityTest.ftsIgnoresCaseAndVietnameseDiacritics()`.
 
-*Đoạn mã 3.3: Chuẩn hóa tiếng Việt không dấu và `MIGRATION_1_2` (trích từ `SearchText.kt` và `BillLocketDatabase.kt`)*
+*Đoạn mã 3.4: Chuẩn hóa tiếng Việt không dấu và `MIGRATION_1_2` trong `SearchText.kt` và `BillLocketDatabase.kt`*
 ```kotlin
 // app/src/main/java/com/billlocket/app/data/local/SearchText.kt
 object SearchText {
@@ -579,52 +636,112 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 
 - **Hiệu quả:** Trên S8 tại D3 (50.000 giao dịch), truy vấn tìm kiếm từ khóa không tồn tại (`search-none`) giảm từ **5.135,65 ms** (bản cũ) và **42,19 ms** (`LIKE`) xuống còn **7,19 ms** với FTS4 (giảm 83,0% so với `LIKE`, giảm 99,9% so với bản cũ); từ khóa hiếm (`"netflix"`) giảm từ **18,43 ms** xuống **15,31 ms**. Quan trọng hơn, người dùng gõ `"ca phe"`, `"do xang"`, `"TIỀN NHÀ"` đều tìm chính xác các bản ghi tiếng Việt có dấu tương ứng.
 
-#### 3.3.2. Tối ưu kế hoạch kết bảng cho truy vấn Widget và Bản đồ
+#### 3.3.2. Tối ưu kế hoạch kết bảng cho truy vấn Widget (H4, H5) và Bản đồ (H7)
 
 - **Vấn đề:**
-  1. Trong `ProjectionDao.widgetCandidates(limit)`, truy vấn `JOIN` giữa `transactions`, `transaction_images` và `categories` khiến bộ tối ưu SQLite kết toàn bộ bảng ảnh rồi dựng `TEMP B-TREE` để sắp xếp theo `occurred_at DESC` trước khi cắt `LIMIT 15` (tốn 95,16 ms ở D3).
-  2. Trong `WidgetCommon.kt`, nhánh dự phòng khi không có ảnh gọi `observeCalendarRange(0L, todayEpochDay).first()`, nạp toàn bộ giao dịch từ năm 1970 đến hiện tại chỉ để lấy giao dịch đầu tiên (tốn 4.133,20 ms ở D3).
-  3. Trong `TransactionRepositoryImpl.kt`, hàm `observeWidgetPhoto()` (H4), `widgetPhotoCandidates()` (H5) vẫn gọi `observeActive()` / `listActive()`, và `observeMapPhotos()` (H7) vẫn nạp không giới hạn khoảng ngày kèm gọi lại `categoryDao.listAll()` mỗi lần phát.
+  1. Trong `ProjectionDao.widgetCandidates(limit)`, truy vấn `JOIN` giữa `transactions`, `transaction_images` và `categories` khiến bộ tối ưu SQLite duyệt qua toàn bộ bảng rồi dựng `TEMP B-TREE FOR ORDER BY` trước khi cắt `LIMIT 15` (95,16 ms ở D3). Nhánh dự phòng khi không có ảnh (`WidgetCommon.kt`) gọi `observeCalendarRange(0L, todayEpochDay).first()` nạp toàn bộ bảng từ năm 1970 (4.133,20 ms ở D3).
+  2. Trong `TransactionRepositoryImpl.kt`, `observeWidgetPhoto()` (H4) quan sát `observeActive()` (toàn bộ bảng kèm ảnh) và gọi `categoryDao.listAll()` mỗi lần phát chỉ để lấy 1 ảnh mới nhất; `widgetPhotoCandidates(limit)` (H5) gọi `transactionDao.listActive()` chỉ để tra `categoryId` (4.268,72 ms ở D3).
+  3. Hàm `observeMapPhotos()` (H7) dùng mốc giả $\pm 1$ triệu năm khi không có khoảng ngày (`-365_243_219_162L .. 365_241_780_471L`), nạp cả những giao dịch không có ảnh/tọa độ và gọi lại `categoryDao.listAll()` ở mỗi lần phát.
 - **Giải pháp trong mã nguồn:**
-  - **Phần đã hoàn thành (`Daos.kt` và `WidgetCommon.kt`):** Viết `ProjectionDao.widgetCandidatesFast(limit)` sử dụng `CROSS JOIN` để cố định thứ tự kết từ `transactions` sang `transaction_images` cùng `+t.deleted_at IS NULL`, giúp SQLite duyệt ngược `index_transactions_occurred_at_id` và dừng ngay sau `limit` ảnh (Đoạn mã 3.4). Đồng thời thêm `TransactionDao.latestActiveAtOrBefore(nowEpochMillis)` lấy đúng `LIMIT 1` bản ghi cho nhánh dự phòng của widget, bật/tắt qua `PerfFlags.sqlAggregation` và kiểm chứng khớp dữ liệu bằng `CalendarFlowTest.widgetQueriesMatchLegacy()`.
+  - **Widget (H4, H5 và `WidgetCommon.kt`):**
+    - Bổ sung `ProjectionDao.widgetCandidatesFast(limit)` và `TransactionDao.latestActiveAtOrBefore(nowEpochMillis)` sử dụng `CROSS JOIN` cùng `+t.deleted_at IS NULL` để cố định thứ tự kết bảng đi theo chỉ mục `index_transactions_occurred_at_id` và dừng ngay tại `LIMIT`.
+    - Cho `observeWidgetPhoto()` và `widgetPhotoCandidates()`, thêm bản chiếu gọn `WidgetPhotoRow` (có sẵn `category_id` và `category_name` để địa phương hóa mà không cần gọi `listActive()` hay `categoryDao.listAll()`), truy vấn `widgetPhotoCandidatesAtOrBefore(now, limit)` (bỏ `, i.id` thừa ở `ORDER BY` vì bảng `transaction_images` đã có `UNIQUE(transaction_id, position)`) và `widgetPhotoById(transactionId, now)` tra cứu khóa chính $O(1)$ cho giao dịch được ghim (Đoạn mã 3.5).
+    - Để giữ thời điểm `clock.nowEpochMillis()` luôn mới qua mỗi lần phát (nếu truyền cố định `:now` vào `@Query Flow` thì mọi giao dịch tạo sau thời điểm đăng ký sẽ có `occurred_at > now_cũ` và bị ẩn vĩnh viễn), nhóm thiết kế truy vấn kích hoạt siêu nhẹ `observeWidgetPhotoTrigger()` tính tổng `MAX(rowid)` trên 3 bảng (`transactions`, `transaction_images`, `categories` — chỉ 3 phép seek $O(\log N)$ để nhận sự kiện thay đổi từ Room `InvalidationTracker`), sau đó mới gọi truy vấn `LIMIT 1` với `now` hiện tại và lọc trùng bằng `distinctUntilChanged()`.
 
-*Đoạn mã 3.4: Tối ưu thứ tự kết bảng và truy vấn `LIMIT 1` cho Widget (trích từ `Daos.kt`)*
+*Đoạn mã 3.5: Trigger `MAX(rowid)` và truy vấn `LIMIT` cho Widget (H4/H5) trong `Daos.kt` và `TransactionRepositoryImpl.kt` (rút gọn)*
 ```kotlin
 // app/src/main/java/com/billlocket/app/data/local/dao/Daos.kt
 @Query("""
-    SELECT t.id AS transaction_id, i.id AS image_id, i.content_uri, t.occurred_at,
-      t.amount_minor, t.currency_code, c.name AS category_name
-    FROM transactions t CROSS JOIN transaction_images i ON i.transaction_id = t.id
-      JOIN categories c ON c.id = t.category_id
-    WHERE +t.deleted_at IS NULL
-    ORDER BY t.occurred_at DESC, t.id DESC, i.position, i.id
-    LIMIT :limit
+    SELECT COALESCE((SELECT MAX(rowid) FROM transactions), 0)
+      + COALESCE((SELECT MAX(rowid) FROM transaction_images), 0)
+      + COALESCE((SELECT MAX(rowid) FROM categories), 0)
 """)
-suspend fun widgetCandidatesFast(limit: Int): List<WidgetCandidate>
+fun observeWidgetPhotoTrigger(): Flow<Long>
 
 @Query("""
-    SELECT * FROM transactions t
+    SELECT t.id AS transaction_id, i.id AS image_id, i.content_uri, t.occurred_at,
+      t.amount_minor, t.currency_code, t.category_id, c.name AS category_name
+    FROM transactions t
+    CROSS JOIN transaction_images i ON i.transaction_id = t.id
+    CROSS JOIN categories c ON c.id = t.category_id
     WHERE +t.deleted_at IS NULL AND t.occurred_at <= :nowEpochMillis
-    ORDER BY t.occurred_at DESC, t.id DESC
-    LIMIT 1
+    ORDER BY t.occurred_at DESC, t.id DESC, i.position ASC
+    LIMIT :limit
 """)
-suspend fun latestActiveAtOrBefore(nowEpochMillis: Long): TransactionEntity?
+suspend fun widgetPhotoCandidatesAtOrBefore(nowEpochMillis: Long, limit: Int): List<WidgetPhotoRow>
+
+// app/src/main/java/com/billlocket/app/data/repository/TransactionRepositoryImpl.kt
+private fun observeWidgetPhotoSql(selection: WidgetSelection): Flow<WidgetPhoto?> =
+    transactionDao.observeWidgetPhotoTrigger()
+        .combine(financialNames.languageChanges) { _, _ ->
+            val now = clock.nowEpochMillis()
+            val row = if (selection.transactionId != null) {
+                transactionDao.widgetPhotoById(selection.transactionId.value, now)
+            } else {
+                transactionDao.widgetPhotoCandidatesAtOrBefore(now, 1).firstOrNull()
+            }
+            PerfTrace.blocking(PerfTrace.WIDGET_PHOTO_PROCESS) { row?.toWidgetPhoto(financialNames) }
+        }
+        .countEmissions(FlowMetric.WIDGET_PHOTO, distinct = true)
 ```
 
-  - **Phần đang triển khai (H4, H5, H7):** Thay `observeWidgetPhoto()` bằng truy vấn chuyên dụng có `LIMIT 1` và `distinctUntilChanged()`; bỏ lời gọi `listActive()` thừa trong `TransactionRepositoryImpl.widgetPhotoCandidates()`; thay `observeMapPhotos()` bằng truy vấn SQL chiếu trực tiếp các ảnh có tọa độ hợp lệ (kèm `category_id`, tận dụng chỉ mục `(latitude, longitude)` và lọc khoảng ngày/tài khoản/danh mục ngay trong SQL) kết hợp cache tên danh mục theo `languageChanges`.
-  <!-- TODO lead: cập nhật theo code + log worker W3 (flow-sql) sau khi merge -->
-- **Hiệu quả:** Với phần đã triển khai trên S8 tại D3 (50.000 giao dịch), `widget.candidates(15)` giảm từ **95,16 ms** xuống **0,50 ms** (giảm 99,5%, nhanh ~190 lần), còn `widget.latestFallback` giảm từ **4.133,20 ms** xuống **0,58 ms** (giảm 99,99%, nhanh > 7.100 lần). <!-- TODO lead: bổ sung số liệu H4, H5, H7 sau khi merge W3 -->
+  - **Bản đồ (H7):** Tách thành hai truy vấn trả về bản chiếu gọn `MapPhotoRow` (`observeMapPhotosInRange` khi có khoảng ngày và `observeMapPhotosAll` khi không có khoảng ngày — loại bỏ hoàn toàn mốc giả $\pm 1$ triệu năm), lọc `i.latitude IS NOT NULL` và các điều kiện `type`, `accountId`, `categoryId` ngay trong SQLite. Đồng thời thêm `observeCategoryNames()` ghép `categoryDao.observeAll()` với `financialNames.languageChanges` kèm `distinctUntilChanged()` để không còn gọi `categoryDao.listAll()` mỗi khi bảng `transactions` thay đổi (Đoạn mã 3.6). Toàn bộ H4, H5, H7 đều có nhánh cũ sau cờ `PerfFlags.sqlAggregation` và vượt qua kiểm thử tương đương `FlowEmissionTest`.
 
-#### 3.3.3. Đánh giá bảng ảnh đại diện tính sẵn và kiểm chứng bằng `EXPLAIN QUERY PLAN`
+*Đoạn mã 3.6: Truy vấn ảnh bản đồ chuyên dụng và cache tên danh mục (H7) trong `Daos.kt` và `TransactionRepositoryImpl.kt` (rút gọn)*
+```kotlin
+// app/src/main/java/com/billlocket/app/data/local/dao/Daos.kt
+@Query("""
+    SELECT i.id AS image_id, t.id AS transaction_id, i.content_uri, i.latitude, i.longitude,
+      i.accuracy_meters, i.place_name, i.location_source, i.location_confirmed_at,
+      t.amount_minor, t.currency_code, t.category_id, t.occurred_at, t.local_date_epoch_day, t.zone_id, t.note
+    FROM transaction_images i JOIN transactions t ON t.id = i.transaction_id
+    WHERE i.latitude IS NOT NULL AND t.deleted_at IS NULL
+      AND (:type IS NULL OR t.type = :type) AND (:accountId IS NULL OR t.account_id = :accountId)
+      AND (:categoryId IS NULL OR t.category_id = :categoryId)
+    ORDER BY t.occurred_at DESC, t.id DESC, i.position ASC, i.id ASC
+""")
+fun observeMapPhotosAll(type: String? = null, accountId: String? = null, categoryId: String? = null): Flow<List<MapPhotoRow>>
 
-- **Vấn đề:** Đề tài đặt yêu cầu đánh giá phương án lưu bảng/cột ảnh đại diện tính sẵn (*denormalized thumbnail*) so với việc truy vấn động ảnh đầu tiên của mỗi giao dịch, đồng thời cần bằng chứng định lượng từ `EXPLAIN QUERY PLAN` cho các truy vấn cốt lõi trước và sau tối ưu thay vì chỉ dựa trên nhận định định tính.
-- **Giải pháp và tiêu chí đánh giá:**
-  - Trong cấu trúc hiện tại (`Entities.kt`), bảng `transaction_images` đã có chỉ mục duy nhất `(transaction_id, position)`. Truy vấn con tương quan trong `TransactionPageQuery.kt`:
-    `SELECT i.content_uri FROM transaction_images i WHERE i.transaction_id = t.id ORDER BY i.position, i.id LIMIT 1`
-    chỉ chạy cho tối đa `limit + 1` dòng đã cắt (50–200 dòng) và thực hiện tra cứu trực tiếp trên B-Tree (`SEARCH i USING INDEX index_transaction_images_transaction_id_position`).
-  - Phương án *denormalized thumbnail* làm tăng chi phí duy trì tính nhất quán ở mọi thao tác thêm/sửa/xóa/sắp xếp lại thứ tự ảnh và yêu cầu migration bổ sung. Do đó, nhóm thiết lập thí nghiệm kiểm chứng trực tiếp bằng `EXPLAIN QUERY PLAN` và đo thời gian thực thi có/không có subquery ảnh đại diện để kết luận có cần bảng tính sẵn hay không.
-  <!-- TODO lead: cập nhật kết quả EXPLAIN QUERY PLAN (bảng so sánh EQP trước/sau) và kết luận thí nghiệm denormalized thumbnail từ worker W3 (flow-sql) -->
-- **Hiệu quả:** <!-- TODO lead: cập nhật kết luận định lượng từ output EQP và đo thực nghiệm của W3 -->
+// app/src/main/java/com/billlocket/app/data/repository/TransactionRepositoryImpl.kt
+private fun observeCategoryNames(): Flow<Map<String, String>> =
+    categoryDao.observeAll()
+        .combine(financialNames.languageChanges) { categories, _ ->
+            categories.associate { it.id to financialNames.categoryName(it.id, it.name) }
+        }
+        .distinctUntilChanged()
+```
+
+- **Hiệu quả:** Trên S8 tại D3 (50.000 giao dịch), `widget.candidates(15)` giảm từ **95,16 ms** xuống **0,50 ms** (giảm 99,5%, nhanh ~190 lần), `widget.latestFallback` giảm từ **4.133,20 ms** xuống **0,58 ms** (giảm 99,99%, nhanh > 7.100 lần). Toàn bộ 11/11 kiểm thử tích hợp gồm `FlowEmissionTest` (đối chứng tương đương H4/H5/H7 và kiểm tra phản ứng khi tạo giao dịch mới) đều đạt; hiệu quả đo toàn luồng S6/S7 được tổng hợp ở Chương 4.
+
+#### 3.3.3. Kiểm chứng `EXPLAIN QUERY PLAN` và đánh giá bảng ảnh đại diện tính sẵn (N7)
+
+- **Vấn đề:** Cần bằng chứng kế hoạch thực thi thực tế từ SQLite (`EXPLAIN QUERY PLAN`) cho các truy vấn cốt lõi trước/sau tối ưu thay vì suy đoán lý thuyết, đồng thời đánh giá thực nghiệm xem có cần tạo bảng/cột ảnh đại diện tính sẵn (*denormalized thumbnail*) hay không.
+- **Giải pháp và thực nghiệm kiểm chứng:** Xây dựng kiểm thử `QueryPlanTest` (`app/src/androidTest/java/com/billlocket/app/perf/QueryPlanTest.kt`) ghi toàn bộ kế hoạch thực thi EQP tại 10.000 giao dịch (`dumpExplainQueryPlans`) và đo so sánh thời gian truy vấn `transactionDao.pageRows(...)` có so với không có subquery ảnh đại diện tại 10.000 và 50.000 giao dịch (`benchmarkThumbnailSubqueryN7`). Toàn bộ kết quả thu trên Emulator API 34 lưu tại `docs/assets/perf/final-emulator-api34/explain-query-plan.txt` và `flow-emission-and-n7-timing.txt`.
+
+| Truy vấn | Kế hoạch thực thi (`EXPLAIN QUERY PLAN`) | Đánh giá |
+| --- | --- | --- |
+| `legacy_listActive` (trước O1) | `SEARCH transactions USING INDEX index_transactions_deleted_at_local_date_epoch_day (deleted_at=?)` → `USE TEMP B-TREE FOR ORDER BY` | Chọn nhầm index `deleted_at`, phải đọc toàn bộ bảng và dựng cây tạm để sắp xếp |
+| `page_new_all` & `page_new_all_keyset_p2` (sau O1) | `SCAN t USING INDEX index_transactions_occurred_at_id` + `CORRELATED SCALAR SUBQUERY 1`: `SEARCH i USING INDEX index_transaction_images_transaction_id_position (transaction_id=?)` | Đi đúng thứ tự `occurred_at DESC, id DESC`, dừng ngay sau `LIMIT`, **không còn `TEMP B-TREE`** |
+| `widget_old_candidates` (trước) | `SEARCH t USING INDEX index_transactions_deleted_at_local_date_epoch_day (deleted_at=?)` → `SEARCH c` → `SEARCH i` → `USE TEMP B-TREE FOR ORDER BY` | Kết và sắp xếp toàn bộ bảng ảnh trước khi `LIMIT` |
+| `widget_new_photo_latest` & `widget_new_photo_by_id` (sau) | Latest: `SEARCH t USING INDEX index_transactions_occurred_at_id (occurred_at<?)` + `RIGHT PART OF ORDER BY` (chỉ phần `position`). ById: `SEARCH t (id=?)` → `SEARCH i (transaction_id=?)` → `SEARCH c (id=?)` | Dừng sớm trên `occurred_at` hoặc tra cứu trực tiếp khóa chính $O(1)$ không sắp xếp |
+| `thumbnail_subquery` (đánh giá N7) | `SEARCH i USING INDEX index_transaction_images_transaction_id_position (transaction_id=?)` | Tra cứu trực tiếp B-Tree duy nhất cho tối đa `limit + 1` dòng đã cắt |
+
+*Bảng 3.2. Kế hoạch thực thi truy vấn (`EXPLAIN QUERY PLAN`) tiêu biểu trước và sau tối ưu (nguồn: `docs/assets/perf/final-emulator-api34/explain-query-plan.txt`)*
+
+| Quy mô ($N$) | Kịch bản `pageRows` | Có subquery ảnh (Med / P90, ms) | Không subquery ảnh (Med / P90, ms) | Chênh lệch (`delta_ms`) | Tỷ lệ phụ trội |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 10.000 | `page(all, 50)` | 7,00 / 9,15 | 7,19 / 7,80 | −0,19 | −2,7% |
+| 10.000 | `page(all, 200)` | 17,32 / 20,80 | 14,84 / 19,71 | +2,48 | +14,3% |
+| 10.000 | `page(search_fts, 200)` | 19,34 / 21,91 | 17,60 / 23,53 | +1,75 | +9,0% |
+| 10.000 | `page(month, 200)` | 12,84 / 14,98 | 14,42 / 17,17 | −1,58 | −12,3% |
+| 50.000 | `page(all, 50)` | 9,40 / 10,81 | 7,04 / 7,99 | **+2,36** | +25,1% |
+| 50.000 | `page(all, 200)` | 16,01 / 18,03 | 14,34 / 15,24 | **+1,67** | +10,4% |
+| 50.000 | `page(search_fts, 200)` | 34,68 / 44,54 | 33,43 / 46,45 | **+1,25** | +3,6% |
+| 50.000 | `page(month, 200)` | 18,13 / 22,21 | 14,13 / 22,08 | **+4,00** | +22,1% |
+
+*Bảng 3.3. Kết quả thí nghiệm N7 đánh giá chi phí subquery ảnh đại diện tại 10.000 và 50.000 giao dịch (nguồn: `docs/assets/perf/final-emulator-api34/flow-emission-and-n7-timing.txt`, build `debug`, Emulator API 34)*
+
+- **Hiệu quả và kết luận N7:** Bằng chứng `EXPLAIN QUERY PLAN` xác nhận truy vấn mới loại bỏ hoàn toàn bước `USE TEMP B-TREE FOR ORDER BY` trên `page()` và `widgetPhotoById()`, còn subquery ảnh đại diện khai thác trực tiếp chỉ mục duy nhất `(transaction_id, position)`. Tại 50.000 giao dịch (29.867 ảnh), chi phí cộng thêm của subquery chỉ từ **1,25 ms đến 4,00 ms** trên bản `debug` (ngay cả khi tải 200 dòng). Do đó, nhóm **kết luận không cần tạo bảng/cột ảnh đại diện tính sẵn (N7)** — tránh nâng schema Room lên version 3, tránh chi phí đồng bộ khi thêm/sửa/xóa/đổi thứ tự ảnh và tránh rủi ro sai lệch dữ liệu.
 
 ---
 
@@ -634,11 +751,11 @@ suspend fun latestActiveAtOrBefore(nowEpochMillis: Long): TransactionEntity?
 
 - **Vấn đề:** Hàm `observeCalendarLegacy()` trong `TransactionRepositoryImpl.kt` gọi `observeCalendarRange()`, nạp toàn bộ bản ghi `TransactionWithImages` trong tháng vào RAM, ánh xạ sang domain, lọc danh mục và tính tổng thu/chi cùng ảnh đại diện cho từng ngày bằng Kotlin. Do Room phát lại ở mức bảng, mọi thao tác ghi giao dịch vào tháng khác vẫn kích hoạt lại toàn bộ chuỗi tính toán và buộc `HomeViewModel` tải lại ngày đang chọn (`loadSelectedDay()`).
 - **Giải pháp trong mã nguồn:**
-  - Bổ sung hai truy vấn SQL chuyên biệt trong `TransactionDao` (`Daos.kt`): `observeCalendarDayTotals()` thực hiện `SUM(CASE ...)` và `COUNT(*)` nhóm theo `local_date_epoch_day`, và `observeCalendarThumbnails()` chỉ chiếu hai cột `(local_date_epoch_day, content_uri)` đã sắp xếp sẵn (Đoạn mã 3.5).
-  - Trong `TransactionRepositoryImpl.observeCalendarSql()`, ghép hai `Flow` bằng `combine`, giới hạn tối đa 4 ảnh đại diện mỗi ngày và gắn toán tử **`.distinctUntilChanged()`** ở cuối luồng.
-  - Kiểm chứng tự động bằng `CalendarFlowTest` (`app/src/androidTest/java/com/billlocket/app/perf/CalendarFlowTest.kt`): `sqlCalendarMatchesLegacyCalendar()` xác nhận kết quả giống hệt nhau qua 4 tháng và nhiều bộ lọc; `writesOutsideTheMonthDoNotReEmit()` chèn 5 giao dịch vào tháng khác và xác nhận bản cũ phát lại thừa trong khi luồng SQL + `distinctUntilChanged()` giữ nguyên đúng 1 lần phát ban đầu (0 lần phát lại thừa).
+  - Bổ sung hai truy vấn SQL chuyên biệt trong `TransactionDao` (`Daos.kt`): `observeCalendarDayTotals()` thực hiện `SUM(CASE ...)` và `COUNT(*)` nhóm theo `local_date_epoch_day`, và `observeCalendarThumbnails()` chỉ chiếu hai cột `(local_date_epoch_day, content_uri)` đã sắp xếp sẵn (Đoạn mã 3.7).
+  - Trong `TransactionRepositoryImpl.observeCalendarSql()`, ghép hai `Flow` bằng `combine`, giới hạn tối đa 4 ảnh đại diện mỗi ngày và gắn `.countEmissions(FlowMetric.CALENDAR, distinct = true)` (bọc `distinctUntilChanged()`).
+  - Kiểm chứng tự động bằng `CalendarFlowTest`: xác nhận kết quả giống hệt nhau qua 4 tháng và nhiều bộ lọc, đồng thời chặn toàn bộ phát lại thừa khi ghi dữ liệu vào tháng khác.
 
-*Đoạn mã 3.5: Đẩy tổng hợp lịch tháng xuống SQL và lọc phát lại bằng `distinctUntilChanged` (trích từ `Daos.kt` và `TransactionRepositoryImpl.kt`)*
+*Đoạn mã 3.7: Đẩy tổng hợp lịch tháng xuống SQL và lọc phát lại bằng `distinctUntilChanged` trong `Daos.kt` và `TransactionRepositoryImpl.kt`*
 ```kotlin
 // app/src/main/java/com/billlocket/app/data/local/dao/Daos.kt
 @Query("""
@@ -675,93 +792,230 @@ private fun observeCalendarSql(range: DateRange, filter: TransactionFilter): Flo
                 )
             }
         }
-    }.distinctUntilChanged()
+    }.countEmissions(FlowMetric.CALENDAR, distinct = true)
 }
 ```
 
 - **Hiệu quả:** Trên S8 (Emulator API 37), thời gian `repo.observeCalendar(month)` giảm từ **8,13 ms → 4,95 ms** ở D1 (giảm 39,1%), **11,96 ms → 5,00 ms** ở D2 (giảm 58,2%) và **28,35 ms → 7,39 ms** ở D3 (giảm 73,9%); đồng thời loại bỏ hoàn toàn các lần phát lại thừa khi có giao dịch mới ở tháng khác.
 
-#### 3.4.2. Bộ đếm phát lại `Flow` cho kịch bản S7 và tối ưu quan sát Widget/Map
+#### 3.4.2. Bộ đếm phát lại `Flow` cho kịch bản S7
 
-- **Vấn đề:** Kế hoạch đo yêu cầu định lượng chỉ số "số lần `Flow` phát lại không cần thiết" (đặc biệt ở kịch bản S7 khi thêm giao dịch mới không làm thay đổi ảnh widget hoặc ở màn Lịch/Bản đồ), nhưng mã nguồn hiện mới kiểm thử cục bộ trong `CalendarFlowTest`, chưa có bộ đếm tập trung cho build benchmark/test.
-- **Giải pháp dự kiến trong mã nguồn:** Bổ sung bộ đếm phát lại `Flow` gọn nhẹ (chỉ ghi nhận ở chế độ đo/test) trên các luồng `observeCalendar`, `observeWidgetPhoto`, `observeMapPhotos`, kèm kiểm thử so sánh số lần phát lại trước và sau tối ưu khi bật/tắt cờ `PerfFlags`.
-  <!-- TODO lead: cập nhật theo code + log worker W3 (flow-sql) sau khi merge -->
-- **Hiệu quả dự kiến:** Định lượng trực tiếp mức giảm số lần phát lại `Flow` thừa trên cả ba luồng Lịch, Widget và Bản đồ. <!-- TODO lead: điền số lần phát lại trước/sau từ W3 -->
+- **Vấn đề:** Cần định lượng chính xác số lần `Flow` phát lại trước và sau `distinctUntilChanged()` trên cả bốn luồng phản ứng chính của ứng dụng (`calendar`, `widgetPhoto`, `mapPhotos`, `insightsPeriod`) khi có giao dịch ghi không liên quan (kịch bản S7).
+- **Giải pháp trong mã nguồn:**
+  - Xây dựng `PerfCounters` (`app/src/main/java/com/billlocket/app/perf/PerfCounters.kt`) dùng cặp `AtomicLong` (`beforeDistinct`, `afterDistinct`) chi phí vài nano-giây và hàm mở rộng `Flow<T>.countEmissions(metric, distinct)` (Đoạn mã 3.8).
+  - Gắn `countEmissions` vào `observeCalendar`, `observeWidgetPhoto`, `observeMapPhotos` (`TransactionRepositoryImpl.kt`) và `observePeriod` (`FinancialRepositories.kt`, bật `distinctUntilChanged()` khi `PerfFlags.sqlAggregation = true`).
+  - Viết kiểm thử đơn vị `PerfCountersTest` và kiểm thử tích hợp `FlowEmissionTest` ghi 1 giao dịch không liên quan (lùi 200 ngày, không có ảnh) rồi so sánh số lần phát thừa ở chế độ cũ (`sqlAggregation = false`) và mới (`sqlAggregation = true`).
 
-#### 3.4.3. Ổn định Compose (`@Immutable`, báo cáo trình biên dịch và giảm recomposition)
+*Đoạn mã 3.8: Bộ đếm phát lại `Flow` (`PerfCounters.kt`) cho kịch bản S7 (rút gọn)*
+```kotlin
+// app/src/main/java/com/billlocket/app/perf/PerfCounters.kt
+enum class FlowMetric(val label: String) { CALENDAR("calendar"), WIDGET_PHOTO("widgetPhoto"), MAP_PHOTOS("mapPhotos"), INSIGHTS_PERIOD("insightsPeriod") }
 
-- **Vấn đề:** Do BillLocket sử dụng Compose BOM `2023.08.00` (chưa bật mặc định *Strong Skipping Mode*), các lớp trạng thái màn hình chứa thuộc tính `List<TransactionSummary>`, `List<CalendarDaySummary>`, `YearMonth` hoặc `TransactionSummary` chưa được đánh dấu ổn định có thể khiến trình biên dịch Compose xem các hàm hiển thị dòng giao dịch (`TransactionRow`, thẻ lịch) là *non-skippable*, gây tái cấu trúc dư thừa khi cuộn hoặc thay đổi một phần trạng thái không liên quan.
-- **Giải pháp dự kiến trong mã nguồn:**
-  - Kích hoạt xuất *Compose Compiler Metrics/Reports* để kiểm tra danh sách lớp *unstable* và hàm *non-skippable* ở các màn hình chính (Home, Search).
-  - Gắn chú thích `@Immutable` cho các mô hình dữ liệu hiển thị bất biến (hoặc dùng lớp bao danh sách bất biến) và ổn định hóa các callback truyền xuống phần tử danh sách.
-  - Bổ sung kiểm thử đếm số lần recomposition trước và sau khi tối ưu tính ổn định.
-  <!-- TODO lead: cập nhật theo code + log worker W2 (paging) sau khi merge, bổ sung trích đoạn Compose compiler report và số lần recomposition -->
-- **Hiệu quả dự kiến:** Giảm số lần tái cấu trúc dư thừa trên từng dòng giao dịch khi cuộn hoặc cập nhật bộ lọc, góp phần hạ `frameDurationCpuMs` P90 ở kịch bản S3. <!-- TODO lead: cập nhật kết quả thực tế từ W2 -->
+internal fun <T> Flow<T>.countEmissions(metric: FlowMetric, distinct: Boolean): Flow<T> {
+    val upstream = onEach { PerfCounters.recordBefore(metric) }
+    val filtered = if (distinct) upstream.distinctUntilChanged() else upstream
+    return filtered.onEach { PerfCounters.recordAfter(metric) }
+}
+```
+
+| Luồng (`FlowMetric`) | Số lần ghi ngoài phạm vi | Chế độ cũ: trước / sau `distinct` (phát thừa) | Chế độ mới: trước / sau `distinct` (phát thừa / đã chặn) |
+| --- | ---: | --- | --- |
+| `calendar` (`FlowEmissionTest`) | 1 | 2 / 2 (**1** lần thừa) | 3 / 1 (**0** lần thừa, chặn 2) |
+| `widgetPhoto` (`FlowEmissionTest`) | 1 | 2 / 2 (**1** lần thừa) | 2 / 1 (**0** lần thừa, chặn 1) |
+| `mapPhotos` (`FlowEmissionTest`) | 1 | 2 / 2 (**1** lần thừa) | 2 / 1 (**0** lần thừa, chặn 1) |
+| `insightsPeriod` (`FlowEmissionTest`) | 1 | 2 / 2 (**1** lần thừa) | 2 / 1 (**0** lần thừa, chặn 1) |
+| `calendar` (`CalendarFlowTest`) | 5 | 6 / 6 (**5** lần thừa) | **0** lần thừa |
+
+*Bảng 3.4. Số lần phát lại `Flow` trước và sau `distinctUntilChanged` sau khi ghi dữ liệu không liên quan (nguồn: `docs/assets/perf/final-emulator-api34/flow-emission-and-n7-timing.txt`)*
+
+- **Hiệu quả:** `distinctUntilChanged()` chặn **100%** các lần phát lại thừa trên cả bốn luồng chính (giảm từ 1 xuống 0 sau 1 lần ghi ngoài phạm vi ở cả 4 Flow, và từ 5 xuống 0 sau 5 lần ghi ngoài tháng ở lịch tháng).
+
+#### 3.4.3. Ổn định Compose (N4): Khảo sát Strong Skipping và tối ưu `HomeExperience`
+
+- **Vấn đề:** Ở giai đoạn lập kế hoạch (N4), nhóm giả định Compose BOM `2023.08.00` không có Strong Skipping nên các tham số kiểu `List<T>`, `Map<K, V>`, `YearMonth`, `LocalDate` sẽ làm các composable ở Home, Insights và Search trở thành *non-skippable*, đòi hỏi gắn `@Immutable`/`@Stable` rộng rãi.
+- **Giải pháp và phát hiện thực nghiệm trong mã nguồn:**
+  - Cấu hình xuất *Compose Compiler Reports* trong `app/build.gradle.kts` thông qua `-PcomposeReports=true` (và cờ thí nghiệm `-PcomposeStrongSkipping=false` để đối chứng).
+  - Kết quả từ `app_debug-module.json` cho thấy trình biên dịch Compose đi kèm **Kotlin `2.0.21`** đã bật **`StrongSkipping: true` mặc định**, nên ngay trước khi sửa mã, **143/143 (100%) composable có tên đều đã skippable** (Bảng 3.5). Chỉ khi cố tình tắt Strong Skipping mới xuất hiện 15 hàm không skippable trên Home và Insights. Do đó, việc gắn `@Immutable` hàng loạt để biến hàm thành skippable gần như không còn tác dụng (chỉ đổi phép so sánh từ `===` sang `equals()`, trong khi `StateFlow` và O4 đã lọc trùng sẵn).
+
+| Trạng thái đo | Strong Skipping | Tổng skippable / restartable (gồm lambda) | Composable có tên: skippable / restartable | Home + Insights + Search không skippable |
+| --- | --- | ---: | ---: | ---: |
+| Trước sửa (`59515ec`) | BẬT (mặc định Kotlin 2.0.21) | 835 / 1.412 | **143 / 143** | **0** |
+| Sau sửa | BẬT (mặc định Kotlin 2.0.21) | 842 / 1.421 | **146 / 146** | **0** |
+| Trước sửa (thí nghiệm) | TẮT (`-PcomposeStrongSkipping=false`) | 791 / 1.412 | 99 / 143 | 15 |
+| Sau sửa (thí nghiệm) | TẮT (`-PcomposeStrongSkipping=false`) | 795 / 1.421 | 99 / 146 | 18 |
+
+*Bảng 3.5. Kết quả phân tích Compose Compiler Reports cho module `app` (variant `debug`, nguồn: `docs/report/logs/paging.md`)*
+
+  - Dưới Strong Skipping, điểm còn gây recompose thừa là **tham số bị tạo thực thể mới trong mỗi lần recompose** hoặc **truyền cả đối tượng `HomeState` lớn** (khiến phép so sánh `===` luôn trả về `false`). Nhóm tập trung tối ưu trực tiếp tại `app/src/main/java/com/billlocket/app/feature/home/HomeExperience.kt` (Đoạn mã 3.9):
+    1. Đổi `CalendarCell(date, selectedEpochDay, ...)` thành `CalendarCell(date, selected: Boolean, ...)` để thao tác chọn ngày chỉ làm thay đổi tham số của **2 ô** (ngày cũ và ngày mới) thay vì toàn bộ **42 ô** lịch.
+    2. Bọc `remember(state.month)` cho `calendarCells(state.month).chunked(7)` (vì `LocalDate` là kiểu không ổn định nên được so theo `===`), `remember(state.days)` cho `summaries`, `remember(summaries)` cho `allMonthPhotos`, và `remember(viewModel)` cho `onAction`.
+    3. Truyền trường hẹp xuống `MonthTotalsCard(state.days, state.amountVisibility, onAction)` và `HomeFilters(state.typeFilter, state.accountFilter, state.accounts, onAction)` thay vì cả `HomeState`, để thao tác chọn ngày không làm hai thẻ này tái cấu trúc.
+
+*Đoạn mã 3.9: Tránh tạo thực thể mới và truyền trạng thái hẹp trong `HomeExperience.kt` (rút gọn)*
+```kotlin
+// app/src/main/java/com/billlocket/app/feature/home/HomeExperience.kt
+val summaries = remember(state.days) { state.days.associateBy(CalendarDaySummary::epochDay) }
+val onAction: (HomeAction) -> Unit = remember(viewModel) { viewModel::onAction }
+...
+item { MonthTotalsCard(state.days, state.amountVisibility, onAction) }
+item { HomeFilters(state.typeFilter, state.accountFilter, state.accounts, onAction) }
+item { CalendarCard(state, summaries, onAction) }
+item {
+    val allMonthPhotos = remember(summaries) { summaries.values.flatMap { it.thumbnailUris } }
+    HomeMonthlyRecapBanner(month = state.month, photoCount = allMonthPhotos.size, thumbnails = allMonthPhotos.take(2), ...)
+}
+
+// Trong CalendarCard:
+val weeks = remember(state.month) { calendarCells(state.month).chunked(7) }
+weeks.forEach { week ->
+    week.forEach { date ->
+        CalendarCell(date, date?.toEpochDay() == state.selectedEpochDay, date?.toEpochDay()?.let(summaries::get), onAction, Modifier.weight(1f))
+    }
+}
+```
+
+- **Hiệu quả:** Kết luận định tính rõ ràng: nhờ Strong Skipping bật mặc định ở Kotlin `2.0.21`, kỹ thuật N4 theo nghĩa gắn `@Immutable` có tác dụng rất nhỏ; tối ưu tập trung vào `HomeExperience.kt` giúp khi chọn ngày chỉ 2/42 ô lịch đổi tham số và `MonthTotalsCard`/`HomeFilters` được bỏ qua. Tác động trên khung hình tổng thể dẫn sang Chương 4.
 
 ---
 
 ### 3.5. Nhóm kỹ thuật 4: Tối ưu thời gian khởi động và đóng gói
 
-#### 3.5.1. Khởi tạo trì hoãn `AndroidPortableBackup`
+#### 3.5.1. Khởi tạo trì hoãn `AndroidPortableBackup` bằng `dagger.Lazy`
 
-- **Vấn đề:** Qua rà soát chuỗi khởi tạo từ `MainApplication.kt`, nhóm phát hiện `MainApplication` khai báo `@Inject lateinit var portableBackup: AndroidPortableBackup`, trong khi lớp singleton `AndroidPortableBackup` gọi trực tiếp `recoverInterruptedImports()` ngay trong khối `init` (Đoạn mã 3.6). Điều này buộc hệ thống phải khởi tạo `BillLocketDatabase`, `SharedPreferences`, `MediaStorePort`, `WidgetUpdatePort` và quét thư mục khôi phục trên ổ đĩa (`noBackupFilesDir/recovery`) **đồng bộ trên Main Thread** ngay bên trong `Application.onCreate()` ở mọi lần khởi động lạnh, dù phần lớn người dùng chưa bao giờ thực hiện khôi phục sao lưu bị gián đoạn.
+- **Vấn đề:** Trước tối ưu, `MainApplication` khai báo `@Inject lateinit var portableBackup: AndroidPortableBackup`, còn lớp singleton `AndroidPortableBackup` gọi trực tiếp `recoverInterruptedImports()` trong khối `init`. Khi `super.onCreate()` chạy Hilt injection, hệ thống buộc phải dựng `AndroidPortableBackup` cùng toàn bộ đồ thị phụ thuộc (`BillLocketDatabase`, `SharedPreferences`, `AndroidMediaStore`, `WidgetUpdatePort`) và quét thư mục khôi phục `noBackupFilesDir/recovery` **đồng bộ trên Main Thread** ở mọi lần khởi động lạnh.
+- **Giải pháp trong mã nguồn:**
+  - Chuyển sang `@Inject lateinit var portableBackup: dagger.Lazy<AndroidPortableBackup>` trong `MainApplication.kt` và bổ sung hàm tĩnh gọn nhẹ `AndroidPortableBackup.hasInterruptedImport(context)` (chỉ thực hiện một phép `listFiles()` kiểm tra xem có thư mục `import-*` tồn tại hay không) trong `AndroidPortableBackup.kt` (Đoạn mã 3.10).
+  - Trong `MainApplication.onCreate()` (bọc bằng `Trace.beginSection(PerfTrace.APP_ON_CREATE)` / `endSection()`), khi `PerfFlags.deferredStartup` bật (mặc định), chỉ gọi `portableBackup.get()` nếu thật sự có bản import bị gián đoạn; khi cờ tắt (chế độ đối chứng), luôn gọi `get()` như cũ.
+  - **Lý do không đẩy việc phục hồi sang luồng nền:** Thao tác khôi phục di chuyển thư mục `files/media/images`. Nếu chạy song song trên luồng nền, màn Home/widget có thể đọc nhầm thư mục ảnh đang phục hồi dang dở hoặc `MediaReconciliationWorker` có thể xóa nhầm ảnh. Cách làm trên giữ nguyên tính an toàn tuyệt đối khi có lỗi import, đồng thời loại bỏ hoàn toàn chi phí dựng đồ thị backup ở > 99% lần khởi động thông thường.
 
-*Đoạn mã 3.6: Điểm nghẽn khởi tạo sớm đồng bộ trên Main Thread (trích từ `MainApplication.kt` và `AndroidPortableBackup.kt`)*
+*Đoạn mã 3.10: Khởi tạo trì hoãn `AndroidPortableBackup` bằng `dagger.Lazy` trong `MainApplication.kt` và `AndroidPortableBackup.kt` (rút gọn)*
 ```kotlin
 // app/src/main/java/com/billlocket/app/MainApplication.kt
 @HiltAndroidApp
 class MainApplication : Application() {
-    @Inject lateinit var portableBackup: AndroidPortableBackup
+    @Inject lateinit var portableBackup: Lazy<AndroidPortableBackup>
+
     override fun onCreate() {
-        super.onCreate() // Hilt inject toàn bộ đồ thị phụ thuộc của AndroidPortableBackup tại đây
+        Trace.beginSection(PerfTrace.APP_ON_CREATE)
+        try { onCreateTraced() } finally { Trace.endSection() }
+    }
+
+    private fun onCreateTraced() {
+        super.onCreate()
+        PerfFlags.load(this)
+        if (!PerfFlags.deferredStartup || AndroidPortableBackup.hasInterruptedImport(this)) portableBackup.get()
         ...
     }
 }
 
 // app/src/main/java/com/billlocket/app/backup/AndroidPortableBackup.kt
-@Singleton
-class AndroidPortableBackup @Inject constructor(...) : BackupPort {
-    init { recoverInterruptedImports() } // chạy I/O đồng bộ ngay khi khởi tạo singleton
+companion object {
+    fun hasInterruptedImport(context: Context): Boolean =
+        recoveryRoot(context).listFiles()?.any { it.isDirectory && it.name.startsWith("import-") } == true
+    private fun recoveryRoot(context: Context) = File(context.noBackupFilesDir, "recovery")
 }
 ```
 
-- **Giải pháp dự kiến trong mã nguồn:** Chuyển tiêm phụ thuộc sang `dagger.Lazy<AndroidPortableBackup>` (hoặc tách `recoverInterruptedImports()` ra khỏi `init` để chạy bất đồng bộ trên `Dispatchers.IO` sau khi khung hình đầu tiên đã vẽ), giữ cờ trong `PerfFlags` (nếu cần đối chứng) và đảm bảo vẫn khôi phục an toàn trước khi thao tác backup/restore diễn ra.
-  <!-- TODO lead: cập nhật theo code + log worker W1 (startup) sau khi merge -->
-- **Hiệu quả dự kiến:** Loại bỏ thao tác I/O đồng bộ và chuỗi dựng đồ thị phụ thuộc không cần thiết khỏi $T_{\text{app\_init}}$ trong pha khởi động lạnh (S1). <!-- TODO lead: bổ sung số liệu TTID/TTFD từ W1 -->
+- **Hiệu quả:** Loại bỏ hoàn toàn việc dựng đồ thị backup trong $T_{\text{app\_init}}$ của các lần khởi động bình thường và tách đo được trên cùng một APK nhờ công tắc `PerfFlags.deferredStartup` (`--ez deferredStartup` / `-Pandroid.testInstrumentationRunnerArguments.perfDeferredStartup`). Số liệu TTID, TTFD và `perf.app.onCreate` được đối sánh ở Chương 4.
 
 #### 3.5.2. Thu gọn và tối ưu mã bằng R8
 
-- **Vấn đề:** Trong `app/build.gradle.kts`, cấu hình `release` (và do đó cả `benchmark` kế thừa từ `release`) đang đặt `isMinifyEnabled = false` và chưa bật `isShrinkResources = true`. Toàn bộ mã chưa dùng của các thư viện lớn (Material Icons Extended, Maps Compose, ML Kit, CameraX, Glance, Room, Hilt) đều được đóng gói vào nhiều tệp DEX, làm tăng kích thước APK và tăng thời gian nạp lớp lúc khởi động lạnh.
-- **Giải pháp dự kiến trong mã nguồn:** Bật `isMinifyEnabled = true` và `isShrinkResources = true` cho `release`/`benchmark`; rà soát và bổ sung các luật giữ cần thiết trong `app/proguard-rules.pro` cho Room, Hilt, Compose/Navigation và các lớp dùng reflection/JSON; chạy đầy đủ kiểm thử trên bản minified để đảm bảo không lỗi runtime.
-  <!-- TODO lead: cập nhật theo code + log worker W1 (startup) sau khi merge -->
-- **Hiệu quả dự kiến:** Giảm đáng kể kích thước APK (kịch bản S9), số lượng phương thức DEX và thời gian nạp mã lúc khởi động lạnh (S1). <!-- TODO lead: bổ sung số liệu apkanalyzer trước/sau từ W1 -->
+- **Vấn đề:** Trong `app/build.gradle.kts`, cấu hình `release` (và `benchmark` kế thừa từ `release`) đặt `isMinifyEnabled = false`, đóng gói toàn bộ mã và tài nguyên chưa dùng của các thư viện vào 4 tệp DEX (~54,9 MB bytecode DEX, > 214.000 tham chiếu method), làm phình APK (~60 MiB) và tăng chi phí nạp lớp lúc khởi động lạnh.
+- **Giải pháp trong mã nguồn:**
+  - Bật `isMinifyEnabled = minify` và `isShrinkResources = minify` trong `app/build.gradle.kts`, với `val minify = !project.hasProperty("perfNoMinify")` để cho phép tắt R8 có kiểm soát bằng `-PperfNoMinify=true` khi đo Bảng B.
+  - Rà soát toàn bộ mã nguồn để tìm mọi điểm dùng reflection hoặc tên lớp lưu bền vững (xác nhận AI service và backup đều dùng `org.json` khóa cố định, không dùng Gson/Moshi/reflection; Hilt/Compose/Coroutines/ML Kit/Maps/Coil đã có consumer rules), sau đó khai báo tối giản các luật giữ bắt buộc trong `app/proguard-rules.pro` (Đoạn mã 3.11) và kiểm tra chéo tệp `app/build/outputs/mapping/release/mapping.txt` (`BillLocketDatabase_Impl`, `MediaReconciliationWorker`, các lớp `GlanceAppWidget` được giữ nguyên tên; `AndroidPortableBackup`, `TransactionDao_Impl`, `AiServiceHttpClient` được obfuscate an toàn; enum giữ `values()`/`valueOf()`).
+
+*Đoạn mã 3.11: Cấu hình R8 với `-PperfNoMinify` (`app/build.gradle.kts`) và luật giữ chính (`app/proguard-rules.pro`)*
+```kotlin
+// app/build.gradle.kts
+buildTypes {
+    release {
+        val minify = !project.hasProperty("perfNoMinify")
+        isMinifyEnabled = minify
+        isShrinkResources = minify
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
+}
+```
+```proguard
+# app/proguard-rules.pro
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keepnames class * extends androidx.work.ListenableWorker
+-keep class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keepnames class * extends androidx.glance.appwidget.GlanceAppWidget
+-keepnames class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }
+-keepclassmembers enum com.billlocket.app.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+```
+
+- **Hiệu quả (S9):** Kiểm tra trực tiếp trên gói APK `release` và `benchmark` trước và sau khi bật R8 + Resource Shrinking (nguồn: `docs/report/logs/startup.md`, tổng hợp ở Bảng 3.6) cho thấy APK `release` giảm **21,7%** (từ 62.909.655 B xuống 49.254.086 B), dung lượng bytecode DEX giảm **88,9%** (từ 54,9 MB trên 4 tệp DEX xuống còn 6,1 MB trên đúng **1 tệp DEX**), số tham chiếu method DEX giảm **82,8%** (từ 214.614 xuống 36.890) và tài nguyên nén giảm **43,4%**. Khoảng 47 MiB còn lại chủ yếu là thư viện native (`.so` của ML Kit và CameraX) vốn nằm ngoài phạm vi R8. Hiệu quả R8 lên TTID/TTFD khởi động lạnh được tách đo ở Chương 4.
+
+| Tệp APK | Trạng thái | Kích thước tệp | Số tệp DEX | Tổng byte DEX | Method refs (cộng DEX) | Class defs | `res/` + `arsc` (nén) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `app-release-unsigned.apk` | Trước R8 (`59515ec`) | 62.909.655 B (60,0 MiB) | 4 | 54.941.496 B (~54,9 MB) | 214.614 | 39.124 | 2.447.945 B |
+| `app-release-unsigned.apk` | Sau R8 + shrinkResources | **49.254.086 B (47,0 MiB)** | **1** | **6.123.484 B (~6,1 MB)** | **36.890** | **8.098** | **1.385.988 B** |
+| `app-benchmark.apk` | Trước R8 | 62.938.527 B (60,0 MiB) | 4 | 54.993.028 B (~55,0 MB) | 214.859 | 39.164 | 2.447.945 B |
+| `app-benchmark.apk` | Sau R8 + shrinkResources | **49.266.574 B (47,0 MiB)** | **1** | **6.146.880 B (~6,1 MB)** | **36.987** | **8.117** | **1.385.988 B** |
+
+*Bảng 3.6. Kích thước APK và số lượng tham chiếu DEX trước và sau R8 + Resource Shrinking (S9, nguồn: `docs/report/logs/startup.md`)*
 
 #### 3.5.3. Tạo và tích hợp Baseline Profile
 
-- **Vấn đề:** Khi cài mới APK chưa có Baseline Profile, ART phải thông dịch và biên dịch JIT toàn bộ mã Jetpack Compose, Room và màn hình chính ngay trong các khung hình đầu tiên, làm TTID/TTFD và frame time các lần chạy đầu tăng cao.
-- **Giải pháp dự kiến trong mã nguồn:** Tích hợp plugin `androidx.baselineprofile` cùng `androidx.profileinstaller` trong `:app`, bổ sung bộ sinh profile (`BaselineProfileGenerator`) ghi nhận luồng khởi động vào Home, cuộn danh sách, mở Tìm kiếm và chuyển tab Thống kê/Bản đồ; biên dịch tệp `baseline-prof.txt` vào bản `release`/`benchmark` và đo đối chứng giữa `CompilationMode.None()` và `CompilationMode.Partial(BaselineProfileMode.Require)`.
-  <!-- TODO lead: cập nhật theo code + log worker W1 (startup) sau khi merge -->
-- **Hiệu quả dự kiến:** Rút ngắn rõ rệt TTID/TTFD ở S1–S2 và giảm độ giật khung hình ban đầu ở S3, S5–S6. <!-- TODO lead: bổ sung số liệu đo trước/sau Baseline Profile -->
+- **Vấn đề:** Khi cài mới APK chưa có Baseline Profile của ứng dụng, ART phải thông dịch và biên dịch JIT mã Compose, Room và luồng Home/Search ngay trong các lần chạy đầu, làm tăng TTID/TTFD và khung hình giật ban đầu.
+- **Giải pháp trong mã nguồn:**
+  - Tích hợp `androidx.profileinstaller:1.4.1` và plugin **`androidx.baselineprofile:1.4.1`** trong `app/build.gradle.kts` cùng module producer mới `:baselineprofile` (`com.android.test`, `targetProjectPath = ":app"`). Nhóm chủ động chọn plugin **1.4.1** thay vì **1.5.0** vì plugin `1.5.0` xung đột với KSP trên Windows (`Illegal char <?> ... provider(?)` tại `KotlinFactoriesKt.isParentOf`), trong khi vẫn giữ thư viện `benchmark-macro-junit4:1.5.0` cho collector chạy trên thiết bị.
+  - Cấu hình `baselineProfile { mergeIntoMain = true; automaticGenerationDuringBuild = false }` trong `app/build.gradle.kts` và bổ sung `src/perf/java` cùng `src/benchmark/AndroidManifest.xml` vào biến thể `nonMinifiedRelease` (chỉ dùng nội bộ lúc sinh profile) để generator gọi được `PerfSeedActivity`.
+  - Xây dựng `BaselineProfileGenerator` (`baselineprofile/src/main/java/com/billlocket/baselineprofile/BaselineProfileGenerator.kt`) với `includeInStartupProfile = true` (sinh đồng thời `baseline-prof.txt` và `startup-prof.txt` tối ưu bố cục DEX) đi qua toàn bộ hành trình nóng: seed 1.000 giao dịch → khởi động lạnh mở thẳng `MainActivity` tới `home_list` → cuộn Home → mở Tìm kiếm gõ `"cafe"` và cuộn kết quả → mở tab `statistics` (Đoạn mã 3.12). Sinh tệp profile bằng lệnh `./gradlew :app:generateBaselineProfile` trên thiết bị/emulator API 33+ (không cần root) hoặc API 28–32 (root), sau đó đóng gói tự động vào cả `release` và `benchmark`.
+
+*Đoạn mã 3.12: Hành trình sinh Baseline Profile trong `BaselineProfileGenerator.kt` (rút gọn)*
+```kotlin
+// baselineprofile/src/main/java/com/billlocket/baselineprofile/BaselineProfileGenerator.kt
+@Test
+fun generate() {
+    ensureDataset()
+    rule.collect(packageName = PACKAGE, includeInStartupProfile = true) {
+        pressHome()
+        startActivityAndWait(Intent(Intent.ACTION_MAIN).setClassName(PACKAGE, "$PACKAGE.MainActivity"))
+        waitFor("home_list")
+        scrollHome()
+        search()
+        openTab("statistics")
+    }
+}
+```
+
+- **Hiệu quả:** Đóng gói đường dẫn biên dịch AOT và Startup Profile vào APK, cho phép Macrobenchmark kiểm chứng nghiêm ngặt bằng `CompilationMode.Partial(BaselineProfileMode.Require)` (báo lỗi nếu thiếu profile) đối chứng trực tiếp với `CompilationMode.None()` ở Chương 4.
 
 ---
 
 ### 3.6. Điều chỉnh so với kế hoạch ban đầu
 
-Trong quá trình rà soát mã nguồn thực tế đối chiếu với kế hoạch ban đầu (`docs/21-PERFORMANCE-MEASUREMENT-PLAN.md`, ghi nhận chi tiết tại `docs/report/00-PLAN-REVIEW.md`), nhóm thực hiện bảy điều chỉnh kỹ thuật có căn cứ, tổng hợp trong Bảng 3.2.
+Trong quá trình rà soát mã nguồn và triển khai thực tế đối chiếu với kế hoạch gốc (`docs/21-PERFORMANCE-MEASUREMENT-PLAN.md`, chi tiết tại `docs/report/00-PLAN-REVIEW.md` và `docs/report/LOG.md`), nhóm ghi nhận các điều chỉnh và phát hiện kỹ thuật có căn cứ trong Bảng 3.7.
 
-| Mã | Điều chỉnh / Kỹ thuật bổ sung | Lý do kỹ thuật | Nguồn phát hiện |
+| Mã | Điều chỉnh / Phát hiện kỹ thuật | Lý do và bằng chứng thực tế | Nguồn phát hiện |
 | --- | --- | --- | --- |
-| N1 | FTS4 kèm chuẩn hóa bỏ dấu tiếng Việt trong `SearchText` (thay đề xuất `TOKENIZER_UNICODE61`) | Tokenizer `simple` không xử lý chữ có dấu; tự chuẩn hóa NFD + đổi `đ → d` hoạt động đồng nhất, không phụ thuộc phiên bản SQLite của từng máy Android. | Triển khai commit `bad9de1` |
-| N2 | Viết `PagingSource` Keyset tự định nghĩa thay cho `PagingSource` mặc định của Room; áp dụng cho màn **Search** thay vì Home | Room `PagingSource` dùng `OFFSET` ($O(\log N + p \cdot k)$) làm mất lợi ích của Keyset; màn Home thực tế chỉ hiển thị giao dịch của 1 ngày trong khi Search bị cắt cứng ở 200 dòng. | Rà soát mã nguồn `HomeViewModel` & `TransactionSearchViewModel` |
-| N3 | Chuyển mục tiêu khởi tạo trì hoãn sang `AndroidPortableBackup` thay vì ML Kit và Google Maps | `ImageLabeling.getClient()` đã khởi tạo theo nhu cầu khi gọi `suggest()` và Maps chỉ tạo khi mở tab Bản đồ; ngược lại `AndroidPortableBackup.init` chạy I/O đồng bộ ngay trong `MainApplication.onCreate()`. | Rà soát `MainApplication.kt` & `AndroidPortableBackup.kt` |
-| N4 | Bổ sung tối ưu tính ổn định Compose (`@Immutable`, báo cáo trình biên dịch, đếm recomposition) | Thuộc nhóm giảm tính toán lại ở tầng giao diện, tương đương kỹ thuật memoization trong các báo cáo tham khảo và khắc phục hạn chế của Compose BOM `2023.08.00`. | Rà soát thiết kế giao diện và đối chiếu phương pháp đánh giá |
-| N5 | Bổ sung `adb shell dumpsys meminfo` và `dumpsys gfxinfo` làm số liệu phụ trợ | Chi phí thu thập thấp, bổ sung góc nhìn PSS/Graphics/Native Heap và % Janky Frames bên cạnh Macrobenchmark. | Chuẩn hóa bộ công cụ đo Android |
-| N6 | Sử dụng cơ chế `PerfFlags` bật/tắt từng kỹ thuật trong cùng bản build | Cho phép tách bạch đóng góp từng kỹ thuật trên cùng APK và cùng cơ sở dữ liệu, khắc phục hạn chế chỉ đo gộp tất cả kỹ thuật cùng lúc. | Kiến trúc hạ tầng đo thực tế (`PerfFlags.kt`) |
-| N7 | Chuyển phương án bảng ảnh đại diện tính sẵn (*denormalized thumbnail*) thành **thí nghiệm đánh giá** | Subquery `LIMIT 1` đã tận dụng chỉ mục duy nhất `(transaction_id, position)`; chỉ bổ sung bảng tính sẵn nếu `EXPLAIN QUERY PLAN` và số đo thực nghiệm chứng minh là điểm nóng. | Rà soát schema `Entities.kt` & `TransactionPageQuery.kt` |
+| N1 | FTS4 kèm chuẩn hóa bỏ dấu tiếng Việt trong `SearchText` (thay đề xuất `TOKENIZER_UNICODE61`) | Tokenizer `simple` không xử lý chữ có dấu; tự chuẩn hóa NFD + đổi `đ → d` hoạt động đồng nhất, không phụ thuộc phiên bản SQLite của từng máy Android. | Commit `bad9de1` |
+| N2 | `TransactionPagingSource` Keyset tự viết thay `PagingSource` Room; **chỉ áp dụng cho Search** (không áp cho Home); chọn **Paging `3.3.6`** thay vì `3.4+` | Room `PagingSource` dùng `OFFSET` ($O(\log N + p \cdot k)$); màn Home chỉ tải giao dịch 1 ngày; Paging `3.4+` kéo Compose runtime `1.10.0` đè BOM `2023.08.00` làm lẫn kết quả đo. | Rà soát mã nguồn & log W2 (`paging.md`) |
+| N3 | Khởi tạo trì hoãn `AndroidPortableBackup` bằng `dagger.Lazy` thay cho ML Kit / Maps | ML Kit (`ImageLabeling.getClient()`) và Maps đã khởi tạo theo nhu cầu; ngược lại `AndroidPortableBackup.init` chạy I/O đồng bộ trong `MainApplication.onCreate()`. | Rà soát & log W1 (`startup.md`) |
+| N4 | Đánh giá ổn định Compose: **Strong Skipping bật mặc định ở Kotlin `2.0.21`** → tác dụng nhỏ | Báo cáo trình biên dịch xác nhận 143/143 composable có tên đã skippable sẵn; không gắn `@Immutable` tràn lan, chỉ sửa các tham số tạo instance mới ở `HomeExperience.kt`. | Compose Compiler Reports (`paging.md`) |
+| N5 | Bổ sung `adb shell dumpsys meminfo` và `dumpsys gfxinfo` làm số liệu phụ trợ | Chi phí thấp, bổ sung góc nhìn TOTAL PSS, Native Heap, Graphics và % Janky frames bên cạnh Macrobenchmark. | Chuẩn hóa công cụ đo |
+| N6 | Cơ chế `PerfFlags` (5 cờ) bật/tắt từng kỹ thuật trong cùng bản build | Cho phép tách bạch đóng góp từng kỹ thuật trên cùng APK và cùng cơ sở dữ liệu. | `PerfFlags.kt`, `PerfControlActivity.kt` |
+| N7 | Chuyển bảng ảnh đại diện tính sẵn thành thí nghiệm đánh giá → **kết luận không làm** | `EXPLAIN QUERY PLAN` xác nhận subquery dùng chỉ mục duy nhất `(transaction_id, position)`; chi phí cộng thêm ở 50k chỉ 1,25–4,00 ms (`flow-emission-and-n7-timing.txt`), không đáng đánh đổi độ phức tạp đồng bộ và migration v3. | `QueryPlanTest` (`flow-sql.md`, `LOG.md`) |
+| N8 | Sửa lỗi **`LAUNCHER` thứ hai** (`PerfControlActivity`) khiến Macrobenchmark mở nhầm màn hình | Có từ commit `314e611`: `startActivityAndWait()` không tham số mở `PerfControlActivity` thay vì `MainActivity`, gây lỗi "Home list not shown". Sửa bằng `Perf.launchHome()` và `Intent` tường minh trong `BaselineProfileGenerator`. | Rà soát thực thi (`LOG.md`) |
+| N9 | Thêm cờ Gradle **`-PperfNoMinify=true`** cho bản `release`/`benchmark` | Tách riêng đóng góp của R8 trong Bảng B trên cùng một commit mà không cần checkout nhánh cũ. | `app/build.gradle.kts`, `tools/perf-run-table-b.ps1` |
+| N10 | Dùng plugin `androidx.baselineprofile` **`1.4.1`** thay vì `1.5.0` | Plugin `1.5.0` gây lỗi `Illegal char <?> ... provider(?)` với KSP trên Windows; giữ `benchmark-macro-junit4:1.5.0` cho collector thiết bị. | Log W1 (`startup.md`) |
+| N11 | Đổi ảnh emulator từ **API 37 sang API 34** (`Pixel_8_Pro` x86_64) cho đợt đo cuối | Môi trường đo hợp nhất cuối dùng AVD API 34 (số mới lưu riêng tại `docs/assets/perf/final-emulator-api34/`, tách biệt với số sơ bộ API 37). | Nhật ký lead (`LOG.md`) |
 
-*Bảng 3.2. Các điều chỉnh và kỹ thuật bổ sung so với kế hoạch ban đầu*
+*Bảng 3.7. Các điều chỉnh và phát hiện kỹ thuật so với kế hoạch ban đầu*
 
-Ngoài ra, nhóm cũng chuẩn hóa lại cách đánh số báo cáo theo bốn nhóm kỹ thuật (Bảng 3.1) để khắc phục sự lệch mã giữa tài liệu kế hoạch và tên commit lịch sử (commit `bad9de1` ghi FTS4 là `O3` trong khi kế hoạch ghi là `O2`, còn commit `4a56658` chứa đồng thời tối ưu lịch tháng `O4` và mã tính năng khác).
+Ngoài ra, nhóm chuẩn hóa cách đánh số báo cáo theo bốn nhóm kỹ thuật (Bảng 3.1) để khắc phục sự lệch mã giữa tài liệu kế hoạch và tên commit lịch sử (commit `bad9de1` ghi FTS4 là `O3` trong khi kế hoạch ghi là `O2`, còn commit `4a56658` chứa đồng thời tối ưu lịch tháng `O4` và mã tính năng khác).
 
 ---
 
@@ -769,21 +1023,30 @@ Ngoài ra, nhóm cũng chuẩn hóa lại cách đánh số báo cáo theo bốn
 
 | Nhóm / Kỹ thuật | Vấn đề | Giải pháp | File tiêu biểu | Trạng thái |
 | --- | --- | --- | --- | --- |
-| Hạ tầng đo & `PerfFlags` | Khó tách đóng góp từng kỹ thuật; build debug sai lệch | Build `benchmark`, `PerfFlags`, `PerfTrace`, `ReportDrawnWhen`, `PerfDatasetGenerator` | `PerfFlags.kt`, `PerfTrace.kt`, `PerfControlActivity.kt`, `macrobenchmark/` | Hoàn thành |
+| Hạ tầng đo & `PerfFlags` | Khó tách đóng góp; lỗi `LAUNCHER` thứ hai khi chạy benchmark | Build `benchmark`, 5 cờ `PerfFlags`, `-PperfNoMinify`, `PerfTrace`, `Perf.launchHome()` | `PerfFlags.kt`, `PerfTrace.kt`, `PerfControlActivity.kt`, `macrobenchmark/Perf.kt` | Hoàn thành |
 | 1a. SQL + Keyset cho `page()` | `listActive()` nạp toàn bộ bảng vào RAM, lọc/sắp xếp $O(N \log N)$ | SQL động `WHERE` + `+deleted_at` + Keyset `(occurred_at, id)` + `LIMIT k+1` | `TransactionPageQuery.kt`, `TransactionRepositoryImpl.kt`, `PageParityTest.kt` | Hoàn thành |
-| 1b. Paging 3 cho Tìm kiếm | Search cắt cứng 200 dòng; Room Paging dùng `OFFSET` | `PagingSource<PageCursor, TransactionSummary>` Keyset + `Pager` | `TransactionSearchViewModel.kt`, `TransactionSearchScreen.kt` | Đang tích hợp (W2) |
-| 2a. FTS4 bỏ dấu tiếng Việt | Tìm kiếm duyệt RAM $O(N)$ hoặc `LIKE` quét bảng, lỗi dấu tiếng Việt | `SearchText` NFD + `đ→d`, bảng `@Fts4`, `MIGRATION_1_2` | `SearchText.kt`, `BillLocketDatabase.kt`, `TransactionPageQuery.kt` | Hoàn thành |
-| 2b. Tối ưu truy vấn Widget & Map | `widgetCandidates` dựng `TEMP B-TREE`; fallback/widget/map tải toàn bộ bảng | `CROSS JOIN` + `LIMIT`, `latestActiveAtOrBefore`, truy vấn Map/Widget chuyên biệt | `Daos.kt`, `WidgetCommon.kt`, `TransactionRepositoryImpl.kt` | Một phần xong; H4/H5/H7 đang làm (W3) |
-| 2c. EQP & đánh giá bảng ảnh tính sẵn | Chưa có bằng chứng `EXPLAIN QUERY PLAN` và đánh giá denormalize | Test thu thập EQP trước/sau; thí nghiệm đánh giá subquery ảnh đại diện | `app/src/androidTest/.../perf/` | Đang tích hợp (W3) |
+| 1b. Paging 3 Keyset cho Search | Search cắt cứng 200 dòng; Room Paging dùng `OFFSET` | Paging `3.3.6`, `TransactionPagingSource` Keyset (`PageCursor`), `Pager` + `cachedIn` | `TransactionPagingSource.kt`, `TransactionSearchViewModel.kt`, `TransactionSearchScreen.kt` | Hoàn thành |
+| 2a. FTS4 bỏ dấu tiếng Việt | Duyệt RAM $O(N)$ hoặc `LIKE` quét bảng, lỗi dấu tiếng Việt | `SearchText` NFD + `đ→d`, bảng `@Fts4`, `MIGRATION_1_2` | `SearchText.kt`, `BillLocketDatabase.kt`, `TransactionPageQuery.kt` | Hoàn thành |
+| 2b. Tối ưu truy vấn Widget (H4/H5) & Map (H7) | `widgetCandidates` dựng `TEMP B-TREE`; H4/H5 gọi `observeActive`/`listActive`; H7 mốc ±1 triệu năm & `listAll()` | `CROSS JOIN` + `LIMIT`, trigger `MAX(rowid)`, `widgetPhotoById`, `observeMapPhotosInRange`/`All`, `observeCategoryNames()` | `Daos.kt`, `Projections.kt`, `WidgetCommon.kt`, `TransactionRepositoryImpl.kt` | Hoàn thành |
+| 2c. EQP & đánh giá bảng ảnh tính sẵn (N7) | Chưa có bằng chứng EQP và đánh giá chi phí subquery thumbnail | `QueryPlanTest` xuất EQP và đo N7 tại 10k/50k (chênh 1,25–4,00 ms) → giữ nguyên schema v2 | `QueryPlanTest.kt`, `explain-query-plan.txt` | Hoàn thành (không tạo bảng) |
 | 3a. Tổng hợp lịch tháng SQL + `distinctUntilChanged` | Gom nhóm tháng trong Kotlin; phát lại thừa khi ghi tháng khác | `SUM`/`GROUP BY` SQL + `observeCalendarThumbnails` + `distinctUntilChanged` | `Daos.kt`, `TransactionRepositoryImpl.kt`, `CalendarFlowTest.kt` | Hoàn thành |
-| 3b. Bộ đếm phát lại `Flow` | Chưa định lượng số lần phát lại thừa cho S7 | Bộ đếm phát lại trên các luồng quan sát trong chế độ đo | `perf/`, `TransactionRepositoryImpl.kt` | Đang tích hợp (W3) |
-| 3c. Ổn định Compose | `List`/model chưa đánh dấu ổn định gây recomposition thừa | `@Immutable`, Compose compiler reports, ổn định hóa callback | `domain/model/`, `feature/home/`, `feature/transaction/search/` | Đang tích hợp (W2) |
-| 4a. Khởi tạo trì hoãn backup | `AndroidPortableBackup.init` chạy I/O đồng bộ trong `Application.onCreate` | `dagger.Lazy` / đẩy khôi phục sang luồng nền IO | `MainApplication.kt`, `AndroidPortableBackup.kt` | Đang tích hợp (W1) |
-| 4b. R8 & Resource Shrinking | `isMinifyEnabled = false` làm APK lớn, nạp DEX chậm | Bật R8 + `isShrinkResources = true` + luật ProGuard | `app/build.gradle.kts`, `app/proguard-rules.pro` | Đang tích hợp (W1) |
-| 4c. Baseline Profile | Biên dịch JIT lúc khởi động và cuộn lần đầu | `androidx.baselineprofile` + `profileinstaller` + `BaselineProfileGenerator` | `app/build.gradle.kts`, `macrobenchmark/` | Đang tích hợp (W1) |
+| 3b. Bộ đếm phát lại `Flow` (S7) | Chưa định lượng số lần phát lại thừa trên 4 luồng chính | `PerfCounters` (`AtomicLong`) + `countEmissions` + `FlowEmissionTest` (giảm phát thừa về 0) | `PerfCounters.kt`, `FinancialRepositories.kt`, `FlowEmissionTest.kt` | Hoàn thành |
+| 3c. Ổn định Compose (N4) | Giả định `List`/model gây *non-skippable* | Xác nhận Strong Skipping bật sẵn (143/143 skippable); `remember` + tách tham số hẹp tại Home | `HomeExperience.kt`, `app/build.gradle.kts` | Hoàn thành (tác dụng nhỏ) |
+| 4a. Khởi tạo trì hoãn backup | `AndroidPortableBackup.init` chạy I/O đồng bộ trong `Application.onCreate` | `dagger.Lazy<AndroidPortableBackup>` + `hasInterruptedImport()` + trace `perf.app.onCreate` | `MainApplication.kt`, `AndroidPortableBackup.kt` | Hoàn thành |
+| 4b. R8 & Resource Shrinking (S9) | `isMinifyEnabled = false` làm APK 60 MiB, 4 tệp DEX | Bật R8 + `isShrinkResources` + keep rules tối giản + `-PperfNoMinify` (APK −21,7%, DEX −88,9%) | `app/build.gradle.kts`, `app/proguard-rules.pro` | Hoàn thành |
+| 4c. Baseline Profile | Biên dịch JIT lúc khởi động và cuộn lần đầu | Plugin `1.4.1` + `profileinstaller` + `BaselineProfileGenerator` (`includeInStartupProfile = true`) | `baselineprofile/build.gradle.kts`, `BaselineProfileGenerator.kt`, `app/build.gradle.kts` | Đã tích hợp (chờ sinh & đo) |
 
-*Bảng 3.3. Tóm tắt các kỹ thuật tối ưu triển khai trên BillLocket*
-<!-- TODO lead: cập nhật cột Trạng thái và File tiêu biểu sau khi merge W1, W2, W3 -->
+*Bảng 3.8. Tóm tắt các kỹ thuật tối ưu triển khai trên BillLocket*
+
+---
+
+### 3.8. Sự cố trong quá trình thực hiện
+
+Trong quá trình triển khai song song và vận hành đo lường trên emulator dùng chung, nhóm gặp ba sự cố hạ tầng thực tế và rút ra quy tắc phòng tránh (tích hợp vào `docs/report/HUONG-DAN-DO.md`):
+
+1. **Plugin `androidx.baselineprofile` kéo theo instrumented test khi gọi `assemble`:** Lệnh biên dịch `:baselineprofile:assemble` tự kích hoạt `collectNonMinifiedReleaseBaselineProfile` → `connectedNonMinifiedReleaseAndroidTest`, cài đè biến thể `nonMinifiedRelease` và nạp lại 1.000 giao dịch lên emulator đang chạy phiên đo Macrobenchmark D2 (buộc phải hủy phiên đo trùng). **Cách phòng tránh:** Chỉ biên dịch module này theo variant cụ thể (`:baselineprofile:assembleNonMinifiedRelease :baselineprofile:assembleBenchmarkRelease`) và luôn chạy thử `--dry-run` (`-m`) để kiểm tra không có task `connected*`/`collect*` trước khi chạy tổ hợp lệnh mới.
+2. **Emulator đầy phân vùng `/data` (98%):** Do các bản APK cũ không được gỡ sạch giữa nhiều lần cài đặt và nạp dữ liệu 50.000 giao dịch, phân vùng dữ liệu đầy làm thất bại lượt đo. **Cách phòng tránh:** Kiểm tra dung lượng trống trước mỗi phiên dài bằng `adb shell df -h /data`, chạy `adb shell pm clear com.billlocket.app` và gỡ các APK thử nghiệm cũ khi cần.
+3. **Kịch bản PowerShell dừng sớm do `$ErrorActionPreference = 'Stop'`:** Gradle đôi khi ghi cảnh báo thông thường ra `stderr`, khiến PowerShell hiểu nhầm là lỗi nghiêm trọng và ngắt phiên đo giữa chừng. **Cách phòng tránh:** Đặt `$ErrorActionPreference = 'Continue'` trong các script đo (`tools/perf-run-macro.ps1`) và kiểm tra lỗi tường minh qua `$LASTEXITCODE`.
 
 ---
 
