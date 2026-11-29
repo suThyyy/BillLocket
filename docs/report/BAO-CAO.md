@@ -746,7 +746,7 @@ Tổng A0 → A2: TTID −13,2%, TTFD −24,4%; mọi cấu hình đều dưới
 | Thời gian chuẩn hóa (ms), trung vị (min–max) | ≈ 418 (389–430; n = 4) | 297 (280–319; n = 5) | **≈ −29%** |
 | Đỉnh native heap tăng thêm (MB) | 96–97 | 76–77 | **≈ −21%** |
 | Thời gian nút chụp bị khóa | ≈ 0,4 s | ≈ 0,3 s | B4 chưa làm |
-| Kích thước tệp sau chuẩn hóa | ~1 MB/ảnh (**ước tính**, tối đa 4 MB); `[MÁY THẬT: trung bình 10 ảnh hóa đơn thật]` | — | — |
+| Kích thước tệp sau chuẩn hóa | ~1 MB/ảnh (**ước tính**, tối đa 4 MB); chưa đo bằng ảnh hóa đơn thật | — | — |
 
 *Bảng 4.8. Chụp hóa đơn liền tay: thời gian và bộ nhớ khi chuẩn hóa ảnh trên thiết bị thật*
 
