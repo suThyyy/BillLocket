@@ -134,7 +134,7 @@ Lý thuyết (B-tree, FTS, ART/AOT) **không có slide riêng**. Mỗi slide k�
 | --- | --- | --- | --- | --- |
 | D1 (1:30) | Tìm kiếm chậm khi 10k giao dịch | App + đồng hồ trên màn hình | Tắt `fts` + `paging` → gõ "cafe" → bật lại → gõ lại | Kết quả hiện chậm hẳn so với tức thì |
 | D2 (1:30) | Cuộn Home khựng, nạp cả bảng | App, Profiler Memory | Tắt `optimized` → cuộn → bật → cuộn | Heap tăng mạnh so với phẳng |
-| D3 (1:00) | Truy vấn quét cả bảng | `EXPLAIN QUERY PLAN` (kết quả `QueryPlanTest`) | Chiếu output trước/sau | `SCAN` → `SEARCH USING INDEX` |
+| D3 (1:00) | Truy vấn quét cả bảng | `EXPLAIN QUERY PLAN` (kết quả `QueryPlanTest`) | Chiếu output trước/sau | Trước: `USE TEMP B-TREE FOR ORDER BY` (phải sắp xếp tạm) → Sau: đi thẳng theo index `(occurred_at, id)`, hết TEMP B-TREE (Bảng 3.2) |
 | D4 (1:00) | Khởi động lạnh | Video quay sẵn 2 lần mở app R0/R4, hoặc số Macrobenchmark | Phát song song | Chỉ demo nếu P1 cho thấy khác biệt rõ |
 
 - **Cần thêm vào app (nhỏ):** một lớp hiển thị góc màn hình trong bản `benchmark`, gồm thời gian truy vấn gần nhất (ms) và số lần phát lại `Flow` lấy từ `PerfCounters`. Nhóm 8 được thầy "ok ok" ở chỗ có số trên màn hình. Nhìn bằng mắt "nhanh hơn" chưa đủ.
