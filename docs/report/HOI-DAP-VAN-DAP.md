@@ -1,6 +1,57 @@
 # Câu hỏi vấn đáp dự kiến — BillLocket
 
-Ở buổi 20/11/2026, giảng viên hỏi trực tiếp **từng thành viên** về cơ chế kỹ thuật và chấm **chung cho cả nhóm** (xem `GOP-Y-GIANG-VIEN.md`). Mọi thành viên đọc hết file này, không chỉ phần mình làm. Mỗi câu trả lời nên nói được: *vấn đề → cơ chế → trong BillLocket làm ở đâu → số đo*.
+Buổi báo cáo của nhóm là **thứ 6, 4/12/2026**. Thầy Lê Bá Cường hỏi **bất kỳ thành viên nào** về cơ chế kỹ thuật, kể cả phần mình không trực tiếp làm, và chấm **chung cho cả nhóm** (xem `GOP-Y-GIANG-VIEN.md`). Thầy từng chê Nhóm 8 sơ sài vì không trả lời được từng thành viên (câu LRU), và chê Nhóm 3 chỉ giảm dung lượng APK (câu R8 cắt thư viện thế nào). Mỗi câu nên nói được: *vấn đề → cơ chế → trong BillLocket làm ở đâu → số đo*.
+
+## Cách dùng
+
+1. **Tự luyện:** mỗi người tự trả lời **to** từng câu, **không nhìn đáp án**, rồi mới đối chiếu. Câu nào vấp thì tick vào bảng bên dưới sau khi đã nói trôi chảy được 2 lần liên tiếp.
+2. **Hai buổi hỏi chéo:** người hỏi **chọn câu không thuộc phần của người trả lời** (ví dụ người làm Paging bị hỏi R8, người làm khởi động bị hỏi FTS4). Người hỏi bấm giờ, mỗi câu tối đa 1 phút.
+3. **Số chưa có:** chỗ nào ghi `[MÁY THẬT: ...]` là số đo trên realme RMX3370 đang chờ điền. Không tự bịa số. Số lấy từ emulator thì nói rõ là "emulator".
+4. Khung câu trả lời nói miệng: *người dùng thấy gì → nguyên nhân → công cụ đo → kỹ thuật → số trước/sau*.
+
+### Bảng tick
+
+Tick `x` khi thành viên tự trả lời được, không nhìn đáp án.
+
+| Câu | [TV1] | [TV2] | [TV3] |
+| --- | --- | --- | --- |
+| 1 |  |  |  |
+| 2 |  |  |  |
+| 3 |  |  |  |
+| 4 |  |  |  |
+| 5 |  |  |  |
+| 6 |  |  |  |
+| 7 |  |  |  |
+| 8 |  |  |  |
+| 9 |  |  |  |
+| 10 |  |  |  |
+| 11 |  |  |  |
+| 12 |  |  |  |
+| 13 |  |  |  |
+| 14 |  |  |  |
+| 15 |  |  |  |
+| 16 |  |  |  |
+| 17 |  |  |  |
+| 18 |  |  |  |
+| 19 |  |  |  |
+| 20 |  |  |  |
+| 21 |  |  |  |
+| 22 |  |  |  |
+| 23 |  |  |  |
+| 24 |  |  |  |
+| 25 |  |  |  |
+| 26 |  |  |  |
+| 27 |  |  |  |
+| 28 |  |  |  |
+| 29 |  |  |  |
+| 30 |  |  |  |
+| 31 |  |  |  |
+| 32 |  |  |  |
+| 33 |  |  |  |
+| 34 |  |  |  |
+| 35 |  |  |  |
+| 36 |  |  |  |
+| 37 |  |  |  |
 
 ## A. Bức tranh chung và phương pháp
 
@@ -100,3 +151,88 @@ AGP mặc định `isMinifyEnabled = false` cho release; BillLocket trước đ�
 - Khi đầy, cache bỏ phần tử **ít được dùng gần đây nhất** (*Least Recently Used*). Cài đặt gồm một bảng băm để tra O(1) và một danh sách liên kết theo thứ tự truy cập: mỗi lần đọc thì đưa phần tử lên đầu, khi vượt giới hạn dung lượng thì xóa từ cuối.
 - Không phải mọi ảnh đọc lên đều được giữ mãi; giới hạn dung lượng ngăn tràn RAM.
 - Bitmap được giải mã theo kích thước khung hiển thị, vì bộ nhớ = W × H × 4 byte. Một ảnh 1080×1440 chiếm khoảng 6,2 MB nếu giải mã nguyên kích thước.
+
+## F. Câu mở rộng cho buổi 4/12 (hỏi bất kỳ thành viên nào)
+
+Các câu 23–37 nhắm vào những chỗ thầy dễ hỏi vặn: khác gì project khóa trước, số liệu có thực tế không, cơ chế bên dưới từng kỹ thuật. Các số nêu "emulator" lấy từ báo cáo (Emulator API 34).
+
+**23. Đề tài này khác gì project khóa trước, có gì sâu?**
+- Có bằng chứng ngoài thực tế: Cashew (app chi tiêu offline, mã nguồn mở) có issue #1090, thêm giao dịch trễ ~1 s ở vài nghìn giao dịch. Họ chỉ ra ba nguyên nhân: thiếu index, truy vấn không giới hạn, mọi luồng dữ liệu chạy lại sau mỗi lần ghi. BillLocket đã xử lý đúng ba chỗ đó.
+- Sâu ở chỗ **đo theo quy mô** (1k, 10k, 20k, 50k giao dịch) và có bằng chứng cơ chế (`EXPLAIN QUERY PLAN`), không chỉ nói "nhanh hơn".
+- Có **hai kết quả âm** được đo rồi bỏ: bảng ảnh đại diện tính sẵn (N7, chỉ tốn thêm 1,3–4,0 ms ở 50k) và gắn `@Immutable` hàng loạt (N4, vì strong skipping đã bật sẵn). Biết đo để quyết định không làm cũng là một đóng góp.
+- Phép đo "bấm Lưu → Home/widget tính lại theo N" so được trực tiếp với con số ~1 s của Cashew: [MÁY THẬT: thời gian lưu giao dịch ở 1k / 10k / 20k / 50k, bản Trước và bản Sau].
+
+**24. 50.000 giao dịch có thực tế không?**
+- Không nói đó là người dùng điển hình. Nhóm dùng mô hình **~280 giao dịch/tháng** cho người ghi chép kỹ (~9 khoản/ngày; người phổ thông ~85/tháng). Số tham chiếu: khảo sát Atlanta Fed 2024 (Mỹ), khoảng 48 lần thanh toán/người/tháng. Chưa tìm được số liệu công khai của Việt Nam.
+- Mật độ giữ cố định, cái tăng là **số năm**: 10.000 giao dịch ≈ 3 năm, 20.000 ≈ 6 năm, 50.000 ≈ 15 năm. 50k là **giới hạn trên / kiểm thử chịu tải**, dùng để chứng minh xu hướng.
+- Giới hạn thật với người dùng là **dung lượng ảnh**: ~30% giao dịch có 1–3 ảnh, ~1 MB/ảnh (ước tính), 6 năm khoảng 12 GB. Bộ nhớ trong cạn trước khi truy vấn chậm. Bộ dữ liệu thử dùng hard link từ 12 ảnh mẫu nên che chi phí này. [MÁY THẬT: kích thước thật của 10 ảnh hóa đơn chụp qua app]
+
+**25. App offline thì tối ưu ở đâu, khác app có server thế nào?**
+App có server (như Nhóm 2) phân trang ở API, lọc ở máy chủ, nhờ CDN resize ảnh. BillLocket không có server nên **mọi chi phí nằm trên máy người dùng**: CPU lọc/sắp xếp, RAM nạp dữ liệu, truy vấn chạy lại khi ghi, dung lượng ảnh. Vì vậy phân trang là trên SQLite cục bộ (keyset), lọc và tổng hợp đẩy xuống SQL, ảnh phải xử lý ngay tại máy lúc chụp. Chi phí tăng theo số giao dịch $N$ và theo số năm dùng.
+
+**26. Vì sao lưu một giao dịch có thể chậm dần? `InvalidationTracker` hoạt động thế nào? `distinctUntilChanged` chặn được gì và không chặn được gì?**
+- Một lần lưu ghi vài bảng (`transactions`, `transaction_images`, `transaction_search`). Room dùng `InvalidationTracker`: trigger SQLite đánh dấu **bảng** nào vừa bị ghi; khi transaction kết thúc, Room báo cho mọi `Flow` quan sát bảng đó chạy lại truy vấn. Granularity là bảng, không phải dòng. Home, lịch, widget, Insights, ngân sách đều chạy lại; nếu truy vấn quét cả bảng thì thời gian lưu tăng theo $N$ (đúng lỗi Cashew).
+- `distinctUntilChanged` so kết quả mới với kết quả vừa phát bằng `equals`; bằng nhau thì không phát tiếp, nên map, `StateFlow` và recomposition phía sau không chạy. Nó **chặn được phát thừa** (ví dụ ghi ở tháng khác không làm Home dựng lại).
+- Nó **không chặn được** việc truy vấn vẫn chạy lại, vì phép so nằm sau truy vấn. Chi phí truy vấn chỉ giảm nhờ truy vấn hẹp theo tháng, index và `SUM ... GROUP BY`. Chi phí ghi (kể cả cập nhật FTS) cũng không thuộc phạm vi của nó. Mã: `TransactionRepositoryImpl.kt:55-60`.
+
+**27. Keyset khác OFFSET thế nào? Vì sao `getRefreshKey` trả `null`?**
+- OFFSET: `LIMIT k OFFSET p·k` phải đọc rồi bỏ p·k dòng đầu, chi phí O(log N + p·k), trang sâu thì chậm. Keyset: nhớ cặp `(occurred_at, id)` của dòng cuối, hỏi `WHERE (occurred_at < ?) OR (occurred_at = ? AND id < ?) ... LIMIT k`; nhờ index `(occurred_at, id)` nhảy thẳng vào vị trí, O(log N + k). Không trùng hay sót dòng khi có giao dịch mới chèn vào.
+- `getRefreshKey` trả `null` vì keyset chỉ đi về phía cũ hơn, không có `prevKey` để nạp ngược. Nếu làm mới tại vị trí đang cuộn thì mất các dòng phía trên, nên làm mới luôn tải lại từ dòng mới nhất. `Prepend` trả trang rỗng. Mã: `TransactionPagingSource.kt:25,41`.
+
+**28. FTS4 lưu gì, chỉ mục đảo là gì, vì sao phải bỏ dấu tiếng Việt cả khi ghi lẫn khi tìm?**
+- FTS4 là bảng ảo; SQLite tách văn bản thành từ (token) rồi lưu **chỉ mục đảo**: mỗi từ → danh sách `docid` (dòng) chứa từ đó. Tìm một từ là tra từ trong cấu trúc có thứ tự rồi lấy danh sách, không quét từng dòng. Trong BillLocket, bảng `transaction_search` chứa ghi chú; cột `transaction_id` khai báo `notIndexed` (`Entities.kt:210`).
+- Tokenizer `simple` chỉ hạ chữ thường **ASCII**, nên "Cà phê" không khớp "ca phe". Nhóm chuẩn hóa (hạ chữ, NFD bỏ dấu, `đ → d`, ký tự lạ thành khoảng trắng) bằng `SearchText.normalize` (`SearchText.kt:20-25`).
+- Phải làm **cả hai phía**: chỉ mục chứa "ca phe" mà truy vấn còn dấu "cà phê" thì không khớp, và ngược lại. Truy vấn thành `ca* phe*` (khớp đầu từ, `SearchText.kt:32-35`). Ghi chú gốc vẫn nằm ở `transactions.note`; chỉ bản sao trong chỉ mục bị bỏ dấu.
+
+**29. `EXPLAIN QUERY PLAN` đọc thế nào? `SCAN` và `SEARCH USING INDEX` khác gì? `USE TEMP B-TREE FOR ORDER BY` là gì?**
+- `EXPLAIN QUERY PLAN` cho biết SQLite **định** chạy truy vấn thế nào, không chạy thật.
+- `SCAN`: duyệt cả bảng, O(N). `SEARCH ... USING INDEX`: dùng index nhảy tới đúng khoảng dòng cần, O(log N + số dòng khớp).
+- `USE TEMP B-TREE FOR ORDER BY`: không có index đúng thứ tự nên SQLite gom mọi dòng khớp vào cấu trúc tạm rồi sắp xếp, O(M log M), và chưa trả được dòng đầu khi chưa đọc hết. Với index `(occurred_at, id)` khớp `ORDER BY`, dòng này biến mất và truy vấn dừng ngay sau `LIMIT`.
+- Cách trình bày: `page()` cũ `SCAN transactions` kèm sắp xếp tạm; `page()` mới `SEARCH ... USING INDEX index_transactions_occurred_at_id`. Index khai báo ở `Entities.kt:71`.
+
+**30. R8 cắt thư viện không có mã nguồn bằng cách nào? Vì sao nói nó là phần phụ? AGP có tự bật không?**
+- R8 làm trên **bytecode**, không cần mã nguồn: bắt đầu từ điểm vào (thành phần khai báo trong Manifest và các luật `-keep`, gồm luật đi kèm thư viện), lần theo lời gọi để đánh dấu cái tới được, bỏ phần còn lại (*tree shaking*), rồi inline, gộp lớp, đổi tên.
+- **AGP không tự bật.** Mặc định `isMinifyEnabled = false` cho release. BillLocket bật tường minh ở `app/build.gradle.kts:36-38`, có cờ `-PperfNoMinify=true` để tắt khi cần đo riêng đóng góp của R8. Reflection (Room, WorkManager, Glance) cần luật `-keep`, nên phải kiểm thử lại bản thu gọn.
+- Là **phần phụ có đo**, không phải đóng góp chính: giảm dung lượng không phải mục tiêu, và thầy đã chê Nhóm 3 vì chỉ làm phần này. Số phụ (báo cáo, S9): APK `release` −21,7%, DEX −88,9% (4 tệp → 1 tệp), số lớp 39.124 → 8.098. Tác động lên khởi động trên emulator **chưa kết luận được** (nhiễu). [MÁY THẬT: TTID/TTFD lạnh R1 so với R2, trung vị và P90]
+
+**31. Baseline Profile là gì, khác JIT/AOT ra sao, vì sao không chắc thấy khác biệt trên máy mạnh?**
+- ART bình thường thông dịch, JIT các hàm nóng khi chạy, rồi biên dịch AOT dần lúc máy rảnh. Lần chạy đầu sau khi cài vì thế chạy nhiều mã chưa biên dịch.
+- Baseline Profile là danh sách lớp/hàm của luồng khởi động và cuộn, đóng gói trong APK; `ProfileInstaller` cho ART biên dịch AOT chúng ngay khi cài. Sinh bằng `BaselineProfileGenerator` chạy luồng thật.
+- Trên máy mạnh (Snapdragon 870) JIT làm nóng rất nhanh và ART tự biên dịch nền sau vài lần chạy, nên khác biệt chủ yếu nằm ở **lần mở đầu tiên sau cài** và có thể chìm trong nhiễu. Trên emulator nhóm chưa kết luận được. Vì vậy chỉ so bằng `CompilationMode.None` với `Partial(BaselineProfileMode.Require)`. [MÁY THẬT: TTID/TTFD lạnh R3 so với R4; nếu chênh lệch nằm trong nhiễu thì nói thẳng là không chứng minh được]
+
+**32. Đo thế nào cho khỏi bị "lần đó thế, lần khác không thế"?**
+- Macrobenchmark chạy nhiều lượt lặp mỗi kịch bản, có lượt làm nóng bỏ đi (S8: 2 làm nóng + 7 đo); báo **trung vị** (không bị một lần dị thường kéo lệch) và **P90** (xem trường hợp xấu). Trên máy thật: 3 phiên × 10 lần.
+- `CompilationMode` đặt cố định: `None` để đo trường hợp xấu nhất, `Partial` + Baseline Profile để đo trường hợp thực tế sau cài.
+- Cùng bộ dữ liệu sinh từ `seed = 42` (giống nhau từng dòng), cùng máy, cùng bản build; mỗi bước chỉ đổi đúng một kỹ thuật. Có test kiểm tra kết quả cũ/mới trùng nhau. Bằng chứng nhiễu: ở emulator có lần TTFD ấm 18.022 ms, nên nhóm không dùng các số khởi động đó để kết luận.
+
+**33. Bitmap 16 MP tốn bao nhiêu RAM? Vì sao xoay ảnh lại tốn gấp đôi? `inSampleSize` là gì?**
+- Bitmap giải mã `ARGB_8888` tốn W × H × 4 byte. Ảnh 16 MP (4608 × 3456) là 4608 × 3456 × 4 ≈ 63,7 triệu byte ≈ **61 MB**, bất kể file JPEG chỉ vài MB.
+- Xoay bằng `Bitmap.createBitmap(..., matrix)` tạo **bản sao mới** trong khi bản gốc còn sống, nên đỉnh khoảng 2 × 61 ≈ 122 MB (tính từ mã, chưa đo). Mã hiện tại: `decodeBounded` chỉ thu nhỏ khi cạnh dài lớn hơn 5.120 px (`AndroidMediaStore.kt:288-292`), nên 4608 px được giải mã nguyên; `orient` xoay (`:294-301`); sau đó mới `scaleLongEdge(2560)`. Nút chụp bị khóa trong lúc xử lý.
+- `inSampleSize = n` bảo bộ giải mã chỉ lấy 1 pixel trong mỗi khối n × n, nên bitmap nhỏ đi n² lần (n là lũy thừa của 2). Hạn chế: bước nhảy thô; với 4608 px thì n = 2 ra 2304 px, thấp hơn 2560 mong muốn. Cách khác: `ImageDecoder.setTargetSize` (API 28+, mà `minSdk` của app là 26). Phần sửa luồng chụp thuộc mục "Chụp hóa đơn liền tay", **nhóm chưa chốt làm**; nếu đã sửa thì cập nhật câu này. [MÁY THẬT: đỉnh heap/PSS và thời gian từ bấm chụp đến sẵn sàng, 1 tấm và 5 tấm liên tiếp]
+
+**34. LRU cache của Coil hoạt động thế nào? Bộ nhớ đệm RAM 25% và đĩa 512 MB nghĩa là gì?** *(thầy đã hỏi Nhóm 8)*
+- LRU (*Least Recently Used*): khi cache đầy, bỏ mục **ít được dùng gần đây nhất**. Cài đặt điển hình: bảng băm để tra O(1) kết hợp danh sách liên kết theo thứ tự truy cập; mỗi lần đọc thì đưa mục lên đầu, khi vượt giới hạn thì xóa từ cuối (Java: `LinkedHashMap` ở chế độ access-order).
+- Cấu hình ở `MainApplication.kt:48-56`: `maxSizePercent(context, 0.25)` nghĩa là bộ nhớ đệm RAM (Bitmap đã giải mã) tối đa **25% bộ nhớ hệ thống cấp cho app**, không phải 25% RAM máy. `maxSizeBytes(512 MB)` là trần dung lượng thư mục `cacheDir/image_cache`; vượt thì xóa mục cũ nhất.
+- Mục RAM tính theo số byte của Bitmap, nên ảnh to chiếm nhiều chỗ và đẩy ảnh khác ra. Vì Coil giải mã theo kích thước khung hiển thị, mỗi ô lịch chỉ tốn vài trăm KB. Theo thiết kế của Coil, đĩa cache chủ yếu dành cho ảnh tải qua mạng; ảnh BillLocket nằm sẵn trên máy (chưa kiểm tra riêng tác dụng của đĩa cache trong BillLocket). [MÁY THẬT: `dumpsys meminfo` khi lướt 12 tháng, nếu đo]
+
+**35. Demo hai app "Trước" và "Sau" có công bằng không?**
+- **Cùng mã nguồn**: hai biến thể build của một dự án. "Sau" là bản `benchmark` (R8 bật, có Baseline Profile, mọi `PerfFlags` bật). "Trước" (`before`) chỉ khác: `isMinifyEnabled = false`, cờ mặc định tắt (`PERF_DEFAULTS_ON = false`), và xóa profile đã biên dịch sau khi cài (`app/build.gradle.kts:53-60`). Cờ tắt thì chạy nhánh mã cũ (legacy) vẫn giữ trong repo.
+- **Cùng dữ liệu**: nạp bằng `seed = 42`, giống nhau từng dòng; cùng một điện thoại, mở xen kẽ trong vài giây.
+- **Khác gói** (`applicationIdSuffix = ".before"`) nên dữ liệu độc lập, không phá nhau.
+- Điều cần nói thật: lược đồ DB (kể cả index `(occurred_at, id)`, `Entities.kt:71`) giống nhau ở cả hai bản; cờ chỉ đổi đường truy vấn. Vì vậy "Trước" không phải bản "chưa có index trong schema" mà là bản chạy truy vấn cũ. Số đo chính thức lấy từ Macrobenchmark; demo chỉ để nhìn.
+
+**36. Ngưỡng nào thì gọi là chậm?**
+Dùng chuẩn ngoài, không tự đặt:
+- Android vitals: khởi động lạnh chậm khi ≥ 5 s (ấm ≥ 2 s, nóng ≥ 1,5 s); ngân sách khung hình 16,7 ms ở 60 Hz (8,3 ms ở 120 Hz, RMX3370 chạy 120 Hz); khung hình đơ khi > 700 ms; ANR khi luồng chính không phản hồi đầu vào trong 5 s.
+- Nielsen: 0,1 s là cảm giác tức thì, 1 s còn liền mạch, 10 s mất tập trung.
+- Quy ra BillLocket: lưu giao dịch ≤ 100 ms; tìm kiếm ≤ 1 s sau khi ngừng gõ; chụp xong sẵn sàng chụp tiếp ≤ 1 s. Cashew bị chê ở mức ~1 s khi lưu.
+
+**37. Nhóm 2 làm đồ họa, nhóm mình có xét overdraw, recomposition không?**
+Có xét, theo bảng đối chiếu 6 kỹ thuật của Nhóm 2:
+- Windowing / `getItemLayout`: `LazyColumn` có sẵn windowing, mọi danh sách có `key`; kiểm chứng bằng frame P90.
+- Overdraw: kiểm bằng Debug GPU Overdraw trên Home, Lịch, Recap. [MÁY THẬT: ảnh chụp overdraw, nếu đã làm]
+- Image pipeline: tương ứng là chuẩn hóa ảnh khi chụp (không có CDN, xử lý ngay trên máy).
+- `React.memo` / Context splitting: tương ứng là strong skipping của Compose (đã đo, N4 là kết quả âm) và `distinctUntilChanged`.
+- Cache và prefetch ảnh: Coil LRU (câu 34).
+- Debounce tìm kiếm: đã có, kèm FTS và Paging.
+- **Nghi vấn chưa đo:** màn Bản đồ đọc `cameraPositionState.position.zoom` ngay trong composition (`MapFeature.kt:408`), có thể làm dựng lại marker mỗi khung hình khi kéo. Cách sửa chuẩn là `derivedStateOf`. Đây mới là suy ra từ đọc mã, cần đếm bằng Layout Inspector trước khi khẳng định.
