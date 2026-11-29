@@ -14,6 +14,20 @@ Các phát hiện ghi "**(đọc mã)**" là suy ra từ mã nguồn, **chưa đ
 
 ---
 
+## Lưu ý: không làm lại từ đầu
+
+Toàn bộ mã và số đo của 4 nhóm kỹ thuật cũ **được giữ nguyên**. Các trụ A/B/C chỉ là **cách sắp xếp và kể lại** theo hành trình người dùng, kèm một phần bổ sung (Trụ B) có thể làm hoặc không:
+
+| Nhóm cũ | Vào trụ mới | Còn thiếu |
+| --- | --- | --- |
+| Nhóm 1: Paging 3 + keyset | Trụ A | Đo trên máy thật |
+| Nhóm 2: index, FTS4, EQP | Trụ A | Đo trên máy thật |
+| Nhóm 3: `distinctUntilChanged`, tổng hợp SQL | Trụ A, và đo "lưu giao dịch" ở Trụ C | Đo trên máy thật, thêm một trace `save_transaction` |
+| Nhóm 4: lazy init, R8, Baseline Profile | Trụ C | Đo trên máy thật (Bảng B) |
+| *(mới, tùy chọn)* luồng chụp ảnh | Trụ B | Code + đo |
+
+Việc bắt buộc vẫn là **đo trên máy thật**. Trụ B và D chỉ làm thêm nếu nhóm còn thời gian.
+
 ## 0. Tóm tắt
 
 1. **Thị trường xác nhận bài toán là có thật.** Cashew (app quản lý chi tiêu mã nguồn mở, ~2.000–13.000 giao dịch) ghi nhận lỗi "thêm giao dịch trễ ~1 giây, tăng theo kích thước dữ liệu". Họ chỉ ra đúng ba nguyên nhân mà BillLocket đã sửa: thiếu index, truy vấn không giới hạn, mọi luồng dữ liệu tính lại sau mỗi lần ghi. Họ vừa sửa ngày 24/11/2026 bằng cách thêm index. Simplifi (Quicken) chậm sau khi người dùng nhập 36.000 giao dịch; nhân viên hỗ trợ khuyên "giới hạn lịch sử". GnuCash và MS Money thì người dùng phải tự lưu trữ bớt các năm cũ. → Phần tối ưu dữ liệu nhóm đã làm có **bằng chứng ngoài thực tế**, không phải bài toán tự đặt ra.
