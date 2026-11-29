@@ -3,9 +3,12 @@ package com.billlocket.app.media
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
+import android.os.Build
 import android.util.JsonReader
 import android.util.JsonWriter
+import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import com.billlocket.app.data.local.dao.TransactionDao
@@ -77,11 +80,13 @@ class AndroidMediaStore @Inject constructor(
         val source = paths.stagingFile(safe)
         val inspection = inspect(source)
         check(source.length() in 1..MAX_SOURCE_BYTES)
-        val decoded = decodeBounded(source, inspection.widthPx, inspection.heightPx)
-        val oriented = orient(decoded, inspection.orientationDegrees, inspection.mirrored)
-        if (oriented !== decoded) decoded.recycle()
-        var outputBitmap = scaleLongEdge(oriented, MediaCompressionPolicy.PRIMARY_LONG_EDGE)
-        if (outputBitmap !== oriented) oriented.recycle()
+        val decoded = decodeNearTarget(source, inspection)
+        val scaled = scaleLongEdge(decoded.bitmap, MediaCompressionPolicy.PRIMARY_LONG_EDGE)
+        if (scaled !== decoded.bitmap) decoded.bitmap.recycle()
+        var outputBitmap =
+            if (decoded.oriented) scaled
+            else orient(scaled, inspection.orientationDegrees, inspection.mirrored)
+        if (outputBitmap !== scaled) scaled.recycle()
         val output = File(source.parentFile, "${safe.imageId.value}.normalized")
         compress(outputBitmap, output, MediaCompressionPolicy.PRIMARY_QUALITY)
         if (output.length() > MediaCompressionPolicy.MAX_OUTPUT_BYTES) {
@@ -285,10 +290,41 @@ class AndroidMediaStore @Inject constructor(
         }.getOrNull()
     }
 
-    private fun decodeBounded(file: File, width: Int, height: Int): Bitmap {
-        var sample = 1
-        while (maxOf(width, height) / sample > MediaCompressionPolicy.PRIMARY_LONG_EDGE * 2) sample *= 2
-        return requireNotNull(BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample }))
+    private class DecodedBitmap(val bitmap: Bitmap, val oriented: Boolean)
+
+    private fun decodeNearTarget(file: File, inspection: DraftInspection): DecodedBitmap {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && inspection.mimeType.equals(JPEG_MIME, ignoreCase = true)) {
+            try {
+                return decodeWithImageDecoder(file, inspection)
+            } catch (_: IOException) {
+            }
+        }
+        val sample = DecodeSizing.sampleSizeKeepingLongEdge(
+            inspection.widthPx,
+            inspection.heightPx,
+            MediaCompressionPolicy.PRIMARY_LONG_EDGE,
+        )
+        val bitmap = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+        return DecodedBitmap(requireNotNull(bitmap), oriented = false)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.P)
+    private fun decodeWithImageDecoder(file: File, inspection: DraftInspection): DecodedBitmap {
+        var oriented = true
+        val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val size = info.size
+            oriented = DecodeSizing.decoderAppliedOrientation(
+                inspection.widthPx,
+                inspection.heightPx,
+                inspection.orientationDegrees,
+                size.width,
+                size.height,
+            )
+            val target = DecodeSizing.fitLongEdge(size.width, size.height, MediaCompressionPolicy.PRIMARY_LONG_EDGE)
+            if (target.width != size.width || target.height != size.height) decoder.setTargetSize(target.width, target.height)
+        }
+        return DecodedBitmap(bitmap, oriented)
     }
 
     private fun orient(bitmap: Bitmap, degrees: Int, mirrored: Boolean): Bitmap {
@@ -301,10 +337,9 @@ class AndroidMediaStore @Inject constructor(
     }
 
     private fun scaleLongEdge(bitmap: Bitmap, maximum: Int): Bitmap {
-        val edge = maxOf(bitmap.width, bitmap.height)
-        if (edge <= maximum) return bitmap
-        val scale = maximum.toDouble() / edge
-        return Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true)
+        val target = DecodeSizing.fitLongEdge(bitmap.width, bitmap.height, maximum)
+        if (target.width == bitmap.width && target.height == bitmap.height) return bitmap
+        return Bitmap.createScaledBitmap(bitmap, target.width, target.height, true)
     }
 
     private fun compress(bitmap: Bitmap, file: File, quality: Int) {
