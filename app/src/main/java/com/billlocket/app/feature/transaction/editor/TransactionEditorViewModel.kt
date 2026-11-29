@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.billlocket.app.domain.model.*
 import com.billlocket.app.domain.port.Clock
+import com.billlocket.app.perf.PerfTrace
 import com.billlocket.app.domain.port.MediaStorePort
 import com.billlocket.app.domain.repository.*
 import com.billlocket.app.domain.result.Outcome
@@ -448,7 +449,7 @@ class TransactionEditorViewModel @Inject constructor(
             images = emptyList(),
         )
         val sourceId = current.sourceTransactionId
-        val result = if (sourceId == null) {
+        val result = PerfTrace.suspending(PerfTrace.SAVE) { if (sourceId == null) {
             val prepared = current.images.mapNotNull(DraftImage::asPrepared)
             createTransaction(command, prepared)
         } else {
@@ -472,11 +473,14 @@ class TransactionEditorViewModel @Inject constructor(
                 is Outcome.Success -> Outcome.Success(sourceId)
                 is Outcome.Failure -> updated
             }
-        }
-        when (result) {
-            is Outcome.Success -> {
+        }.also { saved ->
+            if (saved is Outcome.Success) {
                 val monthStart = YearMonth.from(LocalDate.ofEpochDay(command.occurred.localDateEpochDay)).atDay(1).toEpochDay()
                 evaluateBudgetThresholds(monthStart)
+            }
+        } }
+        when (result) {
+            is Outcome.Success -> {
                 drafts.delete(draftId)
                 effectChannel.send(TransactionEditorEffect.NavigateDetail(result.value, sourceId != null))
             }

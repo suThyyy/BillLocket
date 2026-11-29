@@ -21,6 +21,8 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        buildConfigField("boolean", "PERF_DEFAULTS_ON", "true")
+        manifestPlaceholders["perfControlLabel"] = "BillLocket Perf"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -47,11 +49,24 @@ android {
             matchingFallbacks += listOf("release")
             isDebuggable = false
         }
+        // "Before" app for the side-by-side demo: installs next to benchmark, R8 off, every PerfFlags off.
+        create("before") {
+            initWith(getByName("benchmark"))
+            applicationIdSuffix = ".before"
+            isMinifyEnabled = false
+            isShrinkResources = false
+            buildConfigField("boolean", "PERF_DEFAULTS_ON", "false")
+            manifestPlaceholders["perfControlLabel"] = "Perf (Trước)"
+        }
     }
     sourceSets {
         // Shared perf tooling (dataset generator + seed activity); never part of release.
         getByName("debug").java.srcDir("src/perf/java")
         getByName("benchmark").java.srcDir("src/perf/java")
+        getByName("before").apply {
+            java.srcDir("src/perf/java")
+            manifest.srcFile("src/benchmark/AndroidManifest.xml")
+        }
         // Baseline Profile generation runs on the plugin's non-minified copy of release; it needs the seeder.
         maybeCreate("nonMinifiedRelease").apply {
             java.srcDir("src/perf/java")
@@ -67,6 +82,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {

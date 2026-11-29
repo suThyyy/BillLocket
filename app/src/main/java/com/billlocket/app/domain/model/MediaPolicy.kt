@@ -43,7 +43,7 @@ object MediaCompressionPolicy {
 }
 
 object OwnedMediaReference {
-    const val AUTHORITY = "com.billlocket.app.media"
+    val AUTHORITY = "${com.billlocket.app.BuildConfig.APPLICATION_ID}.media"
     private val idPattern = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
 
     fun requireId(value: String): String {

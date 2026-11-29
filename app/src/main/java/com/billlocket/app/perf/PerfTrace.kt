@@ -28,4 +28,5 @@ object PerfTrace {
     const val WIDGET_PHOTO_PROCESS = "perf.widgetPhoto.process"
     const val WIDGET_CANDIDATES = "perf.widgetCandidates"
     const val PERIOD = "perf.period"
+    const val SAVE = "perf.save"
 }

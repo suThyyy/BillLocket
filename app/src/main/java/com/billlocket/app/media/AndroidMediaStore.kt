@@ -368,8 +368,8 @@ class AndroidMediaStore @Inject constructor(
 
     private companion object {
         const val JPEG_MIME = "image/jpeg"
-        const val SHARE_AUTHORITY = "com.billlocket.app.fileprovider"
-        const val MEDIA_AUTHORITY = "com.billlocket.app.media"
+        val SHARE_AUTHORITY = "${com.billlocket.app.BuildConfig.APPLICATION_ID}.fileprovider"
+        val MEDIA_AUTHORITY = OwnedMediaReference.AUTHORITY
         const val MAX_SOURCE_BYTES = 32L * 1024 * 1024
         const val MAX_SOURCE_PIXELS = 100_000_000L
         const val SAFETY_WINDOW_MILLIS = 24L * 60 * 60 * 1000

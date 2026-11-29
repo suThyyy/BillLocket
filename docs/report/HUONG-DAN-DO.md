@@ -82,15 +82,36 @@ Cờ `-PperfNoMinify=true` trong `app/build.gradle.kts` cho phép build biến t
 Macrobenchmark sẽ tự gọi `PerfSeedActivity` trong `@Before` dựa vào tham số `perfCount`, và tự bỏ qua nếu cơ sở dữ liệu đã nạp đúng `(count, seed, months)`. Tuy nhiên, khi đo thủ công (Perfetto, Android Studio Profiler, `dumpsys meminfo`/`gfxinfo`), bạn có thể nạp trực tiếp bằng `adb`:
 
 ```powershell
-# D1: 1.000 giao dịch (~618 ảnh, 12 tháng)
+# Từ 29/11 (PerfSeedSpec VERSION 2): mật độ cố định ~280 giao dịch/tháng (người ghi chép kỹ), chỉ tăng số năm.
+# D1: 1.000 giao dịch, 12 tháng (người dùng phổ thông)
 adb shell am start -W -n com.billlocket.app/.perf.PerfSeedActivity --ei count 1000 --el seed 42 --ez confirmWipe true
 
-# D2: 10.000 giao dịch (~6.151 ảnh, 36 tháng)
+# D2: 10.000 giao dịch, 36 tháng (3 năm)
 adb shell am start -W -n com.billlocket.app/.perf.PerfSeedActivity --ei count 10000 --el seed 42 --ez confirmWipe true
 
-# D3: 50.000 giao dịch (~29.867 ảnh, 60 tháng)
+# D2b: 20.000 giao dịch, 72 tháng (6 năm) — bộ dữ liệu dùng cho demo
+adb shell am start -W -n com.billlocket.app/.perf.PerfSeedActivity --ei count 20000 --el seed 42 --ez confirmWipe true
+
+# D3: 50.000 giao dịch, 179 tháng (~15 năm) — giới hạn trên, không phải người dùng điển hình
 adb shell am start -W -n com.billlocket.app/.perf.PerfSeedActivity --ei count 50000 --el seed 42 --ez confirmWipe true
 ```
+
+### 3.1. Cài hai app "Trước" và "Sau" song song để demo
+
+Build type `before` có `applicationIdSuffix = ".before"`, tắt R8, và mọi `PerfFlags` mặc định **tắt**. Bản này cài cạnh bản `benchmark` ("Sau"), hai bản không đè lên nhau.
+
+```powershell
+.\gradlew.bat :app:assembleBefore :app:assembleBenchmark
+adb install -r app\build\outputs\apk\before\app-before.apk          # "BillLocket Trước"
+adb install -r app\build\outputs\apk\benchmark\app-benchmark.apk    # "BillLocket"
+# Nạp cùng bộ D2b (seed 42 => dữ liệu giống hệt từng dòng)
+adb shell am start -W -n com.billlocket.app.before/com.billlocket.app.perf.PerfSeedActivity --ei count 20000 --el seed 42 --ez confirmWipe true
+adb shell am start -W -n com.billlocket.app/.perf.PerfSeedActivity --ei count 20000 --el seed 42 --ez confirmWipe true
+# Bản Trước: bỏ hiệu lực Baseline Profile (bản này vẫn đóng gói profile), sau khi đã mở app một lần
+adb shell cmd package compile -m verify -f com.billlocket.app.before
+```
+
+**Cảnh báo:** `com.billlocket.app` trùng tên gói với app BillLocket cũ nếu máy đã cài sẵn. Cài bản benchmark, hoặc chạy `tools/perf-run-*.ps1` (script có `pm clear` và `uninstall`), sẽ **xóa dữ liệu của app cũ**. Phải sao lưu trước.
 
 Theo dõi tiến độ và xác nhận hoàn tất (chờ dòng `PERF_SEED_DONE`):
 

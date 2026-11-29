@@ -47,7 +47,7 @@
         </service>
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="com.billlocket.app.fileprovider"
+            android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data
@@ -56,7 +56,7 @@
         </provider>
         <provider
             android:name=".media.OwnedMediaContentProvider"
-            android:authorities="com.billlocket.app.media"
+            android:authorities="${applicationId}.media"
             android:exported="false"
             android:grantUriPermissions="false" />
         <activity

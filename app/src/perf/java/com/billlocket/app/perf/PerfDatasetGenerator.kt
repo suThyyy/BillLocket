@@ -43,12 +43,14 @@ data class PerfSeedSpec(
     val markerKey: String get() = "v$VERSION:$count:$seed:$months:$imageRatio:$locationRatio"
 
     companion object {
-        const val VERSION = 1
-        fun defaultMonths(count: Int) = when {
-            count <= 1_000 -> 12
-            count <= 10_000 -> 36
-            else -> 60
-        }
+        const val VERSION = 2
+
+        /** Heavy personal logger (~9/day): history grows in years, monthly density stays realistic. */
+        const val HEAVY_USER_PER_MONTH = 280
+
+        fun defaultMonths(count: Int) =
+            if (count <= 1_000) 12
+            else ((count + HEAVY_USER_PER_MONTH - 1) / HEAVY_USER_PER_MONTH).coerceIn(12, 240)
     }
 }
 

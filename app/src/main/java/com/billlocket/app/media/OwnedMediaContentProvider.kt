@@ -81,6 +81,6 @@ class OwnedMediaContentProvider : ContentProvider() {
     }
 
     private companion object {
-        const val AUTHORITY = "com.billlocket.app.media"
+        val AUTHORITY = OwnedMediaReference.AUTHORITY
     }
 }

@@ -62,11 +62,11 @@ object PerfFlags {
         private set
 
     fun load(context: Context) {
-        optimizedQueries = prefs(context).getBoolean(KEY_OPTIMIZED_QUERIES, true)
-        ftsSearch = prefs(context).getBoolean(KEY_FTS_SEARCH, true)
-        sqlAggregation = prefs(context).getBoolean(KEY_SQL_AGGREGATION, true)
-        pagingSearch = prefs(context).getBoolean(KEY_PAGING_SEARCH, true)
-        deferredStartup = prefs(context).getBoolean(KEY_DEFERRED_STARTUP, true)
+        optimizedQueries = prefs(context).getBoolean(KEY_OPTIMIZED_QUERIES, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
+        ftsSearch = prefs(context).getBoolean(KEY_FTS_SEARCH, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
+        sqlAggregation = prefs(context).getBoolean(KEY_SQL_AGGREGATION, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
+        pagingSearch = prefs(context).getBoolean(KEY_PAGING_SEARCH, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
+        deferredStartup = prefs(context).getBoolean(KEY_DEFERRED_STARTUP, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
     }
 
     fun setPagingSearch(context: Context, enabled: Boolean) {
