@@ -11,7 +11,18 @@ import com.billlocket.app.data.local.BillLocketDatabase
 import com.billlocket.app.data.local.DatabaseInitializer
 import com.billlocket.app.data.repository.SettingsRepositoryImpl
 import com.billlocket.app.data.repository.TransactionRepositoryImpl
+import com.billlocket.app.domain.model.AccountId
+import com.billlocket.app.domain.model.AccountRef
+import com.billlocket.app.domain.model.AccountType
+import com.billlocket.app.domain.model.CategoryId
+import com.billlocket.app.domain.model.CategoryRef
+import com.billlocket.app.domain.model.CreateTransactionCommand
+import com.billlocket.app.domain.model.CurrencyCode
 import com.billlocket.app.domain.model.DateRange
+import com.billlocket.app.domain.model.InstantAtZone
+import com.billlocket.app.domain.model.Money
+import com.billlocket.app.domain.model.TransactionType
+import com.billlocket.app.domain.model.WidgetSelection
 import com.billlocket.app.domain.model.PageRequest
 import com.billlocket.app.domain.model.TransactionFilter
 import com.billlocket.app.domain.result.Outcome
@@ -116,6 +127,31 @@ class RepositoryQueryTimingTest {
                     val tag = if (sql) "new" else "old"
                     record("repo.observeCalendar(month)[$tag]", time { repository.observeCalendar(month).first().size })
                 }
+                // Cashew #1090 pattern: one write, then the Home calendar, Home recent list and widget re-query.
+                val account = requireNotNull(database.accountDao().findById(DatabaseInitializer.INITIAL_ACCOUNT_ID))
+                val category = requireNotNull(database.categoryDao().findById(DatabaseInitializer.FOOD_CATEGORY_ID))
+                val todayEpochDay = today.toEpochDay()
+                fun command() = CreateTransactionCommand(
+                    TransactionType.EXPENSE,
+                    Money(35_000, CurrencyCode.of(account.currencyCode)),
+                    CategoryRef(CategoryId(category.id), TransactionType.valueOf(category.transactionType), true),
+                    AccountRef(AccountId(account.id), AccountType.valueOf(account.type), true, CurrencyCode.of(account.currencyCode)),
+                    "cà phê sáng",
+                    InstantAtZone(System.currentTimeMillis(), todayEpochDay, java.time.ZoneId.systemDefault().id),
+                    emptyList(),
+                )
+                for ((tag, on) in listOf("old" to false, "new" to true)) {
+                    PerfFlags.setOptimizedQueries(context, on)
+                    PerfFlags.setSqlAggregation(context, on)
+                    record("save.create[$tag]", time { if (repository.create(command()) is Outcome.Success) 1 else 0 })
+                    record("save.createAndRefresh[$tag]", time {
+                        check(repository.create(command()) is Outcome.Success)
+                        repository.observeCalendar(month).first().size +
+                            (repository.page(TransactionFilter(range = DateRange(todayEpochDay, todayEpochDay)), PageRequest(PageRequest.MAX_LIMIT)) as Outcome.Success).value.items.size +
+                            (if (repository.observeWidgetPhoto(WidgetSelection()).first() != null) 1 else 0)
+                    })
+                }
+                PerfFlags.setOptimizedQueries(context, true)
                 PerfFlags.setSqlAggregation(context, true)
                 val projections = database.projectionDao()
                 val now = System.currentTimeMillis()

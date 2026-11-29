@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.billlocket.app.domain.model.DraftId
+import com.billlocket.app.perf.PerfMemory
 import com.billlocket.app.domain.port.MediaImageId
 import com.billlocket.app.domain.port.MediaOperationId
 import com.billlocket.app.domain.port.MediaStorePort
@@ -366,7 +367,7 @@ class CaptureViewModel @Inject constructor(
         val imageId = staged.imageId.value
         val snapshot = removeSnapshot(imageId, cancelJob = false)
 
-        when (val result = mediaStore.normalize(staged)) {
+        when (val result = PerfMemory.measureNative("capture.normalize") { mediaStore.normalize(staged) }) {
             is Outcome.Failure -> {
                 mediaStore.discardStaged(staged)
                 _state.update { it.copy(isProcessing = false, errorMessage = "Ảnh không hợp lệ hoặc quá lớn") }

@@ -15,7 +15,10 @@ param(
     [string]$Deferred = 'true',
     [switch]$NoMinify,
     [string]$Class = '',
-    [switch]$SkipInstall
+    [switch]$SkipInstall,
+    [string]$OutRoot = 'final-emulator-api34',
+    # ColorOS (máy thật) hỏi xác nhận mỗi lần cài gói MỚI: giữ gói lại, chỉ xóa dữ liệu rồi cài đè.
+    [switch]$KeepPackage
 )
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
@@ -29,7 +32,7 @@ if (-not $SkipInstall) {
     # Clean install each run: no stale data, compiled code or Coil cache filling the device.
     & $adb shell am force-stop com.billlocket.app
     & $adb shell pm clear com.billlocket.app 2>$null | Out-Null
-    & $adb uninstall com.billlocket.app 2>$null | Out-Null
+    if (-not $KeepPackage) { & $adb uninstall com.billlocket.app 2>$null | Out-Null }
 }
 if (-not $SkipInstall) { .\gradlew.bat :app:installBenchmark @extra; if ($LASTEXITCODE -ne 0) { throw 'installBenchmark failed' } }
 
@@ -52,7 +55,7 @@ if (Test-Path $outRoot) { Remove-Item -Recurse -Force $outRoot }
 $status = $LASTEXITCODE
 
 $src = Get-ChildItem 'macrobenchmark\build\outputs\connected_android_test_additional_output\benchmark\connected' -Directory | Select-Object -First 1
-$dst = Join-Path $root "docs\assets\perf\final-emulator-api34\$OutName"
+$dst = Join-Path $root "docs\assets\perf\$OutRoot\$OutName"
 New-Item -ItemType Directory -Force $dst | Out-Null
 Get-ChildItem $src.FullName -Filter *.json | Copy-Item -Destination $dst
 "flags: optimized=$Optimized fts=$Fts aggregation=$Aggregation paging=$Paging deferredStartup=$Deferred noMinify=$NoMinify count=$Count iterations=$Iterations compilation=$Compilation gradleExit=$status" | Out-File -Encoding utf8 (Join-Path $dst 'config.txt')
