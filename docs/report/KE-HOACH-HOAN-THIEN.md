@@ -64,7 +64,26 @@ Ghi chú về góp ý đã tóm tắt trước đó nằm ở [GOP-Y-GIANG-VIEN.
 | Ai cũng trả lời được (Nhóm 8) | `HOI-DAP-VAN-DAP.md` 22 câu | Có tài liệu. **Chưa tập dượt**, chưa phân ai hỏi ai |
 | Developer dùng được gì (Nhóm 3) | Chưa có mục riêng | **Thiếu** |
 
-## 2. Kế hoạch mới
+## 2. Thay đổi nội dung kỹ thuật
+
+Đây không chỉ là đổi cách trình bày. Đối chiếu với tiêu chí của thầy, nội dung có ba chỗ yếu phải sửa.
+
+| # | Chỗ yếu | Thầy sẽ hỏi | Thay đổi |
+| --- | --- | --- | --- |
+| C1 | **Nhóm 4 là ba kỹ thuật "bật cấu hình"** (R8, Baseline Profile) cộng một sửa nhỏ (lazy init). Không gắn với đề tài "dữ liệu tăng". Đúng kiểu thầy chê Nhóm 3 | "Công cụ có sẵn, nhóm đóng góp gì? Liên quan gì đến 50k giao dịch?" | Đổi Nhóm 4 thành **"Khởi động lạnh khi dữ liệu lớn"**:<br>• Thí nghiệm mới: đo TTID/TTFD lạnh ở D1/D2/D3, bản cũ và bản mới. Giả thuyết: TTFD bản cũ tăng theo N vì màn Home phải chờ truy vấn tháng và lịch nạp cả bảng. Bằng chứng ban đầu: ở D1, R0 → R1 cho TTFD lạnh 2.432 → 1.735 ms, chỉ nhờ Nhóm 1–3<br>• Lazy init `AndroidPortableBackup` giữ lại làm kỹ thuật chính, vì là sửa mã thật<br>• R8 và Baseline Profile chuyển thành **phần phụ có đo**. Chỉ nhận là đóng góp nếu số máy thật vượt khoảng dao động |
+| C2 | **Đề tài ghi "giao dịch có ảnh" nhưng không đo ảnh.** Báo cáo xếp image pipeline "ngoài phạm vi vì đã làm", mà không có số nào chứng minh | "Đề tài có ảnh, vậy bộ nhớ ảnh thế nào khi 50k giao dịch?" (thầy vừa hỏi Nhóm 8 về cache ảnh, LRU) | Thêm **thí nghiệm kiểm chứng ảnh**, không thêm kỹ thuật:<br>• `dumpsys meminfo` (Total PSS, Graphics, Native) khi cuộn lịch và danh sách ở D2, kèm Coil memory/disk cache hit<br>• Chứng minh thumbnail được giải mã theo kích thước view (`Modifier.size(52–56.dp)` → Coil tự lấy size từ ràng buộc), không phải ảnh gốc 1080×1440<br>• Thêm một mục ngắn trong Chương 4. Nếu số cho thấy ảnh **là** điểm nghẽn thì mới thêm kỹ thuật |
+| C3 | **Chiều sâu Nhóm 1–2 dễ bị coi là kiến thức sách** (index, phân trang). Thầy chê Nhóm 8 "nghe chục lần rồi" | "Index, Paging ai cũng biết, khác gì project cũ?" | Giữ kỹ thuật, nhưng đưa phần sâu lên trước:<br>• **Mô hình chi phí đo được**: hệ số tăng theo N (1k→10k→50k) của bản cũ ~×57, bản mới ~×1, đặt cạnh độ phức tạp O(N) với O(log N + k)<br>• EQP trước/sau là bằng chứng, không chỉ là kết luận<br>• Hai kết quả âm (N7, N4/strong skipping) cho thấy nhóm có đo trước khi làm |
+
+**Không đổi:** mã nguồn và kỹ thuật của Nhóm 1–3 (keyset `PagingSource`, FTS4 tiếng Việt không dấu, tổng hợp SQL + `distinctUntilChanged`, sửa Widget/Map). Đây là phần mạnh nhất và đã có số.
+
+**Bổ sung cho mọi kỹ thuật:**
+- Báo **thời gian và tài nguyên** (heap, số lần phát lại `Flow`, frame P90).
+- Có cột **%**.
+- Có mục **bài học cho developer**.
+
+Việc đo mới (C1, C2) gộp vào P1 bên dưới.
+
+## 3. Kế hoạch mới
 
 Thứ tự ưu tiên theo mức thầy sẽ trừ điểm nếu thiếu. Ngày báo cáo của nhóm chưa rõ, nên lịch tính theo **D** = ngày báo cáo.
 
@@ -77,6 +96,8 @@ Mục tiêu: trả lời được "số đâu?" cho cả 4 nhóm kỹ thuật, n
    - Lệnh: `tools/perf-run-table-b.ps1 -Count 10000`, theo [HUONG-DAN-DO.md](HUONG-DAN-DO.md).
    - Mỗi bước R0→R4 đo 10 lần lặp. Kết quả cần xem gồm TTID/TTFD lạnh và ấm, tìm kiếm, heap, frame P90.
 3. Chạy **Bảng A** (S1–S9) ở D1/D2/D3 cho các truy vấn chính.
+   - **C1:** chạy `StartupBenchmark` lạnh ở D1/D2/D3 cho R0 và R1, để có đồ thị TTFD theo N.
+   - **C2:** chạy `dumpsys meminfo` khi cuộn lịch và danh sách ở D2, mỗi chế độ 3 lần.
 4. Sinh lại Bảng 4.7–4.9 và Hình 4.3 bằng `tools/report-docx/table_b.py` và `charts.py`. Thêm **đồ thị khởi động R0→R4** dạng cột, có thanh min–max.
 5. **Quy tắc trung thực:**
    - Nếu R8 / Baseline Profile / lazy init **không** cải thiện vượt khoảng dao động thì ghi đúng như vậy.
@@ -135,7 +156,7 @@ Lý thuyết (B-tree, FTS, ART/AOT) **không có slide riêng**. Mỗi slide k�
 3. Điền số máy thật từ P1 và thông tin trang bìa (tên nhóm, họ tên, MSSV). Sinh lại Word/PDF bằng `tools/report-docx`.
 4. *(Thấp nhất)* Rút gọn: chuyển phần chi tiết của Bảng 4.5 và các đoạn mã dài sang phụ lục. Chỉ làm khi còn thời gian, vì thầy không chê độ dài báo cáo.
 
-## 3. Phân công đề xuất
+## 4. Phân công đề xuất
 
 Gán theo năng lực, nhưng **mọi người đều đọc hết mọi phần** (P3).
 
@@ -148,8 +169,9 @@ Gán theo năng lực, nhưng **mọi người đều đọc hết mọi phần*
 | P3 hỏi chéo | Cả nhóm | — |
 | P4 báo cáo | Lead + TV viết | Cả nhóm đọc soát |
 
-## 4. Điều kiện hoàn thành
+## 5. Điều kiện hoàn thành
 
+- [ ] Có đồ thị TTFD lạnh theo N (C1) và số bộ nhớ ảnh khi cuộn ở D2 (C2).
 - [ ] Bảng 4.8/4.9 có số máy thật, mỗi ô có trung vị và min–max, n ≥ 8/10 lần hợp lệ.
 - [ ] Nhóm 4 có câu trả lời bằng số cho câu "app mở nhanh hơn bao nhiêu", hoặc đã hạ cấp một cách trung thực.
 - [ ] Slide ≤ 13 trang, tổng duyệt ≤ 20 phút. Mỗi đoạn demo mở bằng "vấn đề – công cụ – kỳ vọng".
