@@ -2,6 +2,8 @@
 
 Thư mục này chứa toàn bộ tài liệu phục vụ báo cáo môn **Tối ưu phần mềm ứng dụng di động** cho đề tài khảo sát và tối ưu ứng dụng quản lý chi tiêu *offline-first* **BillLocket** ở quy mô 10.000–50.000 giao dịch có kèm ảnh.
 
+> **Thành viên mới / AI agent: đọc [BAN-GIAO.md](BAN-GIAO.md) trước tiên.**
+
 ## Mục lục tài liệu
 
 | Tệp / Thư mục | Vai trò | Đối tượng sử dụng |

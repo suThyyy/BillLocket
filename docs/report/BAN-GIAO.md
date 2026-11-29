@@ -1,0 +1,288 @@
+# Bàn giao: hoàn thiện đề tài Tối ưu hiệu năng BillLocket
+
+> **Đọc file này trước tiên.** Dành cho cả thành viên nhóm lẫn AI agent của từng người.
+> Cập nhật: 29/11/2026. Ngày báo cáo: **thứ 6, 04/12/2026**. Lớp L03, GV **ThS. Lê Bá Cường**.
+
+---
+
+## 0. Tóm tắt 1 phút
+
+- **Đề tài:** khảo sát và tối ưu hiệu năng app chi tiêu offline-first BillLocket khi lịch sử dữ liệu tăng theo năm (1k → 50k giao dịch có ảnh).
+- **Cách trình bày (đã chốt):** chia theo **việc người dùng làm**, không chia theo tên kỹ thuật. Cách này làm theo góp ý của thầy cho Nhóm 2: "vẽ bức tranh tổng thể trước, có bộ test, đo lặp, có % và đồ thị".
+  1. **Dùng app nhiều năm vẫn nhanh**: keyset + Paging 3, index, FTS4 tiếng Việt không dấu, `EXPLAIN QUERY PLAN`, đẩy tổng hợp xuống SQL, `distinctUntilChanged`.
+  2. **Mở app và bấm Lưu không phải chờ**: R8 (kỹ thuật chính có số), khởi tạo trì hoãn, đo độ trễ khi lưu.
+  3. **Chụp hóa đơn liền tay**: phát hiện và bản sửa thử nghiệm, nằm ở nhánh riêng, **chưa gộp**.
+- **Số đo trên máy thật đã có đủ:** realme RMX3370, Snapdragon 870, 8 GB, Android 13, ColorOS bản Trung Quốc.
+- **Sản phẩm đã xong:**
+  - Báo cáo Word/PDF 39 trang;
+  - Slide 13 trang kèm lời nói;
+  - Kịch bản demo;
+  - 37 câu hỏi vấn đáp.
+- **Còn thiếu:**
+  - số nhóm, họ tên và MSSV;
+  - nhóm chốt có gộp nhánh chụp ảnh không;
+  - cài app demo trên máy;
+  - tập dượt (xem §7).
+
+## 1. Nhánh Git
+
+| Nhánh trên GitHub (`git@github.com:suThyyy/BillLocket.git`) | Nội dung | Trạng thái |
+|---|---|---|
+| `perf/ttpm-hoan-thien` | **Nhánh chính của đề tài**: toàn bộ code tối ưu, công cụ đo, số liệu, báo cáo, slide | Đầy đủ, mọi thứ ở đây |
+| `perf/tt-capture` | Bản sửa luồng chuẩn hóa ảnh khi chụp (B2+B3) đã gộp với nhánh chính | **Chưa gộp** vào `perf/ttpm-hoan-thien`. Chờ nhóm quyết |
+
+Lấy về để đọc:
+
+```bash
+git fetch origin
+git switch -c ttpm origin/perf/ttpm-hoan-thien
+```
+
+**Không push lên `main`.** Muốn sửa thì tạo nhánh riêng từ `perf/ttpm-hoan-thien` rồi mở pull request vào nhánh đó.
+
+## 2. Đã làm gì, kèm số chính
+
+Số **máy thật** là trung vị. Số **emulator** chỉ để tham khảo. Mọi số đều lấy từ file trong `docs/assets/perf/`.
+
+### 2.1. Dùng app nhiều năm vẫn nhanh
+
+Đo trên máy thật (`real-rmx3370/s8-repository-timing.csv`), trung vị 7 lần sau 2 lần làm nóng, bản debug. Đơn vị ms.
+
+| Thao tác | 1k (1 năm) | 10k (3 năm) | 20k (6 năm) | 50k (~15 năm) |
+|---|---|---|---|---|
+| Mở lịch sử, cũ → mới | 86 → 27 | 474 → 30 | 1.144 → 21 | **4.981 → 34** |
+| Tìm từ không có, cũ → FTS4 | 74 → 22 | 445 → 19 | 1.145 → 18 | **6.540 → 31** |
+| Widget ảnh mới nhất, cũ → mới | 31 → 1,6 | 319 → 0,2 | 853 → 1,5 | **5.618 → 1,1** |
+| **Bấm Lưu rồi Home + widget tính lại**, cũ → mới | 164 → 82 | 859 → 52 | 2.035 → 44 | **12.229 → 94** |
+
+- Bản cũ chậm dần theo **số năm lịch sử**, vì nạp cả bảng rồi lọc bằng Kotlin. Bản mới gần như phẳng.
+- Bản thân thao tác ghi không chậm đi. Thứ chậm dần là **phần tính lại sau khi ghi**: Room phát lại cả bảng, Home và widget nạp lại toàn bộ.
+- Đây đúng là mẫu lỗi của Cashew (issue #1090, ~1 s mỗi lần thêm giao dịch ở vài nghìn giao dịch).
+- Bộ dữ liệu giữ mật độ **~280 giao dịch/tháng** (người ghi chép kỹ), chỉ tăng số năm. Riêng 1k là người dùng phổ thông trong 12 tháng.
+
+### 2.2. Mở app và bấm Lưu
+
+Khởi động lạnh ở 20k giao dịch, đo bằng `am start -W` và log "Fully drawn". 10 lần, bỏ lần đầu, nên n = 9. Số liệu trong `real-rmx3370/startup-*.csv`.
+
+| Cấu hình | TTID (ms) | TTFD (ms, min–max) |
+|---|---|---|
+| A0 Trước | 243 | 598 (546–643) |
+| A1 + tối ưu dữ liệu | 252 | 606 (545–669): **không đổi** |
+| **A2a + R8** | **206** | **448 (407–483): −26%** |
+| A2 + R8 + khởi tạo trì hoãn | 211 | 452: không khác biệt đo được |
+| A3 + Baseline Profile | 217 | 448: **ColorOS không áp dụng profile** |
+
+- **R8 là kỹ thuật làm app mở nhanh hơn.** Đây là câu trả lời cho câu thầy hỏi Nhóm 3: AGP mặc định `isMinifyEnabled=false`, bật R8 thì app nhanh hơn, không chỉ nhỏ dung lượng.
+- Tối ưu dữ liệu không đổi khởi động, vì Home chỉ đọc một tháng. Kết quả âm này được ghi trung thực trong báo cáo.
+
+### 2.3. Chụp hóa đơn: nhánh `perf/tt-capture`, chưa gộp
+
+Ảnh 16 MP (4608×3456). Số liệu trong `real-rmx3370/capture-normalize.csv`.
+
+| | Hiện tại | Bản sửa B2+B3 |
+|---|---|---|
+| Thời gian chuẩn hóa mỗi tấm | ~418 ms | ~297 ms (**−29%**) |
+| Bộ nhớ native đỉnh tăng thêm | ~96 MB | ~76 MB (**−21%**) |
+
+- Bản cũ giải mã ảnh nguyên kích thước rồi tạo thêm một bản sao khi xoay theo EXIF.
+- Bản sửa dùng `ImageDecoder.setTargetSize` (giải mã kèm thu nhỏ) và chỉ xoay sau khi đã thu nhỏ.
+- B4 (không khóa nút chụp trong lúc xử lý) chưa làm vì rủi ro.
+
+### 2.4. Kết quả emulator (đo trước đó)
+
+`page(all,50)` ở 50k: 5.120,86 → 8,47 ms. Widget ở 50k: 4.133,20 → 0,58 ms. Tìm kiếm ở 50k: 5.135,65 (cũ) / 42,19 (LIKE) / 7,19 (FTS) ms. N7 (subquery ảnh đại diện) chỉ thêm 1,25–4,00 ms, nên quyết định không tạo bảng tính sẵn. Số khởi động trên emulator không đáng tin, chỉ được 2/5 lần hợp lệ.
+
+## 3. Thứ tự đọc
+
+**Mọi người (khoảng 30 phút):**
+1. File này.
+2. `docs/report/GOP-Y-GIANG-VIEN.md`: thầy đã chấm Nhóm 2, 8, 3 thế nào.
+3. `docs/report/BAO-CAO.pdf`: bản nộp, 39 trang.
+4. `docs/report/HOI-DAP-VAN-DAP.md`: **37 câu, ai cũng phải trả lời được hết**. Thầy hỏi bất kỳ ai và chấm chung cả nhóm.
+
+**Người trình bày:** `docs/report/slides/BillLocket-TUPMDD.pptx` (xem phần notes) và `docs/report/KICH-BAN-DEMO.md`.
+
+**Muốn hiểu sâu, hoặc agent review:**
+- `docs/report/KHAO-SAT-TONG-THE.md`: khảo sát thị trường, ngưỡng Android vitals, 12 hành trình người dùng.
+- `docs/report/KHAO-SAT-KICH-BAN-DU-LIEU.md`: vì sao chọn mật độ 280 giao dịch/tháng; thiết kế demo hai app.
+- `docs/report/KE-HOACH-HOAN-THIEN.md`: kế hoạch theo góp ý của thầy.
+- `docs/report/HUONG-DAN-DO.md`: cách đo lại.
+- `docs/assets/perf/real-rmx3370/README.txt`: cách đo từng file số liệu trên máy thật.
+- Kế hoạch gốc `docs/21-PERFORMANCE-MEASUREMENT-PLAN.md`; nhật ký `docs/report/LOG.md`; `docs/report/00-PLAN-REVIEW.md`.
+
+**Mã tối ưu chính, để đọc khi bị hỏi "sửa ở đâu":**
+
+| Việc | File |
+|---|---|
+| SQL động + keyset `page()` | `app/src/main/java/com/billlocket/app/data/repository/TransactionRepositoryImpl.kt`, `TransactionPageQuery.kt` |
+| Paging 3 keyset | `.../data/repository/TransactionPagingSource.kt`, `.../feature/transaction/search/TransactionSearchViewModel.kt` |
+| FTS4 không dấu | `.../data/local/SearchText.kt`, `.../data/local/dao/Daos.kt` |
+| Bật/tắt từng kỹ thuật để so sánh | `.../perf/PerfFlags.kt`, `app/src/perf/java/.../perf/PerfControlActivity.kt` |
+| Khởi tạo trì hoãn | `.../MainApplication.kt` (`dagger.Lazy<AndroidPortableBackup>`) |
+| R8 | `app/build.gradle.kts`, `app/proguard-rules.pro` |
+| Chuẩn hóa ảnh (bản sửa ở `perf/tt-capture`) | `.../media/AndroidMediaStore.kt`, `.../media/DecodeSizing.kt` |
+| Đo lường | `.../perf/PerfTrace.kt`, `PerfCounters.kt`, `PerfMemory.kt`; `app/src/androidTest/.../perf/*Test.kt` |
+
+## 4. Bản đồ thư mục
+
+```
+docs/report/
+  BAO-CAO.md / .docx / .pdf     báo cáo (md là nguồn; docx/pdf sinh từ md)
+  slides/BillLocket-TUPMDD.pptx slide (sinh từ tools/slides)
+  KICH-BAN-DEMO.md              kịch bản demo ≤ 5 phút
+  HOI-DAP-VAN-DAP.md            37 câu vấn đáp + bảng tick
+  BAN-GIAO.md                   file này
+docs/assets/perf/
+  real-rmx3370/                 số đo MÁY THẬT (S8 theo N, khởi động, chụp ảnh) + README.txt
+  final-emulator-api34/, o4-emulator-api37/ ...   số đo emulator
+docs/assets/report/             hình dùng trong báo cáo/slide (sinh bằng tools/report-docx/charts.py)
+tools/
+  report-docx/   build.js (md → docx), finalize.ps1 (Word cập nhật mục lục + PDF), charts.py
+  slides/        build_slides.py + data.json (mọi con số trên slide), render.ps1
+  perf-s8-device.sh         đo truy vấn trên máy (mỗi N một tiến trình)
+  perf-startup-amstart.ps1  đo khởi động lạnh bằng am start -W
+  perf-run-macro.ps1, perf-run-real-short.ps1   Macrobenchmark (chạy được trên emulator/máy không phải ColorOS)
+```
+
+## 5. Hướng dẫn sử dụng
+
+Môi trường Windows: JDK 17, Android SDK, Node.js, Python có `pillow matplotlib python-pptx pymupdf`, và Microsoft Word, PowerPoint.
+
+```powershell
+$env:JAVA_HOME='C:\Program Files\Java\jdk-17'; $env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
+```
+
+### 5.1. Sinh lại báo cáo Word/PDF sau khi sửa `BAO-CAO.md`
+
+Sửa nội dung ở **`BAO-CAO.md`**, không sửa thẳng file .docx, vì lần sinh sau sẽ ghi đè.
+
+```powershell
+cd tools\report-docx; npm install
+python charts.py ..\..                      # nếu số liệu/đồ thị đổi
+node build.js ..\..\docs\report\BAO-CAO.md raw.docx arch.png logo.png
+.\finalize.ps1 -In "$PWD\raw.docx" -OutDocx "$PWD\..\..\docs\report\BAO-CAO.docx" -OutPdf "$PWD\..\..\docs\report\BAO-CAO.pdf"
+```
+
+Trước khi chạy `finalize.ps1`, **đóng file BAO-CAO.docx trong Word**: script điều khiển Word qua COM.
+
+### 5.2. Sinh lại slide
+
+Mọi con số và tên nằm trong `tools/slides/data.json`.
+
+```powershell
+python tools\slides\build_slides.py
+powershell -File tools\slides\render.ps1    # xuất PNG từng slide để soát lỗi
+```
+
+### 5.3. Đo lại trên máy thật
+
+Chi tiết ở `HUONG-DAN-DO.md` và `real-rmx3370/README.txt`.
+
+```powershell
+# Truy vấn theo N (S8):
+.\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest   # rồi adb install -r cả 2 APK
+adb push tools\perf-s8-device.sh /data/local/tmp/
+adb shell "nohup sh /data/local/tmp/perf-s8-device.sh > /sdcard/Download/s8-run.txt 2>&1 &"
+adb pull /sdcard/Download/s8
+
+# Khởi động lạnh: build benchmark không R8 (-PperfNoMinify=true) và có R8, rồi:
+.\tools\perf-startup-amstart.ps1 -Name A0-truoc -Apk <nominify.apk> -Flags off -Deferred false
+.\tools\perf-startup-amstart.ps1 -Name A2a-chi-r8 -Apk <app-benchmark.apk> -Flags on -Deferred false
+```
+
+**Lưu ý với máy realme/OPPO (ColorOS), học từ lần đo này:**
+- Cài **gói mới** qua USB sẽ bị hỏi xác nhận, phải nhập mã khóa màn hình. Bật *Tùy chọn nhà phát triển → Tắt giám sát quyền* để cài đè không bị hỏi. **Đo xong thì tắt lại.**
+- Android 13 và OplusHansManager **đóng băng tiến trình nền**, nên test chạy nền bị treo ở 0% CPU. `perf-s8-device.sh` giữ app ở tiền cảnh để tránh việc này. Macrobenchmark không chạy được trên ROM này.
+- ColorOS chặn `cmd package compile`, nên Baseline Profile không đo được trên máy này.
+- Cáp USB rớt thì lệnh `am instrument -w` chạy từ máy tính chết theo. Vì vậy chạy bằng `nohup` trên máy.
+
+### 5.4. Chuẩn bị demo: hai app cài song song
+
+Chi tiết ở `KICH-BAN-DEMO.md`.
+
+```powershell
+.\gradlew.bat :app:assembleBefore :app:assembleBenchmark
+adb install -r app\build\outputs\apk\before\app-before.apk          # "BillLocket Trước" (com.billlocket.app.before)
+adb install -r app\build\outputs\apk\benchmark\app-benchmark.apk    # "BillLocket"
+adb shell am start -W -n com.billlocket.app.before/com.billlocket.app.perf.PerfSeedActivity --ei count 20000 --el seed 42 --ez confirmWipe true
+adb shell am start -W -n com.billlocket.app/.perf.PerfSeedActivity --ei count 20000 --el seed 42 --ez confirmWipe true
+```
+
+## 6. Điểm yếu đã biết, phải nói trước khi bị hỏi
+
+1. Số truy vấn S8 đo trên bản **debug**, chỉ dùng để so sánh tương đối. Khởi động đo trên bản release-like (`benchmark`).
+2. Trên máy thật không có frame P90 khi cuộn hay heap khi tìm kiếm, vì Macrobenchmark bị ColorOS chặn. Hai số này chỉ có trên emulator.
+3. Baseline Profile không được ColorOS áp dụng, nên **không kết luận** về Baseline Profile.
+4. Khởi tạo trì hoãn không có khác biệt đo được. Vẫn giữ trong code vì không hại.
+5. Dung lượng ảnh ~1 MB/ảnh là **ước tính**. Dữ liệu thử dùng hard link nên che mất chi phí bộ nhớ trong.
+6. Máy đo là máy tầm cao (Snapdragon 870), không phải máy yếu.
+7. 50k giao dịch là **giới hạn trên** (~15 năm ghi kỹ), không phải người dùng điển hình.
+8. Bản đồ: có nghi vấn dựng lại giao diện mỗi khung hình khi kéo (`MapFeature.kt:408`), nhưng chưa đo. Bản đồ nền cần mạng.
+
+## 7. Việc còn lại trước thứ 6
+
+| Việc | Ai |
+|---|---|
+| Điền số nhóm, họ tên, MSSV vào `BAO-CAO.md` (bìa) và `tools/slides/data.json`, rồi sinh lại | Ai giữ máy có Word/PowerPoint |
+| Quyết định gộp `perf/tt-capture`. Nếu gộp: cập nhật 3.4 và slide 9 từ "chưa gộp" thành "đã áp dụng" | Cả nhóm |
+| Cài hai app demo + nạp 20k lên điện thoại demo; quay video dự phòng | Người demo |
+| Trên điện thoại đo: tắt lại "Tắt giám sát quyền", đổi mã khóa màn hình | Chủ máy |
+| Mỗi người tự trả lời 37 câu trong `HOI-DAP-VAN-DAP.md`; 2 buổi hỏi chéo | Cả nhóm |
+| Tổng duyệt có bấm giờ: slide ≤ 15 phút + demo ≤ 5 phút; **ai cũng chạy được demo** | Cả nhóm |
+
+## 8. Hướng dẫn review chéo cho AI agent
+
+Mục tiêu: mỗi thành viên cho agent của mình review **một phần khác phần mình làm**, rồi tổng hợp. Agent **không viết lại từ đầu**: chỉ tìm lỗi và đề xuất sửa có căn cứ.
+
+### 8.1. Quy tắc bắt buộc cho agent
+
+- **Không bịa số.** Mọi con số trong báo cáo/slide phải truy được về file trong `docs/assets/perf/`. Thấy số không khớp thì báo, kèm file:dòng.
+- **Không đổi số đo** trừ khi đã đo lại và commit file số liệu mới.
+- Giữ cách chia theo **việc người dùng làm**. Giữ `BAO-CAO.md` ≤ 75.000 ký tự (khoảng 40 trang): thầy khen Nhóm 2 chỉ 33 trang.
+- Giữ trung thực các kết quả âm (A0→A1 không đổi; khởi tạo trì hoãn; Baseline Profile; N7).
+- Không đụng điện thoại đo của người khác. Không push lên `main`. Làm trên nhánh riêng và mở PR vào `perf/ttpm-hoan-thien`.
+- Commit bằng git user của chính thành viên. **Không** thêm `Co-Authored-By` hay dòng "Generated with ..." nhắc tới AI.
+
+### 8.2. Phân vai review gợi ý
+
+| Agent của | Review phần | Câu hỏi phải trả lời |
+|---|---|---|
+| Thành viên A | Chương 3–4 + `docs/assets/perf/` | Mọi số trong bảng có khớp CSV không? % tính đúng không? Kết luận có vượt quá số liệu không? |
+| Thành viên B | Chương 1–2 + slide | Bức tranh tổng thể đã rõ chưa? Lý thuyết có sai không (B-tree, FTS, keyset, R8, ART)? Slide có khớp báo cáo, có chỗ tràn chữ không? |
+| Thành viên C | Mã nguồn + `HOI-DAP-VAN-DAP.md` + `KICH-BAN-DEMO.md` | Câu trả lời vấn đáp có khớp mã thật không? Demo có chạy được đúng các bước không? Bản sửa `perf/tt-capture` có rủi ro gì? |
+
+### 8.3. Prompt mẫu, dán cho agent
+
+```text
+Bạn review đề tài BillLocket (Android, Room/SQLite, Compose) cho môn Tối ưu phần mềm di động.
+Đọc docs/report/BAN-GIAO.md trước, rồi docs/report/GOP-Y-GIANG-VIEN.md.
+Phần bạn review: <điền theo bảng 8.2>.
+Yêu cầu: tìm lỗi sai số liệu (đối chiếu docs/assets/perf/), lỗi kỹ thuật, chỗ thầy Lê Bá Cường có thể
+chất vấn (xem góp ý cho Nhóm 2/3/8), chỗ trình bày dài hoặc khó hiểu. Không bịa số, không viết lại toàn bộ.
+Xuất kết quả vào docs/report/review/REVIEW-<tên>.md theo mẫu ở BAN-GIAO.md §8.4.
+Chỉ sửa trực tiếp lỗi chính tả/định dạng nhỏ; thay đổi nội dung thì đề xuất, không tự sửa.
+```
+
+### 8.4. Mẫu file kết quả review
+
+```markdown
+# Review: <phần> (<tên thành viên>, <ngày>)
+| # | Mức độ (Cao/Vừa/Thấp) | Vị trí (file:dòng hoặc slide) | Vấn đề | Căn cứ | Đề xuất sửa |
+|---|---|---|---|---|---|
+## Câu hỏi thầy có thể hỏi mà tài liệu chưa trả lời được
+## Kết luận: sẵn sàng nộp? (Có / Có, sau khi sửa mục ... / Chưa)
+```
+
+Sau khi có đủ review, một người tổng hợp các mục mức "Cao", sửa trên nhánh riêng, sinh lại Word/slide và mở PR vào `perf/ttpm-hoan-thien`.
+
+## 9. Ghi chú quá trình
+
+- Agent chính (Claude) điều phối 4 worker Orca chạy song song, mỗi worker một model Claude:
+  - Opus: báo cáo, sửa luồng chụp;
+  - Sonnet: slide, hỏi đáp.
+- Lead tự đo trên điện thoại và kiểm tra lại mọi kết quả trước khi gộp.
+- Lỗi đã gặp và đã sửa:
+  - Lead làm hỏng 27 unit test vì `PerfMemory` dùng API Android trên JVM; đã sửa ở `f268f78`.
+  - Mô tả `EXPLAIN QUERY PLAN` trong tài liệu khảo sát ban đầu viết sai; đã sửa ở `8d7b74b`.
+  - Test bị treo do Android đóng băng app nền; đã sửa bằng `perf-s8-device.sh`.
+- Báo cáo ban đầu dài 95 trang vì lẫn nhật ký làm việc, đã rút còn 39 trang. Chi tiết quá trình nằm ở `LOG.md`, `00-PLAN-REVIEW.md` và lịch sử git.
