@@ -104,8 +104,8 @@ function texRuns(tex, base = {}) {
 
 // ---------- inline markdown -> runs ----------
 function highlightRuns(text, opts) {
-  return text.split(/(\[cần đo\]|`?\[Họ tên[^\]]*\]`?|\[Nhóm[^\]]*\])/).filter(Boolean).map((t) => new TextRun({
-    ...opts, text: t, highlight: /^\[cần đo\]$|^\[Họ tên|^\[Nhóm/.test(t) ? HL : undefined,
+  return text.split(/(\[cần đo\]|\[MÁY THẬT[^\]]*\]|`?\[Họ tên[^\]]*\]`?|\[Nhóm[^\]]*\])/).filter(Boolean).map((t) => new TextRun({
+    ...opts, text: t, highlight: /^\[cần đo\]$|^\[MÁY THẬT|^\[Họ tên|^\[Nhóm/.test(t) ? HL : undefined,
   }));
 }
 function inline(src, base = {}) {
@@ -266,7 +266,6 @@ function cover() {
     L('[Họ tên thành viên 1 – MSSV]', true),
     L('[Họ tên thành viên 2 – MSSV]', true),
     L('[Họ tên thành viên 3 – MSSV]', true),
-    L('[Họ tên thành viên 4 – MSSV]', true),
     C('Hà Nội, 2026', 28, { before: 480 }),
   ];
 }

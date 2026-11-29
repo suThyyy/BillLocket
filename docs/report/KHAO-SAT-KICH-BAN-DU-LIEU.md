@@ -136,7 +136,7 @@ Mỗi đoạn mở bằng một câu theo khung "**vấn đề – công cụ �
 | 2 (1:30) | "Tìm lại hóa đơn tiền điện năm ngoái" | Tìm kiếm quét cả lịch sử | Ô số (ms) | Gõ "tien dien" (không dấu) | Bản Trước quay vòng vài giây, có thể không ra kết quả không dấu; bản Sau ra ngay, tìm được cả khi không dấu |
 | 3 (1:00) | "Lướt lịch sử về các năm trước" | Nạp cả bảng vào RAM | Ô số + Memory Profiler (heap) | Mở danh sách, cuộn nhanh | Bản Trước heap tăng mạnh, khựng lúc mở; bản Sau tải theo trang, heap phẳng |
 | 4 (1:00) | "Ghi thêm ly cà phê" | Một lần ghi làm Home, widget tính lại | Ô số (số lần phát lại) | Thêm 1 giao dịch | Bản Trước đếm phát lại tăng nhiều; bản Sau chỉ tăng ở luồng liên quan |
-| 5 (0:30, tùy chọn) | "Vì sao nhanh" | — | Ảnh chụp `EXPLAIN QUERY PLAN` | Chiếu 2 dòng | `SCAN transactions` → `SEARCH ... USING INDEX` |
+| 5 (0:30, tùy chọn) | "Vì sao nhanh" | — | Ảnh chụp `EXPLAIN QUERY PLAN` | Chiếu 2 dòng | Trước: `USE TEMP B-TREE FOR ORDER BY` (phải sắp xếp tạm) → Sau: đi thẳng theo index `(occurred_at, id)`, hết TEMP B-TREE (Bảng 3.2) |
 
 - Tổng khoảng 5 phút.
 - **Quay video dự phòng** cả 5 đoạn trên máy thật.

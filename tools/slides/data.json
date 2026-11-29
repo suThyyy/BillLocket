@@ -1,0 +1,149 @@
+{
+  "_ghi_chu": "Lead chỉ sửa file này. Nhóm 'mt' là số máy thật còn thiếu: thay nguyên chuỗi '[MÁY THẬT: ...]' bằng số (ví dụ '1.420 → 980 ms'). Nhóm 's8' là số S8 trên máy thật RMX3370 (trung vị ms, thứ tự 1k, 10k, 20k, 50k), lấy từ docs/assets/perf/real-rmx3370/s8-repository-timing.csv; phần trăm và hệ số ×N tự tính. Nhóm 'em' là số emulator trong BAO-CAO.md, không sửa. Nhóm 'nhom' là thông tin bìa. Sinh lại: python tools/slides/build_slides.py",
+  "nhom": {
+    "so_nhom": "[Số nhóm]",
+    "ngay": "Thứ Sáu 04/12/2026",
+    "tv1": "[Họ tên – MSSV]",
+    "tv2": "[Họ tên – MSSV]",
+    "tv3": "[Họ tên – MSSV]",
+    "may": "realme RMX3370 · Snapdragon 870 · 8 GB RAM · Android 13 · 120 Hz"
+  },
+  "s8": {
+    "page_old": [
+      85.89,
+      473.51,
+      1144.19,
+      4981.05
+    ],
+    "page_new": [
+      27.12,
+      29.62,
+      21.19,
+      33.81
+    ],
+    "cafe_old": [
+      67.35,
+      441.9,
+      1134.46,
+      5004.91
+    ],
+    "cafe_fts": [
+      37.98,
+      27.99,
+      38.38,
+      41.44
+    ],
+    "none_old": [
+      74.49,
+      445.06,
+      1144.99,
+      6539.57
+    ],
+    "none_like": [
+      30.96,
+      25.81,
+      49.12,
+      91.33
+    ],
+    "none_fts": [
+      21.71,
+      18.53,
+      17.82,
+      31.02
+    ],
+    "widget_old": [
+      30.9,
+      319.2,
+      853.04,
+      5617.53
+    ],
+    "widget_new": [
+      1.56,
+      0.19,
+      1.48,
+      1.08
+    ],
+    "cal_old": [
+      12.35,
+      24.08,
+      19.52,
+      24.8
+    ],
+    "cal_new": [
+      7.02,
+      11.56,
+      8.74,
+      18.94
+    ],
+    "create_old": [
+      10.39,
+      9.07,
+      4.95,
+      12.89
+    ],
+    "create_new": [
+      6.03,
+      6.83,
+      7.61,
+      11.22
+    ],
+    "refresh_old": [
+      163.64,
+      859.25,
+      2035.47,
+      12228.57
+    ],
+    "refresh_new": [
+      82.39,
+      52.38,
+      44.49,
+      93.67
+    ]
+  },
+  "mt": {
+    "ttfd_lanh": "[MÁY THẬT: TTFD lạnh A0 → A2, D2b]",
+    "ttfd_am": "[MÁY THẬT: TTFD ấm A0 → A2, D2b]",
+    "paging_trang": "[MÁY THẬT: ms mỗi trang, trang 1 → 40]",
+    "chup_san_sang": "[MÁY THẬT: bấm chụp → sẵn sàng, trước → sau]",
+    "chup_native": "[MÁY THẬT: native heap đỉnh khi chuẩn hóa, trước → sau]",
+    "demo_tim": "[MÁY THẬT: ms tìm “tien dien”, trước và sau]",
+    "demo_lich_su": "[MÁY THẬT: ms trang đầu và heap, trước và sau]",
+    "demo_luu": "[MÁY THẬT: ms lưu giao dịch, trước và sau]"
+  },
+  "em": {
+    "page_old_1k": "90",
+    "page_old_10k": "612",
+    "page_old_50k": "5.121",
+    "page_new_1k": "8,8",
+    "page_new_10k": "7,1",
+    "page_new_50k": "8,5",
+    "page_pct": "−99,8%",
+    "page_x": "605",
+    "heap_old_50k_mb": "37",
+    "widget_old_50k": "4.133",
+    "widget_new_50k": "0,6",
+    "widget_cand_old_50k": "95",
+    "widget_cand_new_50k": "0,5",
+    "cal_old_50k": "28,4",
+    "cal_new_50k": "7,4",
+    "cal_pct": "−73,9%",
+    "none_old_50k": "5.136",
+    "none_like_50k": "42,2",
+    "none_fts_50k": "7,2",
+    "paging_range": "20–47",
+    "search_r0": "77",
+    "search_r1": "17",
+    "search_pct": "−78%",
+    "heap_r0": "47,2",
+    "heap_r1": "22,4",
+    "ttfd_r0": "2.432",
+    "ttfd_r1": "1.735",
+    "apk_pct": "−21,7%",
+    "dex_pct": "−88,9%",
+    "dex_files": "4 → 1",
+    "flow_old": "1",
+    "flow_new": "0",
+    "n7_range": "1,25–4,00",
+    "n4_skippable": "143/143"
+  }
+}

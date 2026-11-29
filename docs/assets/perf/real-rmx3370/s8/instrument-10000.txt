@@ -1,0 +1,8 @@
+
+com.billlocket.app.perf.RepositoryQueryTimingTest:.
+
+Time: 49,22
+
+OK (1 test)
+
+
