@@ -1,5 +1,5 @@
 {
-  "_ghi_chu": "Lead chỉ sửa file này. Nhóm 'mt' là số máy thật: thay nguyên chuỗi '[MÁY THẬT: ...]' bằng số (ví dụ '1.420 → 980 ms'). Nhóm 'em' là số emulator trong BAO-CAO.md, không sửa. Nhóm 'nhom' là thông tin bìa. Sinh lại: python tools/slides/build_slides.py",
+  "_ghi_chu": "Lead chỉ sửa file này. Nhóm 'mt' là số máy thật còn thiếu: thay nguyên chuỗi '[MÁY THẬT: ...]' bằng số (ví dụ '1.420 → 980 ms'). Nhóm 's8' là số S8 trên máy thật RMX3370 (trung vị ms, thứ tự 1k, 10k, 20k, 50k), lấy từ docs/assets/perf/real-rmx3370/s8-repository-timing.csv; phần trăm và hệ số ×N tự tính. Nhóm 'em' là số emulator trong BAO-CAO.md, không sửa. Nhóm 'nhom' là thông tin bìa. Sinh lại: python tools/slides/build_slides.py",
   "nhom": {
     "so_nhom": "[Số nhóm]",
     "ngay": "Thứ Sáu 04/12/2026",
@@ -7,6 +7,108 @@
     "tv2": "[Họ tên – MSSV]",
     "tv3": "[Họ tên – MSSV]",
     "may": "realme RMX3370 · Snapdragon 870 · 8 GB RAM · Android 13 · 120 Hz"
+  },
+  "s8": {
+    "page_old": [
+      85.89,
+      473.51,
+      1144.19,
+      4981.05
+    ],
+    "page_new": [
+      27.12,
+      29.62,
+      21.19,
+      33.81
+    ],
+    "cafe_old": [
+      67.35,
+      441.9,
+      1134.46,
+      5004.91
+    ],
+    "cafe_fts": [
+      37.98,
+      27.99,
+      38.38,
+      41.44
+    ],
+    "none_old": [
+      74.49,
+      445.06,
+      1144.99,
+      6539.57
+    ],
+    "none_like": [
+      30.96,
+      25.81,
+      49.12,
+      91.33
+    ],
+    "none_fts": [
+      21.71,
+      18.53,
+      17.82,
+      31.02
+    ],
+    "widget_old": [
+      30.9,
+      319.2,
+      853.04,
+      5617.53
+    ],
+    "widget_new": [
+      1.56,
+      0.19,
+      1.48,
+      1.08
+    ],
+    "cal_old": [
+      12.35,
+      24.08,
+      19.52,
+      24.8
+    ],
+    "cal_new": [
+      7.02,
+      11.56,
+      8.74,
+      18.94
+    ],
+    "create_old": [
+      10.39,
+      9.07,
+      4.95,
+      12.89
+    ],
+    "create_new": [
+      6.03,
+      6.83,
+      7.61,
+      11.22
+    ],
+    "refresh_old": [
+      163.64,
+      859.25,
+      2035.47,
+      12228.57
+    ],
+    "refresh_new": [
+      82.39,
+      52.38,
+      44.49,
+      93.67
+    ]
+  },
+  "mt": {
+    "ttfd_lanh": "[MÁY THẬT: TTFD lạnh A0 → A2, D2b]",
+    "ttfd_am": "[MÁY THẬT: TTFD ấm A0 → A2, D2b]",
+    "paging_trang": "[MÁY THẬT: ms mỗi trang, trang 1 → 40]",
+    "chup_san_sang": "[MÁY THẬT: bấm chụp → sẵn sàng, trước → sau]",
+    "chup_native": "[MÁY THẬT: native heap đỉnh khi chuẩn hóa, trước → sau]",
+    "demo_tim": "[MÁY THẬT: ms tìm “tien dien”, trước và sau]",
+    "demo_lich_su": "[MÁY THẬT: ms trang đầu và heap, trước và sau]",
+    "demo_luu": "[MÁY THẬT: ms lưu giao dịch, trước và sau]"
   },
   "em": {
     "page_old_1k": "90",
@@ -43,25 +145,5 @@
     "flow_new": "0",
     "n7_range": "1,25–4,00",
     "n4_skippable": "143/143"
-  },
-  "mt": {
-    "ttfd_lanh": "[MÁY THẬT: TTFD lạnh A0 → A2, D2b]",
-    "ttfd_am": "[MÁY THẬT: TTFD ấm A0 → A2, D2b]",
-    "page_20k": "[MÁY THẬT: page(all, 50) ở 20k, trước → sau]",
-    "tim_tien_dien": "[MÁY THẬT: tìm “tien dien” ở 20k, trước → sau]",
-    "paging_trang": "[MÁY THẬT: ms mỗi trang, trang 1 → 40]",
-    "save_1k_truoc": "[MÁY THẬT: lưu ở 1k, trước]",
-    "save_1k_sau": "[MÁY THẬT: lưu ở 1k, sau]",
-    "save_10k_truoc": "[MÁY THẬT: lưu ở 10k, trước]",
-    "save_10k_sau": "[MÁY THẬT: lưu ở 10k, sau]",
-    "save_20k_truoc": "[MÁY THẬT: lưu ở 20k, trước]",
-    "save_20k_sau": "[MÁY THẬT: lưu ở 20k, sau]",
-    "save_50k_truoc": "[MÁY THẬT: lưu ở 50k, trước]",
-    "save_50k_sau": "[MÁY THẬT: lưu ở 50k, sau]",
-    "chup_san_sang": "[MÁY THẬT: bấm chụp → sẵn sàng, trước → sau]",
-    "chup_native": "[MÁY THẬT: native heap đỉnh khi chuẩn hóa, trước → sau]",
-    "demo_tim": "[MÁY THẬT: ms tìm “tien dien”, trước và sau]",
-    "demo_lich_su": "[MÁY THẬT: ms trang đầu và heap, trước và sau]",
-    "demo_luu": "[MÁY THẬT: ms lưu giao dịch, trước và sau]"
   }
 }
