@@ -123,7 +123,12 @@ Tổng **≤ 20 phút**: nói 13–14 phút, demo 5 phút, kết luận 1 phút.
 
 Lý thuyết (B-tree, FTS, ART/AOT) **không có slide riêng**. Mỗi slide kỹ thuật chỉ có một hình nguyên lý; phần chi tiết để trong báo cáo Chương 2. Nhóm 2 mất thời gian chính ở chỗ này.
 
-**Kịch bản demo** trên một bản cài `benchmark`, dữ liệu D2 seed sẵn, bật/tắt bằng `PerfControlActivity`. Mỗi đoạn mở bằng một câu: "**Vấn đề – Công cụ – Kỳ vọng**":
+> **Cập nhật 29/11:** kịch bản demo và bộ dữ liệu đã được khảo sát lại trong [KHAO-SAT-KICH-BAN-DU-LIEU.md](KHAO-SAT-KICH-BAN-DU-LIEU.md), và tài liệu đó thay cho bảng bên dưới. Ba điểm chính:
+> - Demo dùng **hai app cài song song** ("Trước" và "Sau", cùng dữ liệu D2b = 20k giao dịch, tương đương 6 năm).
+> - Dữ liệu giữ **mật độ ~280 giao dịch/tháng** và chỉ tăng số năm.
+> - D3 50k được gọi là **giới hạn trên** (15 năm), không phải người dùng điển hình.
+
+**Kịch bản demo cũ** (trên một bản cài `benchmark`, dữ liệu D2 seed sẵn, bật/tắt bằng `PerfControlActivity`. Mỗi đoạn mở bằng một câu: "**Vấn đề – Công cụ – Kỳ vọng**":
 
 | Đoạn | Vấn đề | Công cụ | Thao tác | Kỳ vọng nhìn thấy |
 | --- | --- | --- | --- | --- |
