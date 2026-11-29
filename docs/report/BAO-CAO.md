@@ -14,7 +14,6 @@
 - `[Họ tên thành viên 1 – MSSV]`
 - `[Họ tên thành viên 2 – MSSV]`
 - `[Họ tên thành viên 3 – MSSV]`
-- `[Họ tên thành viên 4 – MSSV]`
 
 **Hà Nội, 2026**
 
