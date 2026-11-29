@@ -30,6 +30,7 @@ import com.billlocket.app.locale.AppLocaleControllerImpl
 import com.billlocket.app.locale.FinancialNameLocalizer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -146,9 +147,12 @@ class RepositoryQueryTimingTest {
                     record("save.create[$tag]", time { if (repository.create(command()) is Outcome.Success) 1 else 0 })
                     record("save.createAndRefresh[$tag]", time {
                         check(repository.create(command()) is Outcome.Success)
-                        repository.observeCalendar(month).first().size +
-                            (repository.page(TransactionFilter(range = DateRange(todayEpochDay, todayEpochDay)), PageRequest(PageRequest.MAX_LIMIT)) as Outcome.Success).value.items.size +
-                            (if (repository.observeWidgetPhoto(WidgetSelection()).first() != null) 1 else 0)
+                        val calendar = step("calendar[$tag]") { repository.observeCalendar(month).first().size }
+                        val day = step("dayList[$tag]") {
+                            (repository.page(TransactionFilter(range = DateRange(todayEpochDay, todayEpochDay)), PageRequest(PageRequest.MAX_LIMIT)) as Outcome.Success).value.items.size
+                        }
+                        val widget = step("widget[$tag]") { if (repository.observeWidgetPhoto(WidgetSelection()).first() != null) 1 else 0 }
+                        calendar + day + widget
                     })
                 }
                 PerfFlags.setOptimizedQueries(context, true)
@@ -190,6 +194,9 @@ class RepositoryQueryTimingTest {
         assertTrue(out.length() > 0)
     }
 
+    private suspend fun step(name: String, block: suspend () -> Int): Int =
+        withTimeoutOrNull(STEP_TIMEOUT_MS) { block() } ?: error("PerfTiming step $name timed out after ${STEP_TIMEOUT_MS / 1000}s")
+
     /** 2 warm-up runs, then [RUNS] timed runs. Returns (millis per run, last result size). */
     private suspend fun time(block: suspend () -> Int): Pair<List<Double>, Int> {
         var size = 0
@@ -206,5 +213,6 @@ class RepositoryQueryTimingTest {
         const val TAG = "PerfTiming"
         const val WARMUP = 2
         const val RUNS = 7
+        const val STEP_TIMEOUT_MS = 30_000L
     }
 }
