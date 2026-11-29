@@ -1,0 +1,1 @@
+﻿RMX3370 (realme, Snapdragon 870 SM8250, 8 GB, Android 13). S8 = RepositoryQueryTimingTest (debug build, in-memory DB, 2 warm-up + 7 runs, median/P90/min ms). Mỗi mức N chạy một tiến trình riêng bằng tools/perf-s8-device.sh; app giữ ở tiền cảnh để Android 13 không đóng băng tiến trình nền. Ngày 29/11/2026.
