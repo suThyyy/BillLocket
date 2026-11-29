@@ -50,7 +50,7 @@
   - [3.1. Hạ tầng đo và PerfFlags](#31-hạ-tầng-đo-và-perfflags)
   - [3.2. Dùng app nhiều năm vẫn nhanh](#32-dùng-app-nhiều-năm-vẫn-nhanh)
   - [3.3. Mở app và bấm Lưu không phải chờ](#33-mở-app-và-bấm-lưu-không-phải-chờ)
-  - [3.4. Chụp hóa đơn liền tay: phát hiện và đề xuất](#34-chụp-hóa-đơn-liền-tay-phát-hiện-và-đề-xuất)
+  - [3.4. Chụp hóa đơn liền tay: phát hiện, đo và thử nghiệm sửa](#34-chụp-hóa-đơn-liền-tay-phát-hiện-đo-và-thử-nghiệm-sửa)
   - [3.5. Tổng hợp các kỹ thuật](#35-tổng-hợp-các-kỹ-thuật)
 - [CHƯƠNG 4: THỰC NGHIỆM VÀ ĐÁNH GIÁ](#chương-4-thực-nghiệm-và-đánh-giá)
   - [4.1. Môi trường thử nghiệm](#41-môi-trường-thử-nghiệm)
@@ -73,7 +73,6 @@
 
 - **Hình 1.1.** Các mảng hiệu năng của ứng dụng di động và phạm vi của đề tài
 - **Hình 1.2.** Màn Tìm kiếm vẫn đang tải sau 7 giây trước tối ưu, 50.000 giao dịch (emulator)
-- **Hình 3.1.** Màn Tìm kiếm hiện kết quả ngay sau tối ưu, 50.000 giao dịch (emulator)
 - **Hình 4.1.** Thời gian `repo.page(all, 50)` theo số giao dịch: bản cũ tăng theo N, bản mới gần như phẳng (emulator)
 - **Hình 4.2.** Thời gian tải mỗi trang của Tìm kiếm với keyset theo độ sâu trang (emulator)
 - **Hình 4.3.** Thời gian tìm kiếm và heap đỉnh qua các bước tối ưu R0–R4 (emulator, D1)
@@ -98,8 +97,8 @@
 - **Bảng 4.4.** Kết quả chính trên emulator (trung vị)
 - **Bảng 4.5.** Dùng app nhiều năm vẫn nhanh: truy vấn theo số giao dịch trên thiết bị thật (S8, trung vị)
 - **Bảng 4.6.** Bấm Lưu: độ trễ lưu một giao dịch theo số giao dịch trên thiết bị thật (S8, trung vị)
-- **Bảng 4.7.** Đo trên giao diện ở D2b (20.000 giao dịch) trên thiết bị thật
-- **Bảng 4.8.** Chụp hóa đơn liền tay: thời gian và bộ nhớ khi chuẩn hóa ảnh
+- **Bảng 4.7.** Khởi động lạnh ở D2b trên thiết bị thật (n = 9)
+- **Bảng 4.8.** Chụp hóa đơn liền tay: thời gian và bộ nhớ khi chuẩn hóa ảnh trên thiết bị thật
 - **Bảng 4.9.** Đối chiếu 6 kỹ thuật của Nhóm 2 với BillLocket
 
 ---
@@ -143,8 +142,8 @@ Khi rà lại theo hành trình người dùng, nhóm ghi nhận thêm hai đi�
 Mục tiêu là tìm nguyên nhân gốc của các điểm nghẽn theo trục quy mô dữ liệu (1k / 10k / 20k / 50k giao dịch), tối ưu bằng kỹ thuật chuẩn của Android và đo lặp, tách được đóng góp của từng kỹ thuật. Báo cáo trình bày theo **việc người dùng làm**:
 
 1. **Dùng app nhiều năm vẫn nhanh:** Paging 3 + keyset; index, FTS4 tiếng Việt không dấu, `EXPLAIN QUERY PLAN`; `distinctUntilChanged`, đẩy tổng hợp xuống SQL.
-2. **Mở app và bấm Lưu không phải chờ:** khởi tạo trì hoãn, đo độ trễ lưu theo quy mô dữ liệu; R8 và Baseline Profile là phần phụ có đo.
-3. **Chụp hóa đơn liền tay:** phát hiện, đo hiện trạng và đề xuất cách sửa.
+2. **Mở app và bấm Lưu không phải chờ:** R8 (kỹ thuật chính, có số đo trên máy thật), đo độ trễ lưu theo quy mô dữ liệu; khởi tạo trì hoãn và Baseline Profile được ghi trung thực là chưa có cải thiện đo được.
+3. **Chụp hóa đơn liền tay:** phát hiện, đo hiện trạng và thử nghiệm bản sửa trên nhánh riêng.
 
 ### 4. Đối tượng và phạm vi
 
@@ -189,7 +188,7 @@ Hiệu năng một app Android gồm nhiều mảng, mỗi mảng có công cụ
 
 ### 1.2. Bài toán ngoài thực tế
 
-Các app cùng loại có nguồn công khai đã gặp đúng các vấn đề này. **Cashew** (Flutter, SQLite, mã nguồn mở, offline-first, giống BillLocket nhất) ghi nhận ở issue #1090: thêm một giao dịch trễ "~1 giây+" ở 2.000+ giao dịch, vẫn "lag nặng" ở ~13.000 giao dịch; nguyên nhân là thiếu index phụ, truy vấn `LIMIT 100000` và 62 stream cùng chạy lại sau mỗi lần ghi [16]. **Simplifi** chậm "không dùng được" sau khi nhập ~36.000 giao dịch, nhân viên hỗ trợ khuyên giới hạn lịch sử [17]. Người dùng **GnuCash** và **Money Manager Ex** phải tự lưu trữ bớt các năm cũ [18], [19]. **BudgetFlow** mất ~5 giây cập nhật số dư mỗi giao dịch [20]. Nhóm không tìm thấy số liệu công khai về Money Lover, MISA hay Locket nên không đưa ra nhận định về các app này. Đo trên máy thật cho thấy BillLocket bản cũ mắc đúng lỗi của Cashew, còn nặng hơn: lưu một giao dịch rồi Home và widget tính lại mất 2,0 s ở 20k và 12,2 s ở 50k giao dịch; bản tối ưu giữ dưới 100 ms (mục 4.5.2).
+Các app cùng loại có nguồn công khai đã gặp đúng các vấn đề này. **Cashew** (Flutter, SQLite, mã nguồn mở, offline-first, giống BillLocket nhất) ghi nhận ở issue #1090: thêm một giao dịch trễ "~1 giây+" ở 2.000+ giao dịch, vẫn "lag nặng" ở ~13.000 giao dịch; nguyên nhân là thiếu index phụ, truy vấn `LIMIT 100000` và 62 stream cùng chạy lại sau mỗi lần ghi [16]. **Simplifi** chậm "không dùng được" sau khi nhập ~36.000 giao dịch, nhân viên hỗ trợ khuyên giới hạn lịch sử [17]. Người dùng **GnuCash** và **Money Manager Ex** phải tự lưu trữ bớt các năm cũ [18], [19]. **BudgetFlow** mất ~5 giây cập nhật số dư mỗi giao dịch [20]. Nhóm không tìm thấy số liệu công khai về Money Lover, MISA hay Locket nên không đưa ra nhận định về các app này.
 
 | Mẫu lỗi | Ví dụ thị trường | BillLocket |
 | --- | --- | --- |
@@ -235,7 +234,6 @@ Một số phần đã tốt sẵn và là điểm đối chứng: Thống kê �
 | --- | --- | --- | --- |
 | H1 | `TransactionRepositoryImpl.page()` | Nạp toàn bộ giao dịch kèm ảnh rồi lọc, sắp xếp, cắt trang bằng Kotlin | $O(N \log N)$, ~37 MB heap ở 50k |
 | H2 | `matches()` | Tìm ghi chú bằng `String.contains()`, bỏ qua FTS4 | Quét $O(N)$, không xử lý dấu tiếng Việt |
-| H3 | `Daos.kt` | Truy vấn SQL phân trang và `MATCH` có sẵn nhưng không dùng | Lãng phí chỉ mục đã thiết kế |
 | H4–H5 | Widget | Quan sát cả bảng để lấy 1 ảnh; gọi `listActive()` chỉ để tra danh mục | > 4,2 s ở 50k |
 | H6 | `observeCalendar()` | Tính tổng tháng trong Kotlin, phát lại khi ghi tháng khác | Tốn CPU sau mỗi lần ghi |
 | H7 | `observeMapPhotos()` | Khoảng ngày ±1 triệu năm, gọi lại `listAll()` mỗi lần phát | Bản đồ chậm, phát lại thừa |
@@ -281,8 +279,8 @@ Ngưỡng dùng làm KPI lấy từ nguồn công khai (Bảng 1.5).
 | Việc người dùng làm | Kỹ thuật | Mục |
 | --- | --- | --- |
 | **Dùng app nhiều năm vẫn nhanh**: tìm hóa đơn cũ, lướt lịch sử, xem widget | Paging 3 + keyset; index, FTS4 không dấu, EQP; `distinctUntilChanged`, tổng hợp SQL | 3.2 |
-| **Mở app và bấm Lưu không phải chờ**: mở app buổi sáng, ghi ly cà phê | Khởi tạo trì hoãn; đo độ trễ lưu theo $N$; R8, Baseline Profile (phụ) | 3.3 |
-| **Chụp hóa đơn liền tay** (phát hiện, đề xuất) | Đo bộ nhớ khi chuẩn hóa ảnh; đề xuất B1–B4 | 3.4 |
+| **Mở app và bấm Lưu không phải chờ**: mở app buổi sáng, ghi ly cà phê | R8 (TTFD −26% trên máy thật); đo độ trễ lưu theo $N$; khởi tạo trì hoãn, Baseline Profile | 3.3 |
+| **Chụp hóa đơn liền tay** (phát hiện, thử nghiệm) | Đo khi chuẩn hóa ảnh; thử B2 + B3 trên nhánh riêng | 3.4 |
 
 *Bảng 1.7. Cách chia đề tài theo việc người dùng làm*
 
@@ -295,9 +293,9 @@ Ngưỡng dùng làm KPI lấy từ nguồn công khai (Bảng 1.5).
 5. **Bằng chứng ở mức cơ sở dữ liệu:** `EXPLAIN QUERY PLAN` trước/sau và bộ đếm phát lại `Flow`.
 6. **Kết quả âm có đo:** bảng ảnh tính sẵn (N7) và gắn `@Immutable` hàng loạt (N4) được đo rồi kết luận không cần làm.
 7. **Đo độ trễ "bấm Lưu" theo $N$**, so trực tiếp với Cashew #1090.
-8. **Phát hiện ở luồng chụp hóa đơn**, kèm đo và đề xuất.
+8. **Phát hiện ở luồng chụp hóa đơn**, kèm đo và bản sửa thử nghiệm (−29% thời gian, −21% bộ nhớ).
 
-R8 và Baseline Profile **không** phải đóng góp chính; chúng được giữ như phần phụ có đo.
+R8 là kỹ thuật chính của việc "Mở app" vì có cải thiện đo được trên máy thật. Khởi tạo trì hoãn và Baseline Profile không có cải thiện đo được trên máy đo, và báo cáo ghi rõ điều này.
 
 ---
 
@@ -361,7 +359,7 @@ Khởi động lạnh (tiến trình chưa có) là trường hợp chậm nhấ
 
 $$\text{TTFD} = \underbrace{T_{\text{process}} + T_{\text{app\_init}} + T_{\text{activity}} + T_{\text{first\_frame}}}_{\text{TTID}} + T_{\text{async\_data}} \qquad (2.8)$$
 
-Ba đòn bẩy: **khởi tạo trì hoãn** đẩy việc chưa cần ra khỏi `Application.onCreate()`, giảm $T_{\text{app\_init}}$; **R8** bỏ mã không tới được và tối ưu bytecode, giảm số lớp ART phải nạp và xác minh; **Baseline Profile** cho ART biên dịch AOT các phương thức nóng ngay lúc cài, tránh thông dịch và JIT ở những lần chạy đầu. Ngoài ra, truy vấn dữ liệu đầu tiên ($T_{\text{async\_data}}$) phụ thuộc trực tiếp vào phần tối ưu dữ liệu ở mục 2.2.
+Ba đòn bẩy: **khởi tạo trì hoãn** giảm $T_{\text{app\_init}}$; **R8** bỏ mã không tới được và tối ưu bytecode, giảm số lớp ART phải nạp và xác minh; **Baseline Profile** cho ART biên dịch AOT các phương thức nóng ngay lúc cài. $T_{\text{async\_data}}$ phụ thuộc vào truy vấn dữ liệu đầu tiên (mục 2.2).
 
 ---
 
@@ -375,10 +373,10 @@ So hai bản build ở hai thời điểm khác nhau thì khó biết kỹ thu�
 
 - **Build `benchmark`** kế thừa `release` (không debuggable, có `profileable`), có thể tắt R8 để tách đóng góp của R8.
 - **`PerfFlags`** (`perf/PerfFlags.kt`): năm cờ `optimizedQueries`, `ftsSearch`, `sqlAggregation`, `pagingSearch`, `deferredStartup`, đổi được qua màn `PerfControlActivity`.
-- **`PerfTrace`**: các đoạn trace `perf.page`, `perf.calendar.process`, `perf.widgetPhoto.process`, `perf.map.process`, `perf.period`, `perf.save`, `perf.app.onCreate`; Home gọi `ReportDrawnWhen` để đo TTFD.
+- **`PerfTrace`**: các đoạn trace `perf.*` quanh truy vấn và xử lý chính; Home gọi `ReportDrawnWhen` để đo TTFD.
 - **`PerfMemory`**: đo thời gian và đỉnh native heap của một thao tác (dùng cho luồng chụp).
 - **Bộ sinh dữ liệu tất định** `PerfDatasetGenerator` (seed 42) và **biến thể `before`** ("BillLocket Trước") cài song song với bản tối ưu để demo.
-- **Bộ test:** Macrobenchmark (khởi động, cuộn, tìm kiếm, chuyển tab); `RepositoryQueryTimingTest` (S8, 2 lượt làm nóng + 7 lượt đo); test tương đương `PageParityTest`, `CalendarFlowTest`, `FlowEmissionTest`.
+- **Bộ test:** Macrobenchmark (khởi động, cuộn, tìm kiếm, chuyển tab; chạy trên emulator); khởi động lạnh trên máy thật đo bằng `am start -W` và log "Fully drawn"; `RepositoryQueryTimingTest` (S8, 2 lượt làm nóng + 7 lượt đo); test tương đương `PageParityTest`, `CalendarFlowTest`, `FlowEmissionTest`.
 
 ### 3.2. Dùng app nhiều năm vẫn nhanh
 
@@ -405,12 +403,6 @@ args += page.limit + 1 // ORDER BY t.occurred_at DESC, t.id DESC LIMIT ?
 ```
 
 - **Hiệu quả:** `repo.page(all, 50)` ở 50k giảm từ **5.120,86 ms** xuống **8,47 ms** (−99,8%), gần như phẳng theo $N$ (8,82 / 7,13 / 8,47 ms ở 1k / 10k / 50k). Paging keyset giữ thời gian mỗi trang phẳng từ trang 1 đến trang 40 (50k: 33,1 → 20,2 ms). `PageParityTest` xác nhận kết quả giống bản cũ.
-
-<div align="center">
-<img src="../assets/perf/o1-emulator-api37/n50000-search-new.png" width="280" alt="Màn hình Tìm kiếm sau khi tối ưu" />
-</div>
-
-*Hình 3.1. Màn Tìm kiếm hiện kết quả ngay sau tối ưu, 50.000 giao dịch (emulator)*
 
 #### 3.2.2. FTS4 tìm tiếng Việt không dấu
 
@@ -498,9 +490,17 @@ Kế hoạch ban đầu định gắn `@Immutable` cho các kiểu `List`, `Loca
 
 ### 3.3. Mở app và bấm Lưu không phải chờ
 
-Mục này gồm khởi tạo trì hoãn (đóng góp chính về khởi động), phép đo độ trễ lưu mới, và R8, Baseline Profile là phần phụ có đo.
+Mục này gồm R8 (kỹ thuật chính, có số đo trên máy thật), khởi tạo trì hoãn, phép đo độ trễ lưu và Baseline Profile. Trên máy thật, chỉ R8 tạo khác biệt khởi động đo được (Bảng 4.7).
 
-#### 3.3.1. Khởi tạo trì hoãn sao lưu
+#### 3.3.1. R8: thu gọn và tối ưu mã
+
+- **Vấn đề:** Bản `release` đặt `isMinifyEnabled = false`, cũng là mặc định của AGP cho dự án mới, nên R8 **không tự chạy**. App mang toàn bộ mã thư viện trong 4 tệp DEX (~54,9 MB, 214.614 tham chiếu method). Khi khởi động lạnh, ART phải mở nhiều tệp DEX, nạp và xác minh nhiều lớp hơn, và mã chưa inline chạy chậm hơn ở pha thông dịch/JIT.
+- **Giải pháp:** R8 làm việc trên **bytecode** trong JAR/AAR nên cắt được cả thư viện không có mã nguồn: bắt đầu từ các điểm vào trong manifest và luật `-keep`, lần theo mọi lời gọi để đánh dấu phần tới được, bỏ phần còn lại, rồi inline và đổi tên. Điểm yếu là **reflection**: lớp sinh mã của Room, Worker của WorkManager, receiver của Glance trông như "không ai dùng" nên phải giữ bằng luật `-keep`, thiếu thì lỗi lúc chạy. Nhóm bật R8 và thu gọn tài nguyên trong `app/build.gradle.kts`, viết luật giữ tối giản trong `proguard-rules.pro`, đối chiếu tệp mapping và kiểm thử lại trên bản đã thu gọn.
+- **Hiệu quả (máy thật, 20.000 giao dịch, Bảng 4.7):** chỉ bật R8 (A1 → A2a) làm TTFD lạnh giảm **26%** (606 → 448 ms) và TTID giảm **18%** (252 → 206 ms). Khoảng min–max của hai cấu hình không chồng nhau, nên đây là cải thiện thật. Số phụ: APK giảm 21,7% (62.909.655 → 49.254.086 B), DEX từ 4 tệp xuống **1 tệp** (−88,9%), tham chiếu method 214.614 → 36.890, số lớp 39.124 → 8.098.
+
+**Trả lời câu hỏi thầy đặt cho Nhóm 3** ("công cụ build đã tự tối ưu phần này?"): không. AGP mặc định `isMinifyEnabled = false`, và BillLocket trước đây cũng tắt. Bật R8 đòi hỏi viết luật giữ cho phần dùng reflection và kiểm thử lại; đổi lại, app **mở nhanh hơn ~26% trên máy thật**, không chỉ nhỏ hơn.
+
+#### 3.3.2. Khởi tạo trì hoãn sao lưu
 
 - **Vấn đề:** `AndroidPortableBackup` quét thư mục khôi phục ngay trong `init`. Vì được inject vào `MainApplication`, việc dựng nó cùng cả đồ thị phụ thuộc (DB, media, widget) và I/O đĩa chạy **đồng bộ trên luồng chính** ở mọi lần khởi động lạnh.
 - **Giải pháp:** `MainApplication.kt` inject `dagger.Lazy<AndroidPortableBackup>`; một hàm tĩnh nhẹ chỉ kiểm tra có thư mục `import-*` dở dang hay không. Chỉ khi có mới dựng đối tượng sao lưu. Nhóm không đẩy việc khôi phục sang luồng nền vì nó di chuyển thư mục ảnh; chạy song song có thể làm Home đọc nhầm hoặc làm tác vụ dọn ảnh xóa nhầm.
@@ -519,12 +519,12 @@ class MainApplication : Application() {
 }
 ```
 
-- **Hiệu quả:** bỏ việc dựng đồ thị sao lưu khỏi $T_{\text{app\_init}}$ ở gần như mọi lần mở app. Số TTID/TTFD ở Chương 4.
+- **Hiệu quả:** trên máy thật, A2a (R8, khởi tạo đồng bộ) và A2 (R8 + trì hoãn) **không khác biệt đo được**: TTFD 448 so với 452 ms, khoảng min–max trùng nhau. Dịch vụ sao lưu nhẹ lúc khởi động trên máy này. Nhóm giữ thay đổi vì không gây hại và tránh I/O đĩa trên luồng chính, nhưng không nhận đây là đóng góp có số.
 
-#### 3.3.2. Đo độ trễ lưu giao dịch theo quy mô dữ liệu
+#### 3.3.3. Đo độ trễ lưu giao dịch theo quy mô dữ liệu
 
-- **Vấn đề:** Bấm Lưu đi qua `TransactionEditorViewModel.save()`: ghi giao dịch và chỉ mục FTS, kiểm tra ngưỡng ngân sách, rồi mọi `Flow` theo dõi bảng (lịch, danh sách ngày, widget) chạy lại. Ở bản cũ các truy vấn này nạp cả bảng, nên độ trễ "lưu rồi tính lại" có thể tăng theo $N$, đúng mẫu lỗi Cashew #1090 [16]. Trước đây chưa có số đo.
-- **Giải pháp:** không đổi logic lưu, chỉ thêm phép đo. Trong `RepositoryQueryTimingTest`, ở mỗi mức $N$ đo bản cũ (cờ tắt) và bản mới (cờ bật): `save.create` (chỉ ghi) và `save.createAndRefresh` (ghi rồi đọc lại lịch tháng, danh sách hôm nay, ảnh widget). Trên giao diện thật, `save()` được bọc trace `perf.save`; trace này không gồm phần các màn tính lại vì phần đó chạy bất đồng bộ sau đó.
+- **Vấn đề:** Bấm Lưu (`TransactionEditorViewModel.save()`) ghi giao dịch và chỉ mục FTS, rồi mọi `Flow` theo dõi bảng (lịch, danh sách ngày, widget) chạy lại. Ở bản cũ các truy vấn này nạp cả bảng, nên độ trễ có thể tăng theo $N$, đúng mẫu lỗi Cashew #1090 [16].
+- **Giải pháp:** thêm phép đo vào `RepositoryQueryTimingTest`: ở mỗi mức $N$, đo bản cũ và bản mới cho `save.create` (chỉ ghi) và `save.createAndRefresh` (ghi rồi đọc lại lịch tháng, danh sách hôm nay, ảnh widget).
 
 *Đoạn mã 3.6: Đo lưu rồi tính lại trong `RepositoryQueryTimingTest.kt` (rút gọn)*
 ```kotlin
@@ -543,32 +543,28 @@ record("save.createAndRefresh[$tag]", time {
 
 - **Hiệu quả (máy thật, Bảng 4.6):** đúng như dự kiến từ mã, `save.create` cũ và mới tương đương (12,89 và 11,22 ms ở 50k). Phần "lưu rồi tính lại" ở bản cũ tăng từ 163,64 ms (1k) lên **12.228,57 ms** (50k); bản mới giữ 44–94 ms ở cả 4 mức, giảm 99,2% ở 50k và đạt KPI ≤ 100 ms.
 
-#### 3.3.3. R8 (phần phụ)
+#### 3.3.4. Baseline Profile
 
-Bản `release` trước đây đặt `isMinifyEnabled = false`, cũng là mặc định của dự án Android mới, nên R8 **không tự chạy**. R8 làm việc trên **bytecode** trong JAR/AAR nên cắt được cả thư viện không có mã nguồn: bắt đầu từ các điểm vào trong manifest và luật `-keep`, lần theo mọi lời gọi để đánh dấu phần tới được, bỏ phần còn lại, rồi inline và đổi tên. Điểm yếu là **reflection**: lớp sinh mã của Room, Worker của WorkManager, receiver của Glance trông như "không ai dùng" nên phải giữ bằng luật `-keep`, thiếu thì lỗi lúc chạy. Phần nhóm làm là bật R8 và thu gọn tài nguyên, viết luật giữ tối giản trong `proguard-rules.pro`, đối chiếu tệp mapping và chạy lại Macrobenchmark trên bản đã thu gọn.
+Khi cài mới, ART phải thông dịch và JIT mã Compose, Room và luồng Home trong những lần chạy đầu. Nhóm tích hợp `profileinstaller` và plugin Baseline Profile `1.4.1` (bản 1.5.0 xung đột với KSP trên Windows), viết `BaselineProfileGenerator.kt` đi qua hành trình nóng: khởi động lạnh tới Home, cuộn Home, tìm "cafe" và cuộn kết quả, mở Thống kê; bật `includeInStartupProfile` để sinh thêm Startup Profile. Profile đã sinh có 23.614 dòng và được đóng gói vào bản phát hành.
 
-Chỉ số chính là khởi động (Chương 4). Số phụ: APK giảm **21,7%** (62.909.655 → 49.254.086 B), DEX từ 4 tệp ~54,9 MB xuống **1 tệp** ~6,1 MB (−88,9%), tham chiếu method 214.614 → 36.890, số lớp 39.124 → 8.098. Ít lớp và ít tệp DEX hơn là phần việc ART không phải làm khi khởi động.
+Trên máy đo, dù đã cài kèm tệp `.dm` chứa profile, ColorOS vẫn để app ở trạng thái `verify` (`reason=install-dm`) và chặn lệnh biên dịch thủ công, nên **profile không được áp dụng**. Vì vậy A3 ≈ A2 (TTFD 448 so với 452 ms). Đây là hạn chế của thiết bị và ROM, không phải kết luận về Baseline Profile nói chung. Profile cũng mới được thu trên cơ sở dữ liệu rỗng (mục 4.7).
 
-#### 3.3.4. Baseline Profile (phần phụ)
+### 3.4. Chụp hóa đơn liền tay: phát hiện, đo và thử nghiệm sửa
 
-Khi cài mới, ART phải thông dịch và JIT mã Compose, Room và luồng Home trong những lần chạy đầu. Nhóm tích hợp `profileinstaller` và plugin Baseline Profile `1.4.1` (bản 1.5.0 xung đột với KSP trên Windows), viết `BaselineProfileGenerator.kt` đi qua hành trình nóng: khởi động lạnh tới Home, cuộn Home, tìm "cafe" và cuộn kết quả, mở Thống kê; bật `includeInStartupProfile` để sinh thêm Startup Profile sắp xếp DEX. Profile đã sinh có 23.614 dòng và được đóng gói vào bản phát hành; Macrobenchmark kiểm tra bằng `CompilationMode.Partial(BaselineProfileMode.Require)`. Hạn chế: profile được thu trên cơ sở dữ liệu rỗng (mục 4.7).
-
-### 3.4. Chụp hóa đơn liền tay: phát hiện và đề xuất
-
-> Mục này là **phát hiện và đề xuất**, chưa triển khai. Căn cứ là đọc mã và phép đo `PerfMemory.measureNative("capture.normalize")` đã gắn vào luồng chụp. Số bộ nhớ dưới đây **tính từ công thức (2.7)**, chưa phải số đo.
+> B2 + B3 dưới đây **đã thử nghiệm trên nhánh riêng, có số đo**, nhưng chưa gộp vào nhánh chính; nhóm sẽ quyết định. B1 và B4 chưa làm. Số bộ nhớ "tính" lấy từ công thức (2.7); số "đo" lấy từ `PerfMemory.measureNative("capture.normalize")` trên máy thật.
 
 - **Vấn đề:** CameraX lưu JPEG ở độ phân giải gốc (4608 × 3456 trên máy đo) rồi `AndroidMediaStore.normalize()` xử lý:
   1. `decodeBounded()` chỉ thu nhỏ khi cạnh dài > 5.120 px, nên ảnh 16 MP được **giải mã nguyên**: ≈ 60,75 MiB.
-  2. `orient()` xoay theo EXIF bằng `Bitmap.createBitmap(...)`, tạo **bản sao thứ hai** khi bản đầu còn sống: đỉnh ≈ **121,5 MiB**.
+  2. `orient()` xoay theo EXIF bằng `Bitmap.createBitmap(...)`, tạo **bản sao thứ hai** khi bản đầu còn sống: đỉnh tính được ≈ **121,5 MiB** (≈ 79,5 MiB nếu không cần xoay).
   3. Thu nhỏ về 2560 × 1920 (+18,75 MiB), nén JPEG, tính SHA-256.
 
-  Nếu CameraX đã xoay sẵn điểm ảnh thì không có bản sao, đỉnh ≈ 79,5 MiB. Suốt thời gian này nút chụp hiện vòng quay và bị khóa: người dùng **phải chờ mới chụp được tấm tiếp theo**.
-- **Giải pháp đề xuất:**
-  - **B1:** giới hạn độ phân giải chụp bằng `ResolutionSelector` (~2560 px cạnh dài).
-  - **B2:** giải mã thẳng về kích thước cần dùng bằng `ImageDecoder.setTargetSize` (API 28+). `inSampleSize` chỉ chia theo lũy thừa 2 nên với 4.608 px vẫn ra 1; Android 8.x cần đường dự phòng.
-  - **B3:** xoay **sau** khi đã thu nhỏ.
-  - **B4:** pipeline không chặn: hiện ảnh xem trước ngay, chuẩn hóa ở nền, cho chụp tiếp; chỉ chặn nút Lưu khi ảnh chưa xử lý xong.
-- **Hiệu quả dự kiến:** theo (2.7), B2 + B3 đưa đỉnh Bitmap từ ≈ 121,5 xuống ≈ 37,5 MiB khi cần xoay (≈ −69%), hoặc từ ≈ 79,5 xuống ≈ 18,75 MiB khi không cần xoay (≈ −76%). Đây là ước tính; số hiện trạng trên máy thật ở Bảng 4.8.
+  Đo trên máy thật: mỗi lần chuẩn hóa mất ≈ **418 ms**, đỉnh native heap tăng **96–97 MB**, nằm giữa hai mức tính từ mã (lấy mẫu mỗi 5 ms nên có thể sót đỉnh ngắn). Suốt thời gian đó nút chụp hiện vòng quay và bị khóa (~0,4 s): người dùng **phải chờ mới chụp được tấm tiếp theo**. Một lần bấm chụp trong lúc nút đang khóa đã không được ghi nhận.
+- **Giải pháp:**
+  - **B1** (chưa làm): giới hạn độ phân giải chụp bằng `ResolutionSelector` (~2560 px cạnh dài).
+  - **B2** (đã thử): giải mã thẳng về kích thước cần dùng bằng `ImageDecoder.setTargetSize` (API 28+). `inSampleSize` chỉ chia theo lũy thừa 2 nên với 4.608 px vẫn ra 1; Android 8.x cần đường dự phòng.
+  - **B3** (đã thử): xoay **sau** khi đã thu nhỏ.
+  - **B4** (chưa làm): pipeline không chặn: hiện ảnh xem trước ngay, chuẩn hóa ở nền, cho chụp tiếp; chỉ chặn nút Lưu khi ảnh chưa xử lý xong.
+- **Hiệu quả (máy thật, Bảng 4.8):** B2 + B3 rút thời gian chuẩn hóa từ ≈ 418 xuống 297 ms (**≈ −29%**) và đỉnh native heap từ 96 xuống 76 MB (**≈ −21%**); thời gian khóa nút còn ~0,3 s. Mức giảm bộ nhớ thấp hơn ước tính từ (2.7) (≈ −69%) vì công thức chỉ tính Bitmap, còn phép đo gồm mọi cấp phát native trong lúc xử lý. Muốn chụp liền tay thật sự vẫn cần B4.
 
 ### 3.5. Tổng hợp các kỹ thuật
 
@@ -581,11 +577,11 @@ Khi cài mới, ART phải thông dịch và JIT mã Compose, Room và luồng H
 | Nhiều năm vẫn nhanh | EQP, N7 | Thiếu bằng chứng; có cần cột tính sẵn? | `QueryPlanTest`; chênh 1,25–4,00 ms → không làm | Hoàn thành (kết quả âm) |
 | Nhiều năm vẫn nhanh | Lịch SQL + `distinctUntilChanged` | Tổng trong Kotlin; phát lại thừa | `GROUP BY` SQL, lọc trùng, `PerfCounters` | Hoàn thành |
 | Nhiều năm vẫn nhanh | Ổn định Compose (N4) | Giả định composable không skippable | Xác nhận Strong Skipping; sửa `HomeExperience` | Hoàn thành (tác dụng nhỏ) |
-| Mở app, bấm Lưu | Khởi tạo trì hoãn | I/O sao lưu trong `onCreate` | `dagger.Lazy` + kiểm tra nhẹ | Hoàn thành |
-| Mở app, bấm Lưu | Đo độ trễ lưu | Chưa biết độ trễ theo $N$ | `save.create`, `save.createAndRefresh`, `perf.save` | Đã đo S8 trên máy thật; `perf.save` đang đo |
-| Mở app, bấm Lưu | R8 (phụ) | R8 chưa bật, 4 tệp DEX | Bật R8, luật giữ tối giản | Hoàn thành |
-| Mở app, bấm Lưu | Baseline Profile (phụ) | JIT ở lần chạy đầu | Generator hành trình nóng | Đã sinh, chờ đo máy thật |
-| Chụp liền tay | Chuẩn hóa ảnh | Giải mã nguyên 16 MP, khóa nút chụp | Đo `PerfMemory`; đề xuất B1–B4 | Phát hiện, đề xuất |
+| Mở app, bấm Lưu | R8 | R8 chưa bật, 4 tệp DEX | Bật R8, luật giữ tối giản | Hoàn thành; TTFD −26% |
+| Mở app, bấm Lưu | Khởi tạo trì hoãn | I/O sao lưu trong `onCreate` | `dagger.Lazy` + kiểm tra nhẹ | Hoàn thành; không khác biệt đo được |
+| Mở app, bấm Lưu | Đo độ trễ lưu | Chưa biết độ trễ theo $N$ | `save.create`, `save.createAndRefresh` | Đã đo trên máy thật: −99,2% ở 50k |
+| Mở app, bấm Lưu | Baseline Profile | JIT ở lần chạy đầu | Generator hành trình nóng | Đã sinh; ROM máy đo không áp dụng |
+| Chụp liền tay | Chuẩn hóa ảnh | Giải mã nguyên 16 MP, khóa nút chụp | B2 + B3 (giải mã thu nhỏ, xoay sau) | Thử trên nhánh riêng: −29% thời gian, −21% bộ nhớ |
 
 *Bảng 3.2. Tổng hợp các kỹ thuật tối ưu trên BillLocket*
 
@@ -626,13 +622,13 @@ Không có số liệu công khai cho Việt Nam về số khoản chi mỗi ng�
 
 | Chỉ số | Kịch bản | Công cụ | Build |
 | --- | --- | --- | --- |
-| TTID, TTFD lạnh/ấm | S1, S2 | Macrobenchmark `StartupTimingMetric` | `benchmark` |
-| Frame CPU P90 khi cuộn | S3 | Macrobenchmark `FrameTimingMetric` | `benchmark` |
+| TTID, TTFD lạnh | S1, S2 | Emulator: Macrobenchmark; máy thật: `am start -W` (TTID) và log "Fully drawn" (TTFD) | `benchmark` |
+| Frame CPU P90 khi cuộn | S3 | Macrobenchmark `FrameTimingMetric` (chỉ emulator) | `benchmark` |
 | Thời gian tìm kiếm, thống kê, bản đồ, widget | S4–S7 | `TraceSectionMetric` trên các đoạn `perf.*` | `benchmark` |
 | Heap đỉnh | S3–S6 | `MemoryUsageMetric`, `dumpsys meminfo` | `benchmark` |
 | Truy vấn DAO/Repository thuần | S8 | `RepositoryQueryTimingTest` (2 làm nóng + 7 lần đo) | `debug` |
 | Kích thước APK, DEX | S9 | `apkanalyzer` | `release` |
-| Độ trễ lưu giao dịch | S10 | `save.create`, `save.createAndRefresh`; trace `perf.save` | `debug`; `benchmark` |
+| Độ trễ lưu giao dịch | S10 | `save.create`, `save.createAndRefresh` | `debug` |
 | Thời gian, đỉnh native heap khi chuẩn hóa ảnh | S11 | `PerfMemory.measureNative` (lấy mẫu 5 ms) | `benchmark` |
 | Kế hoạch truy vấn, số lần phát lại `Flow` | — | `EXPLAIN QUERY PLAN`, `PerfCounters` | `debug` |
 
@@ -640,17 +636,14 @@ Không có số liệu công khai cho Việt Nam về số khoản chi mỗi ng�
 
 Quy trình đo:
 
-- Máy thật: pin > 50%, chế độ máy bay, cố định độ sáng, đóng app nền, nghỉ giữa các phiên dài để tránh giảm xung do nhiệt.
-- Mỗi lần nạp lại dữ liệu đều xóa cache ảnh và checkpoint WAL; mỗi bước đo cài lại app sạch.
-- Gói đo rút gọn trên máy thật ở D2b, 10 lần lặp mỗi phép, ba bước: **A0 Trước** (không R8, tắt mọi `PerfFlags`, khởi tạo đồng bộ, không Baseline Profile); **A1 + dữ liệu** (bật tối ưu dữ liệu); **A2 Đầy đủ** (thêm R8, khởi tạo trì hoãn, Baseline Profile). A1 so với A0 tách được phần "Dùng app nhiều năm vẫn nhanh"; A2 gộp ba kỹ thuật khởi động nên không tách riêng từng cái.
+- Máy thật: pin > 50%, chế độ máy bay, đóng app nền, nghỉ giữa các phiên dài; mỗi bước đo cài lại app sạch.
+- Khởi động lạnh trên máy thật ở D2b: mỗi cấu hình 10 lần, bỏ lần 1 (lần mở đầu sau khi cài), n = 9. Năm cấu hình lũy tiến, mỗi bước thêm đúng một thay đổi: **A0 Trước** (không R8, tắt mọi `PerfFlags`, khởi tạo đồng bộ); **A1** + tối ưu dữ liệu; **A2a** + R8; **A2** + khởi tạo trì hoãn; **A3** = A2 + cài kèm Baseline Profile.
 - % thay đổi $= (\text{sau} - \text{trước}) / \text{trước} \times 100\%$; âm là giảm.
 
 ### 4.4. Kết quả sơ bộ trên emulator
 
 | Việc | Phép đo (emulator) | Mức dữ liệu | Trước | Sau | % thay đổi |
 | --- | --- | --- | --- | --- | --- |
-| Nhiều năm vẫn nhanh | `repo.page(all, 50)` (ms) | 1k | 89,54 | 8,82 | −90,1% |
-| Nhiều năm vẫn nhanh | `repo.page(all, 50)` (ms) | 10k | 612,18 | 7,13 | −98,8% |
 | Nhiều năm vẫn nhanh | `repo.page(all, 50)` (ms) | 50k | 5.120,86 | 8,47 | −99,8% |
 | Nhiều năm vẫn nhanh | Tìm từ không tồn tại (ms): cũ / `LIKE` → FTS4 | 50k | 5.135,65 / 42,19 | 7,19 | −99,9% / −83,0% |
 | Nhiều năm vẫn nhanh | Widget: ứng viên ảnh (ms) | 50k | 95,16 | 0,50 | −99,5% |
@@ -663,7 +656,7 @@ Quy trình đo:
 
 *Bảng 4.4. Kết quả chính trên emulator (trung vị)*
 
-R0 là bản gốc, R1 là bản bật cả ba nhóm tối ưu dữ liệu. Ở các bước sau (thêm R8, khởi tạo trì hoãn, Baseline Profile), emulator chỉ ghi được 2/5 lần khởi động lạnh hợp lệ và khoảng min–max chồng lấn, nên nhóm **không** dùng số khởi động emulator để kết luận về ba kỹ thuật này. Frame time trên emulator đi qua GPU giả lập nên chỉ để tham khảo.
+R0 là bản gốc, R1 bật cả ba nhóm tối ưu dữ liệu. Số khởi động trên emulator chỉ có 2–5 lần hợp lệ và khoảng min–max chồng lấn, nên kết luận về khởi động lấy từ máy thật (mục 4.5.3). Frame time trên emulator đi qua GPU giả lập nên chỉ để tham khảo.
 
 <div align="center">
 <img src="../assets/report/do-thi-page-theo-n.png" width="600" alt="Thời gian page theo số giao dịch" />
@@ -685,7 +678,7 @@ R0 là bản gốc, R1 là bản bật cả ba nhóm tối ưu dữ liệu. Ở 
 
 ### 4.5. Kết quả trên thiết bị thật theo việc người dùng làm
 
-Phép đo truy vấn S8 đã chạy trên realme RMX3370 (Snapdragon 870, 8 GB, Android 13) ở 1k / 10k / 20k / 50k giao dịch. Mỗi số là trung vị của 7 lần đo sau 2 lần làm nóng, trên bản build debug và cơ sở dữ liệu trong bộ nhớ. Vì vậy số này chỉ dùng để so tương đối giữa bản cũ và bản mới; thời gian tuyệt đối trên bản release sẽ thấp hơn. Các phép đo trên giao diện (Macrobenchmark) và khi chụp ảnh đang được đo; ô `[MÁY THẬT: …]` là chỗ chờ số.
+Phép đo truy vấn S8 đã chạy trên realme RMX3370 (Snapdragon 870, 8 GB, Android 13) ở 1k / 10k / 20k / 50k giao dịch. Mỗi số là trung vị của 7 lần đo sau 2 lần làm nóng, trên bản build debug và cơ sở dữ liệu trong bộ nhớ. Vì vậy số này chỉ dùng để so tương đối giữa bản cũ và bản mới; thời gian tuyệt đối trên bản release sẽ thấp hơn. Khởi động lạnh và chụp ảnh đo trên bản build benchmark (release, không debuggable).
 
 <div align="center">
 <img src="../assets/report/do-thi-may-that-theo-n.png" width="640" alt="Thời gian theo số giao dịch trên máy thật" />
@@ -726,42 +719,44 @@ Bản cũ tăng gần tuyến tính theo tổng lịch sử: mở lịch sử ch
 
 Thao tác ghi (`save.create`) gần như không đổi theo $N$, và cũ với mới tương đương. Cái chậm dần là **phần tính lại sau khi ghi**: Room phát lại theo bảng, Home và widget ở bản cũ nạp lại toàn bộ lịch sử. Phần này tăng ×75 từ 1k lên 50k; ở 50k, bản cũ mất **12,2 s** cho mỗi lần lưu. Đây đúng là mẫu lỗi Cashew #1090, nơi người dùng phàn nàn ở mức ~1 s với vài nghìn giao dịch; bản cũ của BillLocket đã vượt 1 s từ khoảng 20k. Bản mới đạt KPI **≤ 100 ms ở cả 4 mức** (44–94 ms).
 
-#### 4.5.3. Trên giao diện: khởi động, tìm kiếm, cuộn (Macrobenchmark, đang đo)
+#### 4.5.3. Khởi động lạnh ở D2b (20.000 giao dịch)
 
-| Phép đo ở D2b | A0 Trước | Sau | % thay đổi | Ngưỡng |
+Macrobenchmark **không chạy được** trên máy đo: ROM ColorOS bản Trung Quốc có `OplusHansManager` đóng băng tiến trình instrumentation. Vì vậy trên máy thật chỉ đo khởi động lạnh bằng `am start -W` và log "Fully drawn"; frame P90, heap đỉnh, `perf.page` và `perf.save` trên giao diện **không đo** trên máy thật (frame và heap chỉ có số emulator, mục 4.4).
+
+| Cấu hình | TTID trung vị (min–max), ms | % so với bước trước | TTFD trung vị (min–max), ms | % so với bước trước |
 | --- | --- | --- | --- | --- |
-| TTID lạnh (ms), sau = A2 | `[MÁY THẬT: ms]` | `[MÁY THẬT: ms]` | `[MÁY THẬT: %]` | < 5 s |
-| TTFD lạnh (ms), sau = A1 (chỉ tối ưu dữ liệu) | `[MÁY THẬT: ms]` | `[MÁY THẬT: ms]` | `[MÁY THẬT: %]` | < 5 s |
-| TTFD lạnh (ms), sau = A2 (đầy đủ) | `[MÁY THẬT: ms]` | `[MÁY THẬT: ms]` | `[MÁY THẬT: %]` | < 5 s |
-| TTFD ấm (ms), sau = A2 | `[MÁY THẬT: ms]` | `[MÁY THẬT: ms]` | `[MÁY THẬT: %]` | < 2 s |
-| Tìm kiếm trên giao diện `perf.page` (ms), sau = A1 | `[MÁY THẬT: ms]` | `[MÁY THẬT: ms]` | `[MÁY THẬT: %]` | ≤ 1 s |
-| Heap đỉnh khi tìm kiếm (MB), sau = A1 | `[MÁY THẬT: MB]` | `[MÁY THẬT: MB]` | `[MÁY THẬT: %]` | — |
-| Frame CPU P90 cuộn Home / Tìm kiếm (ms), sau = A1 | `[MÁY THẬT: ms]` | `[MÁY THẬT: ms]` | `[MÁY THẬT: %]` | 8,3 ms |
-| `perf.save` trên giao diện (ms), app Trước → app tối ưu | `[MÁY THẬT: ms]` | `[MÁY THẬT: ms]` | `[MÁY THẬT: %]` | ≤ 100 ms |
+| A0 Trước | 243 (233–268) | — | 598 (546–643) | — |
+| A1 + tối ưu dữ liệu | 252 (240–277) | +3,7% | 606 (545–669) | +1,3% |
+| A2a + R8 | 206 (200–232) | **−18,3%** | 448 (407–483) | **−26,1%** |
+| A2 + khởi tạo trì hoãn | 211 (193–238) | +2,4% | 452 (401–468) | +0,9% |
+| A3 + cài kèm Baseline Profile | 217 (208–239) | +2,8% | 448 (425–471) | −0,9% |
 
-*Bảng 4.7. Đo trên giao diện ở D2b (20.000 giao dịch) trên thiết bị thật*
+*Bảng 4.7. Khởi động lạnh ở D2b trên thiết bị thật (n = 9)*
+
+- **A0 → A1: tối ưu dữ liệu không đổi khởi động** (kết quả âm, min–max trùng nhau), vì Home chỉ đọc một tháng (~280 giao dịch). Số emulator D1 (2.432 → 1.735 ms) chỉ có 2–4 lần đo hợp lệ; nhóm lấy kết quả máy thật.
+- **A1 → A2a: R8 là cải thiện thật** (TTFD −26%, TTID −18%, min–max không chồng nhau).
+- **A2a → A2** (khởi tạo trì hoãn) và **A2 → A3** (Baseline Profile, không được ROM áp dụng, mục 3.3.4): không khác biệt đo được.
+
+Tổng A0 → A2: TTID −13,2%, TTFD −24,4%; mọi cấu hình đều dưới xa ngưỡng 5 s.
 
 #### 4.5.4. Chụp hóa đơn liền tay
 
-B1–B4 chưa triển khai, nên cột "Sau" là ước tính từ công thức (2.7).
+| Phép đo (ảnh 16 MP) | Hiện tại (nhánh chính) | Sửa B2 + B3 (nhánh riêng) | % thay đổi |
+| --- | --- | --- | --- |
+| Thời gian chuẩn hóa (ms), trung vị (min–max) | ≈ 418 (389–430; n = 4) | 297 (280–319; n = 5) | **≈ −29%** |
+| Đỉnh native heap tăng thêm (MB) | 96–97 | 76–77 | **≈ −21%** |
+| Thời gian nút chụp bị khóa | ≈ 0,4 s | ≈ 0,3 s | B4 chưa làm |
+| Kích thước tệp sau chuẩn hóa | ~1 MB/ảnh (**ước tính**, tối đa 4 MB); `[MÁY THẬT: trung bình 10 ảnh hóa đơn thật]` | — | — |
 
-| Phép đo | Hiện tại: tính | Hiện tại: đo trên máy thật | Sau B2 + B3: ước tính | % thay đổi (ước tính) |
-| --- | --- | --- | --- | --- |
-| Đỉnh Bitmap khi cần xoay (MiB) | ≈ 121,5 | `[MÁY THẬT: đỉnh native heap tăng thêm khi chuẩn hóa ảnh 16 MP]` | ≈ 37,5 | ≈ −69% |
-| Đỉnh Bitmap khi không cần xoay (MiB) | ≈ 79,5 | (cùng phép đo trên, tùy hướng EXIF) | ≈ 18,75 | ≈ −76% |
-| Thời gian chuẩn hóa một ảnh (ms) | — | `[MÁY THẬT: thời gian capture.normalize, trung vị 5 lần chụp]` | Cần đo sau khi làm | — |
-| Hướng EXIF của ảnh chụp dọc | — | `[MÁY THẬT: 0° hay 90°]` | — | — |
-| Kích thước tệp sau chuẩn hóa (KB) | ≤ 4 MB | `[MÁY THẬT: trung bình 10 ảnh hóa đơn]` | — | — |
-
-*Bảng 4.8. Chụp hóa đơn liền tay: thời gian và bộ nhớ khi chuẩn hóa ảnh*
+*Bảng 4.8. Chụp hóa đơn liền tay: thời gian và bộ nhớ khi chuẩn hóa ảnh trên thiết bị thật*
 
 ### 4.6. Đối chiếu với 6 kỹ thuật của Nhóm 2
 
 | Kỹ thuật của Nhóm 2 (React Native) | Tương đương ở BillLocket (Compose, offline) | Trạng thái |
 | --- | --- | --- |
-| Làm phẳng layout, windowing FlatList | `LazyColumn` có sẵn windowing; mọi danh sách có `key` | Kiểm chứng bằng frame P90 (Bảng 4.7) |
+| Làm phẳng layout, windowing FlatList | `LazyColumn` có sẵn windowing; mọi danh sách có `key` | Frame P90 chỉ đo trên emulator (máy thật không chạy được Macrobenchmark) |
 | Giảm GPU overdraw | Debug GPU Overdraw trên Home, Lịch | Chưa đo; ngoài phạm vi |
-| Image pipeline (resize qua CDN) | Chuẩn hóa ảnh khi chụp, ngay trên máy | Phát hiện, đề xuất B1–B4 (mục 3.4) |
+| Image pipeline (resize qua CDN) | Chuẩn hóa ảnh khi chụp, ngay trên máy | B2 + B3 thử trên nhánh riêng: −29% thời gian, −21% bộ nhớ (mục 3.4) |
 | `React.memo`, tách Context | Strong Skipping, `remember`, tham số hẹp; lọc phát lại `Flow` | Đã làm (mục 3.2.5–3.2.6) |
 | Cache và prefetch ảnh | Coil cache RAM 25% + đĩa 512 MB | Có sẵn |
 | Debounce tìm kiếm | Debounce 250 ms kèm FTS4 + Paging | Có sẵn và mở rộng |
@@ -773,14 +768,14 @@ B1–B4 chưa triển khai, nên cột "Sau" là ước tính từ công thức 
 
 Mọi kỹ thuật dùng API chính thức của AndroidX, Kotlin và SQLite chuẩn, không cần máy chủ, không đổi kiến trúc. Các truy vấn mới được kiểm chứng tương đương bản cũ bằng test tự động; migration FTS4 không đổi dữ liệu gốc. Hạn chế:
 
-- **Số truy vấn trên máy thật đo ở bản debug, cơ sở dữ liệu trong bộ nhớ**: chỉ dùng để so cũ với mới; thời gian tuyệt đối trên bản release sẽ thấp hơn. Số Macrobenchmark và số khi chụp ảnh trên máy thật đang được đo (mục 4.5.3, 4.5.4).
+- **Số truy vấn trên máy thật đo ở bản debug, cơ sở dữ liệu trong bộ nhớ**: chỉ dùng để so cũ với mới; thời gian tuyệt đối trên bản release sẽ thấp hơn.
 - **FTS4 khớp theo tiền tố từ**, không khớp chuỗi con giữa từ ("afe" không khớp "cafe").
 - **Dung lượng ảnh bị che:** dữ liệu thử dùng hard link từ 12 ảnh mẫu. Với ~1 MB/ảnh (**ước tính**), D2 cần ~6 GB, D2b ~12 GB, D3 ~30 GB; với người dùng thật, bộ nhớ trong có thể cạn trước khi truy vấn chậm.
 - **Số emulator theo tháng đo với D3 cũ** (60 tháng, mật độ gấp ~3 lần bộ hiện tại).
-- **Baseline Profile thu trên cơ sở dữ liệu rỗng**, chưa bao phủ đủ phần hiển thị danh sách có dữ liệu.
+- **Baseline Profile chưa được kiểm chứng:** ColorOS không áp dụng profile (trạng thái `verify`, chặn biên dịch thủ công), và profile mới được thu trên cơ sở dữ liệu rỗng.
 - **Sau R8, APK còn ~47 MiB**, chủ yếu là thư viện native của ML Kit và CameraX, nằm ngoài phạm vi R8.
 - **Bản đồ nền cần mạng**: khi offline chỉ thấy lưới trống; nghi vấn dựng lại marker mỗi khung hình khi kéo chưa được đo.
-- **Máy đo là máy tầm cao** (Snapdragon 870, 8 GB), chưa đo trên máy yếu nên không kết luận cho máy yếu.
+- **Máy đo là máy tầm cao chạy ColorOS bản Trung Quốc:** `OplusHansManager` đóng băng tiến trình instrumentation nên Macrobenchmark không chạy; frame, heap và trace trên giao diện chỉ có số emulator. Chưa đo trên máy yếu nên không kết luận cho máy yếu.
 
 ---
 
@@ -790,16 +785,17 @@ Mọi kỹ thuật dùng API chính thức của AndroidX, Kotlin và SQLite chu
 
 - **Bức tranh tổng thể và bài toán thật:** đặt đề tài trong các mảng hiệu năng di động và đối chiếu với lỗi công khai của Cashew, Simplifi, GnuCash; KPI lấy từ Android vitals và Nielsen.
 - **Hạ tầng đo tái lập:** `PerfFlags`, trace, bộ dữ liệu tất định theo hồ sơ người dùng, Macrobenchmark, test S8 và biến thể "BillLocket Trước" để demo hai app.
-- **Dùng app nhiều năm vẫn nhanh:** trên máy thật, bản cũ chậm đi ×58 từ 1k lên 50k; ở 50k, mở lịch sử 4.981,05 → 33,81 ms (−99,3%), tìm từ không có 6.539,57 → 31,02 ms (−99,5%), ảnh widget 5.617,53 → 1,08 ms; bản mới gần như phẳng theo $N$. Trên emulator: `page()` 5.120,86 → 8,47 ms; tìm kiếm xấu nhất 5.135,65 / 42,19 → 7,19 ms; widget dự phòng 4.133,20 → 0,58 ms; phát lại `Flow` thừa về 0; ở D1 tìm kiếm 77 → 17 ms và heap 47,2 → 22,4 MB. EQP xác nhận truy vấn đi theo chỉ mục; N7 (1,25–4,00 ms) và N4 được đo rồi kết luận không cần làm.
-- **Mở app và bấm Lưu:** trên máy thật, lưu rồi Home và widget tính lại ở 50k giảm từ 12.228,57 ms xuống 93,67 ms (−99,2%); bản mới đạt KPI ≤ 100 ms ở cả 4 mức, trong khi bản cũ mắc đúng lỗi Cashew #1090 và nặng hơn (vượt 1 s từ khoảng 20k). Phần chậm là tính lại sau khi ghi, không phải bản thân lần ghi. TTFD lạnh ở D1 giảm 2.432 → 1.735 ms nhờ tối ưu dữ liệu (emulator); R8 giảm APK 21,7%. Khởi động trên máy thật: `[MÁY THẬT: TTFD A0 → A2]`.
-- **Chụp hóa đơn liền tay:** chỉ ra ảnh 16 MP bị giải mã nguyên và nhân bản khi xoay, có phép đo và đề xuất B1–B4.
+- **Dùng app nhiều năm vẫn nhanh:** trên máy thật, bản cũ chậm đi ×58 từ 1k lên 50k, bản mới gần như phẳng; ở 50k, mở lịch sử 4.981,05 → 33,81 ms (−99,3%), tìm từ không có 6.539,57 → 31,02 ms (−99,5%). Trên emulator: `page()` 5.120,86 → 8,47 ms; tìm kiếm xấu nhất 5.135,65 / 42,19 → 7,19 ms; widget dự phòng 4.133,20 → 0,58 ms; ở D1 tìm kiếm 77 → 17 ms, heap 47,2 → 22,4 MB. N7 (1,25–4,00 ms) và N4 được đo rồi kết luận không cần làm.
+- **Mở app và bấm Lưu:** lưu rồi tính lại ở 50k giảm 12.228,57 → 93,67 ms (−99,2%), đạt ≤ 100 ms ở cả 4 mức; bản cũ mắc đúng lỗi Cashew #1090. **R8 giảm TTFD lạnh 26%** (606 → 448 ms) và là câu trả lời cho câu hỏi về R8 ở Nhóm 3. Tối ưu dữ liệu không đổi khởi động trên máy thật (emulator D1 từng thấy 2.432 → 1.735 ms với ít lần đo hợp lệ); khởi tạo trì hoãn không khác biệt đo được; Baseline Profile không được ROM áp dụng.
+- **Chụp hóa đơn liền tay:** ảnh 16 MP bị giải mã nguyên (~418 ms, +96 MB native heap); B2 + B3 trên nhánh riêng giảm ≈ 29% thời gian, ≈ 21% bộ nhớ.
 
 ### 5.2. Hướng phát triển
 
-1. Triển khai B1–B4 cho luồng chụp và đo lại Bảng 4.8 bằng số thật.
-2. Bản đồ: `derivedStateOf` cho bậc zoom, vẽ marker ngoài luồng chính, gom cụm theo zoom, bản đồ nền offline; cần đếm số lần dựng lại trước.
-3. Quản lý dung lượng ảnh: thumbnail riêng, nén lại ảnh cũ, hạn mức và hiển thị dung lượng đã dùng.
-4. Đưa test S8 và kiểm tra `EXPLAIN QUERY PLAN` vào CI để chặn hồi quy; đo thêm điện năng bằng `PowerMetric`.
+1. Gộp B2 + B3 sau khi nhóm duyệt; làm B4 (không khóa nút chụp) và B1; đo kích thước ảnh thật.
+2. Đo lại Baseline Profile và Macrobenchmark trên máy cho phép biên dịch profile (ROM gốc Android).
+3. Bản đồ: `derivedStateOf` cho bậc zoom, vẽ marker ngoài luồng chính, gom cụm theo zoom, bản đồ nền offline; cần đếm số lần dựng lại trước.
+4. Quản lý dung lượng ảnh: thumbnail riêng, nén lại ảnh cũ, hạn mức và hiển thị dung lượng đã dùng.
+5. Đưa test S8 và kiểm tra `EXPLAIN QUERY PLAN` vào CI để chặn hồi quy; đo thêm điện năng bằng `PowerMetric`.
 
 ### 5.3. Bài học áp dụng cho developer
 
