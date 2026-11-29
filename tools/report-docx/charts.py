@@ -88,5 +88,30 @@ def chart_table_b():
     fig.tight_layout(); fig.savefig(os.path.join(out, 'do-thi-bang-b-tim-kiem.png')); plt.close(fig)
 
 
-chart_page_vs_n(); chart_paging(); chart_table_b()
+def chart_real_vs_n():
+    rows = s8_rows(os.path.join(perf, 'real-rmx3370', 's8-repository-timing.csv'))
+    ns = [1000, 10000, 20000, 50000]
+    labels = ['1.000\n(1 năm)', '10.000\n(3 năm)', '20.000\n(6 năm)', '50.000\n(~15 năm)']
+    panels = [
+        ('Mở lịch sử: page(all, 50)', 'repo.page(all,50)[old]', 'repo.page(all,50)[sql]'),
+        ('Tìm từ không có', 'repo.page(search-none,200)[old]', 'repo.page(search-none,200)[fts]'),
+        ('Bấm Lưu rồi Home + widget tính lại', 'save.createAndRefresh[old]', 'save.createAndRefresh[new]'),
+    ]
+    fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.6), dpi=200)
+    for ax, (title, old_key, new_key) in zip(axes, panels):
+        old = [rows[(n, old_key)] for n in ns]
+        new = [rows[(n, new_key)] for n in ns]
+        ax.plot(range(4), old, 'o-', color=GREY, lw=2, label='Bản cũ')
+        ax.plot(range(4), new, 'o-', color=BLUE, lw=2.5, label='Bản mới')
+        ax.set_yscale('log'); ax.set_ylim(5, 30000)
+        ax.annotate(f'{old[-1]:,.0f} ms'.replace(',', '.'), (3, old[-1]), textcoords='offset points', xytext=(-4, 7), ha='right', fontsize=9, color='#555')
+        ax.annotate(f'{new[-1]:,.0f} ms'.replace(',', '.'), (3, new[-1]), textcoords='offset points', xytext=(-4, -14), ha='right', fontsize=9, color=BLUE)
+        ax.set_xticks(range(4)); ax.set_xticklabels(labels, fontsize=8)
+        ax.set_title(title, fontsize=10); ax.grid(axis='y', color='#e5e5e5')
+    axes[0].set_ylabel('ms (thang log), trung vị 7 lần')
+    axes[0].legend(frameon=False, loc='upper left', fontsize=9)
+    fig.tight_layout(); fig.savefig(os.path.join(out, 'do-thi-may-that-theo-n.png')); plt.close(fig)
+
+
+chart_page_vs_n(); chart_paging(); chart_table_b(); chart_real_vs_n()
 print('charts written to', out)
