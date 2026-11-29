@@ -7,7 +7,7 @@ Nguồn: [KHAO-SAT-KICH-BAN-DU-LIEU.md](KHAO-SAT-KICH-BAN-DU-LIEU.md) §4, [HUON
 | App | Tên trên máy | Gói | APK | Biểu tượng đo |
 | --- | --- | --- | --- | --- |
 | Trước | BillLocket Trước | `com.billlocket.app.before` | `app-before.apk` (không R8, mọi `PerfFlags` tắt, khởi tạo đồng bộ, đã bỏ Baseline Profile) | "Perf (Trước)" |
-| Sau | BillLocket | `com.billlocket.app` | `app-benchmark.apk` (R8, `PerfFlags` bật, Baseline Profile) | "BillLocket Perf" |
+| Sau | BillLocket | `com.billlocket.app` | `app-benchmark.apk` (R8, `PerfFlags` bật, đóng gói Baseline Profile; ColorOS không áp dụng profile trên máy đo) | "BillLocket Perf" |
 
 ## 1. Chuẩn bị trước buổi (làm một lần, tối thiểu D−1)
 
@@ -27,7 +27,8 @@ adb shell am start -W -n com.billlocket.app/.perf.PerfSeedActivity --ei count 20
 # Chờ dòng PERF_SEED_DONE cho cả hai lần nạp
 adb logcat -d -s PerfSeed:I
 
-# Mở "BillLocket Trước" một lần, rồi bỏ hiệu lực Baseline Profile của bản Trước
+# Mở "BillLocket Trước" một lần, rồi bỏ hiệu lực Baseline Profile của bản Trước.
+# Trên ColorOS lệnh này bị chặn và profile vốn không được áp dụng (status=verify), nên có thể bỏ qua bước này.
 adb shell cmd package compile -m verify -f com.billlocket.app.before
 ```
 
@@ -46,9 +47,11 @@ Tổng 5:00 nếu có đoạn tùy chọn, 4:00 nếu bỏ.
 
 ### Đoạn 0 (tùy chọn, 1:00): "Sáng mở app"
 
-- **Câu mở:** "Vấn đề: khởi động lạnh. Công cụ: video Macrobenchmark quay sẵn, hoặc đồng hồ bấm tay. Kỳ vọng: bản Sau hiện Home sớm hơn."
+- **Câu mở:** "Vấn đề: khởi động lạnh. Công cụ: bảng số `am start -W` ở slide 8, hoặc video quay chậm. Kỳ vọng: bản Sau hiện Home sớm hơn khoảng 150 ms."
 - **Thao tác:** vuốt tắt hẳn từng app, mở lại, nhìn đến lúc Home hiện đủ lịch.
-- **Chỉ giữ đoạn này nếu** số máy thật cho thấy khác biệt vượt khoảng dao động: [MÁY THẬT: TTFD lạnh A0 → A2, D2b]. Nếu không, bỏ đoạn và nói thẳng ở slide 8 rằng khác biệt nằm trong khoảng dao động.
+- **Số máy thật** (RMX3370, D2b, `am start -W` và log "Fully drawn", 10 lần bỏ lần 1, n = 9): TTFD lạnh A0 Trước 598 ms (546–643) → A2 Sau 452 ms (401–468); TTID 243 → 211 ms. Phần lớn do **R8**: A1 → A2a TTFD 606 → 448 ms (−26%), khoảng min–max không chồng.
+- **Khó thấy bằng mắt:** chênh khoảng 150 ms. Chỉ giữ đoạn này khi có video quay chậm hoặc chiếu bảng slide 8; nếu thiếu giờ thì bỏ. Không hứa với khán giả rằng "thấy ngay".
+- **Đừng nói Baseline Profile giúp ở đây:** ColorOS không áp dụng profile (A3 ≈ A2), nên bản Sau không hưởng lợi từ nó trên máy này.
 
 ### Đoạn 1 (1:30): "Tìm lại hóa đơn tiền điện năm ngoái"
 
@@ -59,8 +62,8 @@ Tổng 5:00 nếu có đoạn tùy chọn, 4:00 nếu bỏ.
 - **Bản Sau:** làm lại y hệt.
   - Thấy: kết quả "Tiền điện" hiện gần như tức thì, toast `search (SQL+FTS): … ms`. Cuộn xuống vẫn tải thêm trang (Paging 3).
 - **Số dự kiến:**
-  - Máy thật: [MÁY THẬT: ms tìm “tien dien”, trước và sau].
-  - Tham chiếu (emulator, 50k, từ khóa không có trong dữ liệu): cũ 5.136 ms, `LIKE` 42,2 ms, FTS4 7,2 ms. Ở 20k sẽ nằm giữa, **không** đọc số emulator như số máy thật.
+  - Máy thật (S8, bản debug, DB trong bộ nhớ, trung vị 7 lần), từ khóa không có trong dữ liệu: ở 20k cũ 1.145 ms → FTS4 17,8 ms; ở 50k cũ 6.540 ms, `LIKE` 91 ms, FTS4 31 ms. Tìm "cafe" ở 20k: 1.134 → 38 ms.
+  - Số trên toast (bản benchmark, DB thật trên ổ) sẽ **khác** các số S8 này; dùng S8 làm tham chiếu, đọc thật số trên màn hình lúc tập dượt.
 - **Câu chốt:** "FTS4 là chỉ mục đảo, nên chi phí không còn tỉ lệ với số năm lịch sử."
 
 ### Đoạn 2 (1:00): "Lướt lịch sử về các năm trước"
@@ -70,8 +73,8 @@ Tổng 5:00 nếu có đoạn tùy chọn, 4:00 nếu bỏ.
 - **Bản Trước:** vuốt tới dòng thứ 200 thì danh sách **hết** (bản cũ gọi một lần `page()` với `LIMIT 200`). Màn Perf: `page · CŨ · … ms · 200 dòng`.
 - **Bản Sau:** vuốt qua dòng 200 vẫn tải thêm (mỗi trang 50 dòng), thời gian mỗi trang gần như phẳng. Màn Perf: `page · SQL+FTS · … ms`.
 - **Số dự kiến:**
-  - Máy thật: [MÁY THẬT: ms trang đầu và heap, trước và sau].
-  - Tham chiếu emulator: `page(all, 50)` cũ 612 ms (10k), 5.121 ms (50k); mới ~7–9 ms ở mọi N. Mỗi trang Paging 20–47 ms.
+  - Máy thật (S8, debug): `page(all, 50)` ở 20k cũ 1.144 ms → mới 21,2 ms; ở 50k 4.981 → 34 ms; từ 1k lên 50k cũ ×58, mới ×1,2.
+  - Tham chiếu emulator: mỗi trang Paging 20–47 ms, không tăng theo độ sâu (từng trang trên máy thật chưa đo).
   - Heap: chiếu **ảnh Memory Profiler chụp sẵn** lúc tập dượt (bản cũ ~37 MB cho một lần nạp ở 50k, theo S8). Không mở Profiler trực tiếp vì tốn thời gian.
 
 ### Đoạn 3 (1:00): "Ghi thêm ly cà phê"
@@ -80,8 +83,8 @@ Tổng 5:00 nếu có đoạn tùy chọn, 4:00 nếu bỏ.
 - **Thao tác (cả hai app):** nút thêm → số tiền `35000`, ghi chú `cà phê sáng` → Lưu → màn chi tiết → quay lại Home.
 - **Bản Trước:** thấy khựng giữa lúc bấm Lưu và lúc Home vẽ lại. Mở màn Perf: dòng `page · CŨ` mới sinh ra sau lần lưu (Home nạp lại).
 - **Bản Sau:** lưu và quay về Home liền mạch. Dòng `page · SQL+FTS` mới, ms nhỏ.
-- **Lưu ý trung thực:** thời gian **toàn bộ** "bấm Lưu → màn chi tiết" nằm ở trace `perf.save` (Perfetto/Macrobenchmark), **không hiện trên màn hình**. Trên sân khấu chỉ chỉ ra được `page` sau lưu. Con số chính thức đọc ở bảng slide 8: [MÁY THẬT: lưu ở 20k, trước], [MÁY THẬT: lưu ở 20k, sau], KPI ≤ 100 ms, Cashew ~1 s.
-- **Số dự kiến:** [MÁY THẬT: ms lưu giao dịch, trước và sau]. Số lần phát lại `Flow` có trong báo cáo (Bảng 3.4: 1 → 0 sau một lần ghi ngoài phạm vi, emulator), chưa có giao diện hiển thị trong app.
+- **Lưu ý trung thực:** thời gian **toàn bộ** "bấm Lưu → màn chi tiết" nằm ở trace `perf.save` (Perfetto/Macrobenchmark), **không hiện trên màn hình**. Trên sân khấu chỉ chỉ ra được `page` sau lưu. Con số chính thức đọc ở bảng slide 8 (S8 máy thật, lưu rồi Home + widget tính lại): ở 20k cũ 2.035 ms → mới 44 ms; ở 50k 12.229 → 94 ms; KPI ≤ 100 ms đạt ở cả 4 mức. Cashew ~1 s ở vài nghìn giao dịch.
+- **Ghi riêng không đổi theo N** (50k: cũ 12,9 ms, mới 11,2 ms); cái chậm dần là phần tính lại sau khi ghi. Số lần phát lại `Flow` có trong báo cáo (Bảng 3.4: 1 → 0 sau một lần ghi ngoài phạm vi, emulator), chưa có giao diện hiển thị trong app.
 
 ### Đoạn 4 (0:30): "Vì sao nhanh: bằng chứng `EXPLAIN QUERY PLAN`"
 
@@ -129,7 +132,8 @@ Danh sách tự kiểm (mỗi người đánh dấu):
 
 ## 5. Điểm chưa chắc
 
-- Số "Máy thật" đang chờ lead đo trên realme RMX3370. Điền vào `tools/slides/data.json` cho slide, và vào các chỗ `[MÁY THẬT: …]` ở trên.
+- Số S8 máy thật là **bản debug, DB trong bộ nhớ**, chỉ so tương đối. Macrobenchmark không chạy được trên ColorOS (`OplusHansManager` đóng băng tiến trình đo), nên khung hình, heap và `perf.page` trên máy thật **không có số**; khởi động lạnh chỉ đo bằng `am start -W`.
+- Chụp ảnh (slide 9) không nằm trong kịch bản demo vì bản sửa B2+B3 nằm ở nhánh `suThyyy/tt-capture`, chưa gộp. Nếu gộp, thêm một đoạn chụp 5 tấm liên tiếp và đo lại.
 - Chưa có ô số trên màn hình cho số lần phát lại `Flow` và cho tổng thời gian lưu (kế hoạch từng đề xuất, hiện app chỉ hiện `page` và `search` qua toast và màn Perf). Đoạn 3 vì thế dựa vào cảm nhận và số ở slide 8.
 - Trước buổi báo cáo, chạy thử đoạn 1 để xác nhận bản Trước **không** hiện "Tiền điện" khi gõ `tien dien`, đúng như mô tả ở slide 7.
 - Thời gian nạp 20.000 giao dịch lần đầu chưa được đo trong tài liệu này, hãy bấm giờ khi tập dượt.

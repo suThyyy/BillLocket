@@ -75,6 +75,39 @@ def build_s8f(s8):
 DATA["s8f"] = build_s8f(DATA["s8"])
 
 
+def pct0(old, new):
+    return "−" + f"{100 * (1 - new / old):.0f}" + "%"
+
+
+def build_kd(kd):
+    out = {}
+    for name, v in kd.items():
+        for metric in ("ttid", "ttfd"):
+            med, lo, hi = v[metric]
+            out[f"{name}_{metric}"] = str(med)
+            out[f"{name}_{metric}_r"] = f"{lo}–{hi}"
+    out["pct_r8_ttfd"] = pct0(kd["A1"]["ttfd"][0], kd["A2a"]["ttfd"][0])
+    out["pct_r8_ttid"] = pct0(kd["A1"]["ttid"][0], kd["A2a"]["ttid"][0])
+    return out
+
+
+def build_cp(cp):
+    import statistics
+    out, med = {}, {}
+    for name, v in cp.items():
+        for metric in ("ms", "mb"):
+            med[(name, metric)] = statistics.median(v[metric])
+            out[f"{metric}_{name}"] = str(int(med[(name, metric)] + 0.5))
+        out[f"n_{name}"] = str(len(v["ms"]))
+    out["pct_ms"] = pct0(med[("hien_tai", "ms")], med[("sua", "ms")])
+    out["pct_mb"] = pct0(med[("hien_tai", "mb")], med[("sua", "mb")])
+    return out
+
+
+DATA["kd"] = build_kd(DATA["khoi_dong"])
+DATA["cp"] = build_cp(DATA["chup"])
+
+
 def fmt(text):
     def sub(m):
         return DATA[m.group(1)][m.group(2)]
@@ -364,7 +397,7 @@ textbox(s, 1.05, 4.35, 11.2, 2.0, [
 
 # ---------------------------------------------------------------- 2
 s = new_slide("Bức tranh tổng thể: nhóm tập trung ở đâu", """
-Trước khi vào chi tiết, em xin vẽ bức tranh tổng thể. Hiệu năng của một ứng dụng di động không phải một con số. Nó gồm tám mảng: khởi động, dữ liệu cục bộ, luồng phản ứng, dựng hình, bộ nhớ, mạng, năng lượng và kích thước ứng dụng. Mỗi mảng có công cụ đo và kỹ thuật riêng.
+Trước khi vào chi tiết, em xin vẽ bức tranh tổng thể. Hiệu năng của một ứng dụng di động không phải một con số. Nó gồm tám mảng: khởi động, dữ liệu cục bộ, luồng phản ứng, dựng hình, bộ nhớ, mạng, năng lượng và kích thước ứng dụng.
 
 BillLocket là ứng dụng offline-first. Mọi giao dịch nằm trên máy người dùng, không có máy chủ lọc và tổng hợp hộ. Vì vậy chi phí tăng theo số giao dịch và rơi đúng vào hai lúc: lúc mở app và lúc thao tác.
 
@@ -393,7 +426,7 @@ Tác giả chỉ ra ba nguyên nhân. Một, bảng giao dịch không có index
 
 Simplifi, một app có máy chủ, cũng chậm đến mức không dùng được sau khoảng ba mươi sáu nghìn giao dịch. Nhân viên hỗ trợ khuyên người dùng giới hạn lịch sử.
 
-Cả ba nguyên nhân của Cashew đều có trong BillLocket trước tối ưu. Đo trên máy thật, BillLocket cũ ở năm mươi nghìn giao dịch mất khoảng mười hai giây mỗi lần lưu rồi tính lại. Nhóm đã sửa đúng các lỗi này và đo theo quy mô. Nhóm không khuyên người dùng xóa bớt năm cũ: đó chính là thông điệp của đề tài.
+Cả ba nguyên nhân của Cashew đều có trong BillLocket trước tối ưu. Đo trên máy thật, BillLocket cũ ở năm mươi nghìn giao dịch mất khoảng mười hai giây mỗi lần lưu rồi tính lại. Nhóm đã sửa đúng các lỗi này và đo theo quy mô.
 """, 3)
 rect(s, 0.6, 1.3, 7.55, 1.95, fill=LIGHT)
 textbox(s, 0.8, 1.38, 7.2, 1.8, [
@@ -457,14 +490,14 @@ textbox(s, 7.9, 5.45, 4.85, 1.2, "Nguồn: Android vitals (App startup time, Slo
 s = new_slide("Bộ test và cách đo: lặp lại, tách từng kỹ thuật", """
 Thầy yêu cầu thực nghiệm phải có bộ test, đo lặp và có đồ thị. Nhóm có bốn lớp.
 
-Một, Macrobenchmark chạy app thật, đo khởi động TTID, TTFD và frame time. Mỗi cấu hình lặp mười lần, báo trung vị và P90. Hai, test truy vấn thuần Repository: hai lần làm nóng rồi bảy lần đo.
+Một, đo khởi động: Macrobenchmark trên emulator, còn trên máy thật dùng am start -W vì Macrobenchmark không chạy được trên ColorOS. Mỗi cấu hình mười lần, bỏ lần đầu, báo trung vị và min max. Hai, test truy vấn thuần Repository: hai lần làm nóng rồi bảy lần đo.
 
 Ba, PerfFlags: năm công tắc bật tắt từng kỹ thuật ngay trong một bản cài, cùng máy, cùng dữ liệu sinh từ seed bốn mươi hai. Đồ thị bên phải là kết quả: năm bước R0 đến R4, mỗi bước chỉ thêm một kỹ thuật. Đây là số emulator ở một nghìn giao dịch.
 
 Bốn, test tương đương kết quả PageParityTest và CalendarFlowTest, để chứng minh nhanh hơn mà không sai. Ngoài ra có EXPLAIN QUERY PLAN và bộ đếm phát lại Flow làm bằng chứng. Số chính thức đo trên máy thật realme RMX3370.
 """, 5)
 textbox(s, 0.6, 1.3, 6.3, 5.4, [
-    ("**Macrobenchmark**: TTID, TTFD, frame P90. Lặp 10 lần, báo trung vị / P90", {"bullet": True}),
+    ("**Khởi động lạnh**: Macrobenchmark (emulator), `am start -W` (máy thật); 10 lần, bỏ lần 1, trung vị + min–max", {"bullet": True}),
     ("**Test truy vấn lặp**: 2 lần làm nóng + 7 lần đo", {"bullet": True}),
     ("**PerfFlags**: 5 công tắc, bật/tắt từng kỹ thuật trong một bản cài, cùng dữ liệu (`Random(42)`)", {"bullet": True}),
     ("**Test tương đương**: `PageParityTest`, `CalendarFlowTest`, nhanh hơn mà không sai", {"bullet": True}),
@@ -479,7 +512,7 @@ chip(s, 7.15, 5.15, 5.6, 1.15, "Máy thật", "{nhom.may}")
 s = new_slide("Dùng app nhiều năm vẫn nhanh (1/2): lịch sử và widget", """
 Việc thứ nhất: dùng nhiều năm app vẫn phải nhanh. Số đo là của máy thật realme RMX3370, bản debug, cơ sở dữ liệu trong bộ nhớ, trung vị bảy lần sau hai lần làm nóng, nên chỉ so sánh tương đối.
 
-Vấn đề: bản cũ mở lịch sử hay widget đều nạp cả bảng giao dịch kèm ảnh vào RAM rồi mới lọc bằng Kotlin. Chi phí tỉ lệ với N.
+Vấn đề: bản cũ mở lịch sử hay widget đều nạp cả bảng giao dịch kèm ảnh vào RAM rồi mới lọc bằng Kotlin.
 
 Nguyên lý: nếu ORDER BY khớp thứ tự index thì SQLite đi dọc index và dừng ngay sau LIMIT. Keyset dùng con trỏ là cặp occurred_at và id của dòng cuối, thay cho OFFSET vốn phải đọc rồi bỏ các dòng phía trước.
 
@@ -516,7 +549,7 @@ Vấn đề: bản cũ tìm bằng String contains trên cả danh sách trong R
 
 Nguyên lý: FTS4 là chỉ mục đảo, mỗi từ trỏ tới danh sách giao dịch chứa từ đó. Nhóm tự chuẩn hóa: chữ thường, đổi đ thành d, tách dấu bằng NFD rồi bỏ dấu, cả khi ghi chỉ mục lẫn khi tìm. Paging 3 dùng PagingSource keyset tự viết nên cuộn sâu không chậm dần.
 
-Số đo máy thật ở năm mươi nghìn giao dịch, với từ khóa không có trong dữ liệu: bản cũ sáu nghìn năm trăm bốn mươi mili giây, LIKE chín mươi mốt, FTS4 ba mươi mốt. Tìm cafe: từ năm nghìn xuống bốn mươi mốt. Ở hai mươi nghìn giao dịch, tức sáu năm, bản cũ đã mất hơn một giây. Paging trên emulator: mỗi trang hai mươi đến bốn mươi bảy mili giây, không tăng theo độ sâu; số máy thật còn đang đo.
+Số đo máy thật ở năm mươi nghìn giao dịch, với từ khóa không có trong dữ liệu: bản cũ sáu nghìn năm trăm bốn mươi mili giây, LIKE chín mươi mốt, FTS4 ba mươi mốt. Ở hai mươi nghìn giao dịch, tức sáu năm, bản cũ đã mất hơn một giây. Paging trên emulator: mỗi trang hai mươi đến bốn mươi bảy mili giây, không tăng theo độ sâu; số máy thật còn đang đo.
 """, 7)
 section_label(s, 0.6, 1.2, "Vấn đề → nguyên lý → sửa ở đâu", w=7.3)
 textbox(s, 0.6, 1.62, 7.6, 2.1, [
@@ -532,7 +565,7 @@ code_box(s, 0.6, 3.8, 7.3, [
 rect(s, 0.6, 5.0, 7.3, 1.2, fill=RGBColor(0xF1, 0xF4, 0xF9), line=LINE, radius=0.04)
 textbox(s, 0.7, 5.02, 7.1, 1.16, [
     ("Paging 3: mỗi trang **{em.paging_range} ms**, không tăng theo độ sâu (emulator)", {"space": 3}),
-    ("{mt.paging_trang}", {"space": 0}),
+    ("Từng trang trên máy thật chưa đo (ngoài S8)", {"space": 0}),
 ], size=SMALL_PT, anchor=MSO_ANCHOR.MIDDLE)
 picture_crop(s, "do-thi-may-that-theo-n.png", PANEL2, 8.6, 1.2, w=4.0)
 textbox(s, 8.45, 5.55, 4.3, 0.7, "Tìm từ không có trong dữ liệu, máy thật, bản debug. Xám: cũ, xanh: mới", size=SMALL_PT, color=GRAY)
@@ -544,18 +577,24 @@ chip(s, 8.45, 6.4, 3.7, 0.9, "{s8f.none_old_20k} → {s8f.none_fts_20k} ms", "t�
 s = new_slide("Mở app và bấm Lưu không phải chờ", """
 Việc thứ hai: mở app buổi sáng và ghi ly cà phê.
 
-Mở app. Trước đây AndroidPortableBackup được dựng và quét thư mục khôi phục ngay trong onCreate, ở mọi lần mở. Nhóm đổi sang dagger Lazy: chỉ dựng khi có lần nhập dữ liệu bị gián đoạn. R8 và Baseline Profile là công cụ có sẵn; nhóm đã bật và đo, nhưng coi là phần phụ. Trên emulator R8 giảm APK hai mươi mốt phẩy bảy phần trăm. Số thời gian khởi động trên máy thật đang đo, nên chưa kết luận.
+Mở app. Nhóm đo khởi động lạnh trên máy thật ở hai mươi nghìn giao dịch, bằng am start -W, mười lần bỏ lần đầu. Macrobenchmark không chạy được trên ColorOS nên chỉ có số này. Kết quả: tối ưu dữ liệu không đổi khởi động, vì Home chỉ đọc một tháng; kết quả âm này nhóm ghi rõ. Bật R8 làm TTFD giảm hai mươi sáu phần trăm, từ sáu trăm lẻ sáu xuống bốn trăm bốn mươi tám mili giây, khoảng min max không chồng nhau. Đây là câu trả lời cho câu hỏi giảm dung lượng để làm gì: R8 mặc định tắt, bật lên thì app mở nhanh hơn, không chỉ nhẹ hơn. Khởi tạo trì hoãn không khác biệt đo được, nhóm giữ vì không hại. Baseline Profile không được ColorOS áp dụng nên chưa kết luận.
 
-Bấm Lưu. Phép đo này đáng chú ý nhất. Bản thân thao tác ghi một giao dịch gần như không đổi theo N, khoảng mười mili giây, cũ và mới tương đương. Cái chậm dần là phần tính lại sau khi ghi: Room phát lại cả bảng, Home và widget nạp lại toàn bộ. Bản cũ ở năm mươi nghìn giao dịch mất mười hai phẩy hai giây mỗi lần lưu, tăng bảy mươi lăm lần so với một nghìn. Đó đúng là lỗi của Cashew, họ mất khoảng một giây ở vài nghìn giao dịch. Bản mới chỉ từ bốn mươi bốn đến chín mươi bốn mili giây, đạt KPI một trăm mili giây ở cả bốn mức.
+Bấm Lưu. Bản thân việc ghi gần như không đổi theo N. Cái chậm dần là phần tính lại: bản cũ ở năm mươi nghìn giao dịch mất mười hai phẩy hai giây mỗi lần lưu, đúng lỗi của Cashew, họ mất khoảng một giây ở vài nghìn giao dịch. Bản mới từ bốn mươi bốn đến chín mươi bốn mili giây, đạt KPI một trăm mili giây ở cả bốn mức.
 """, 8)
-section_label(s, 0.6, 1.2, "MỞ APP", w=5.0)
-textbox(s, 0.6, 1.62, 5.0, 5.2, [
-    ("**Vấn đề:** `AndroidPortableBackup` dựng + quét đĩa ngay trong `onCreate`", {"bullet": True}),
-    ("**Sửa:** `dagger.Lazy`, chỉ dựng khi có import dở (`MainApplication.kt`)", {"bullet": True}),
-    ("**Phần phụ có đo:** R8 ({em.apk_pct} APK, DEX {em.dex_files} tệp), Baseline Profile", {"bullet": True}),
-    ("Emulator chưa kết luận được TTFD (n = 2–5, khoảng chồng nhau)", {"bullet": True}),
-    ("{mt.ttfd_lanh}", {"bullet": True}),
-], size=BODY_PT - 2, space=8)
+section_label(s, 0.6, 1.2, "MỞ APP: khởi động lạnh, 20k", w=5.4)
+table(s, 0.6, 1.62, [1.85, 1.65, 1.7], [
+    ["Cấu hình", "TTID (ms)", "TTFD (ms)"],
+    ["A0 Trước", "{kd.A0_ttid} ({kd.A0_ttid_r})", "{kd.A0_ttfd} ({kd.A0_ttfd_r})"],
+    ["A1 + dữ liệu", "{kd.A1_ttid} ({kd.A1_ttid_r})", "{kd.A1_ttfd} ({kd.A1_ttfd_r})"],
+    ["**A2a + R8**", "**{kd.A2a_ttid}** ({kd.A2a_ttid_r})", "**{kd.A2a_ttfd}** ({kd.A2a_ttfd_r})"],
+    ["A2 + trì hoãn", "{kd.A2_ttid} ({kd.A2_ttid_r})", "{kd.A2_ttfd} ({kd.A2_ttfd_r})"],
+    ["A3 + Baseline Profile*", "{kd.A3_ttid} ({kd.A3_ttid_r})", "{kd.A3_ttfd} ({kd.A3_ttfd_r})"],
+], size=SMALL_PT, row_h=0.5)
+textbox(s, 0.6, 4.95, 5.3, 2.0, [
+    ("**R8: TTFD {kd.pct_r8_ttfd}, TTID {kd.pct_r8_ttid}**, khoảng min–max không chồng", {"bullet": True}),
+    ("Dữ liệu, khởi tạo trì hoãn: không đổi (khoảng chồng)", {"bullet": True}),
+    ("*ColorOS không áp dụng profile: chưa kết luận", {"bullet": True}),
+], size=SMALL_PT + 1, space=4)
 section_label(s, 6.0, 1.2, "BẤM LƯU", w=6.0)
 picture_crop(s, "do-thi-may-that-theo-n.png", PANEL3, 6.0, 1.65, w=3.7)
 textbox(s, 6.0, 5.52, 3.7, 0.4, "Máy thật, debug. Xám cũ, xanh mới", size=SMALL_PT, color=GRAY)
@@ -576,14 +615,10 @@ shape_text(band, [
 ], color=WHITE, space=4)
 
 # ---------------------------------------------------------------- 9
-s = new_slide("Chụp hóa đơn liền tay (phát hiện, nhóm chưa chốt làm)", """
-Đây là phát hiện khi rà soát hành trình người dùng, và nhóm chưa chốt có làm hay không. Chụp hóa đơn là thao tác cốt lõi của app.
+s = new_slide("Chụp hóa đơn liền tay: đã thử nghiệm, chưa gộp", """
+Đây là phát hiện khi rà soát hành trình người dùng. Chụp hóa đơn là thao tác cốt lõi của app. Camera lưu ảnh ở độ phân giải gốc, mười sáu mê-ga-pích-xen. Bản hiện tại giải mã nguyên ảnh, rồi xoay theo EXIF và tạo bản sao thứ hai. Nhóm đo trên máy thật bằng bộ đo native heap: normalize mất khoảng bốn trăm mười tám mili giây và đỉnh bộ nhớ tăng khoảng chín mươi sáu mê-ga-bai, nằm giữa hai mức tính từ mã. Lấy mẫu năm mili giây nên có thể sót đỉnh ngắn. Trong lúc đó nút chụp bị khóa, nên không chụp liền tay được.
 
-Đọc mã cho thấy: camera lưu ảnh ở độ phân giải gốc, ví dụ mười sáu mê-ga-pích-xen, bốn nghìn sáu trăm lẻ tám nhân ba nghìn bốn trăm năm mươi sáu. Hàm decodeBounded chỉ thu nhỏ khi cạnh dài quá năm nghìn một trăm hai mươi pixel, nên ảnh được giải mã nguyên, khoảng sáu mươi mốt mê-ga-bai. Rồi hàm orient xoay theo EXIF và tạo bản sao thứ hai cũng khoảng sáu mươi mốt. Đỉnh bộ nhớ có thể gần một trăm hai mươi mê-ga-bai. Đây là số tính từ mã, nhóm sẽ đo bằng bộ đo native heap đã thêm.
-
-Trong lúc xử lý, nút chụp bị khóa và hiện vòng quay, nên không chụp liền tay được.
-
-Đề xuất B một đến B bốn: giới hạn độ phân giải chụp, giải mã kèm thu nhỏ, xoay sau khi thu nhỏ, và pipeline không chặn. Số đo điền ở dưới.
+Nhóm thử B hai và B ba trên nhánh riêng: giải mã kèm thu nhỏ bằng ImageDecoder setTargetSize, rồi xoay sau khi thu nhỏ. Kết quả: hai trăm chín mươi bảy mili giây, giảm hai mươi chín phần trăm; bộ nhớ bảy mươi sáu mê-ga-bai, giảm hai mươi mốt phần trăm. Nút vẫn khóa khoảng ba phần mười giây. Nhánh này chưa gộp; B một và B bốn chưa làm; nhóm sẽ quyết.
 """, 9)
 steps = [("Chụp 16 MP", "4608×3456", True), ("Giải mã nguyên", "~61 MB", True), ("Xoay EXIF", "bản sao ~61 MB", True),
          ("Thu nhỏ", "cạnh dài 2560 px", False), ("JPEG 88", "+ SHA-256", False)]
@@ -594,21 +629,22 @@ for i, (a, b, hot) in enumerate(steps):
     shape_text(box, [(a, {"bold": True}), (b, {})], size=SMALL_PT + 1, color=WHITE if hot else INK)
     if i < len(steps) - 1:
         rect(s, x + bw + 0.08, 1.67, gap - 0.16, 0.3, fill=GRAY, shape=MSO_SHAPE.RIGHT_ARROW)
-section_label(s, 0.6, 2.6, "Người dùng thấy (đọc mã, cần đo)", w=6.0)
-textbox(s, 0.6, 3.05, 6.0, 2.6, [
-    ("Nút chụp **khóa + vòng quay** đến khi xử lý xong (`isProcessing`)", {"bullet": True}),
+section_label(s, 0.6, 2.6, "Hiện tại (máy thật)", w=6.0)
+textbox(s, 0.6, 3.05, 6.0, 2.7, [
+    ("Nút chụp **khóa + vòng quay** ~0,4 s (`isProcessing`)", {"bullet": True}),
+    ("Đỉnh native heap **+{cp.mb_hien_tai} MB** (tính từ mã: 80–122 MiB)", {"bullet": True}),
     ("Không chụp liền tay được tấm kế tiếp", {"bullet": True}),
-    ("Đỉnh bộ nhớ ~120 MB cho một lần chụp", {"bullet": True}),
-], size=BODY_PT - 1, space=6)
-section_label(s, 6.95, 2.6, "Đề xuất", w=5.5)
+    ("n = {cp.n_hien_tai} lần chụp, lấy mẫu mỗi 5 ms", {"bullet": True}),
+], size=BODY_PT - 2, space=6)
+section_label(s, 6.95, 2.6, "Đã thử B2 + B3 (nhánh riêng)", w=5.8)
 textbox(s, 6.95, 3.05, 5.8, 2.7, [
-    ("**B1** `ResolutionSelector` ~2560 px khi chụp", {"bullet": True}),
     ("**B2** giải mã kèm thu nhỏ (`ImageDecoder.setTargetSize`)", {"bullet": True}),
     ("**B3** xoay EXIF sau khi đã thu nhỏ", {"bullet": True}),
-    ("**B4** pipeline không chặn: chụp tiếp ngay, chỉ chặn nút Lưu", {"bullet": True}),
-], size=BODY_PT - 1, space=6)
-chip(s, 0.6, 5.85, 6.0, 1.05, "Máy thật", "{mt.chup_san_sang}", big_pt=22)
-chip(s, 6.95, 5.85, 5.8, 1.05, "Máy thật", "{mt.chup_native}", big_pt=22)
+    ("**B1, B4** chưa làm; nhánh `suThyyy/tt-capture` chưa gộp", {"bullet": True}),
+    ("Nút còn khóa ~0,3 s; n = {cp.n_sua} lần chụp", {"bullet": True}),
+], size=BODY_PT - 2, space=6)
+chip(s, 0.6, 5.85, 6.0, 1.05, "{cp.ms_hien_tai} → {cp.ms_sua} ms", "normalize 16 MP, {cp.pct_ms} (máy thật)", big_pt=22)
+chip(s, 6.95, 5.85, 5.8, 1.05, "+{cp.mb_hien_tai} → +{cp.mb_sua} MB", "đỉnh native heap, {cp.pct_mb} (máy thật)", big_pt=22)
 
 # ---------------------------------------------------------------- 10
 s = new_slide("Điểm khác biệt: chiều sâu, không làm lại project cũ", """
@@ -616,17 +652,17 @@ Thầy hỏi nhóm khác một câu rất đúng: khác gì project khóa trư�
 
 Một, FTS4 tiếng Việt không dấu: tự chuẩn hóa NFD và đổi đ thành d. Hai, PagingSource keyset tự viết thay cho bản mặc định của Room dùng OFFSET. Ba, EXPLAIN QUERY PLAN làm bằng chứng ở mức cơ sở dữ liệu.
 
-Bốn, hai kết quả âm. N7: bảng ảnh đại diện tính sẵn chỉ đỡ một phẩy hai lăm đến bốn mili giây ở năm mươi nghìn, nên nhóm không làm. N4: Kotlin hai chấm không chấm hai mốt đã bật Strong Skipping, một trăm bốn mươi ba trên một trăm bốn mươi ba composable đã skippable, nên gắn Immutable hàng loạt gần như vô tác dụng. Có đo trước khi làm, và biết dừng.
+Bốn, các kết quả âm. N7: bảng ảnh đại diện tính sẵn chỉ đỡ một phẩy hai lăm đến bốn mili giây ở năm mươi nghìn, nên nhóm không làm. N4: Kotlin hai chấm không chấm hai mốt đã bật Strong Skipping, một trăm bốn mươi ba trên một trăm bốn mươi ba composable đã skippable, nên gắn Immutable hàng loạt gần như vô tác dụng. Cùng kiểu: khởi tạo trì hoãn, bốn trăm bốn mươi tám so với bốn trăm năm mươi hai mili giây. Có đo trước khi làm, và biết dừng.
 
-Năm, đo theo quy mô: khi N tăng năm mươi lần, trên máy thật bản cũ chậm khoảng năm mươi tám lần, bản mới gần như phẳng. Sáu, tách từng kỹ thuật bằng PerfFlags.
+Năm, đo theo quy mô: khi N tăng năm mươi lần, trên máy thật bản cũ chậm khoảng năm mươi tám lần, bản mới gần như phẳng. Sáu, tách từng kỹ thuật bằng PerfFlags: nhờ đó thấy chỉ R8 làm khởi động đổi.
 """, 10)
 textbox(s, 0.6, 1.3, 12.1, 5.6, [
     ("**FTS4 tiếng Việt không dấu**: tự chuẩn hóa NFD + `đ → d`, không phụ thuộc tokenizer", {"bullet": True}),
     ("**`PagingSource` keyset tự viết**: thay `OFFSET` của Room; trang 1 → 40 phẳng", {"bullet": True}),
     ("**`EXPLAIN QUERY PLAN` làm bằng chứng**: hết `TEMP B-TREE`, đi theo index `occurred_at, id`", {"bullet": True}),
-    ("**Hai kết quả âm**: N7 (bảng ảnh tính sẵn, chỉ đỡ {em.n7_range} ms → không làm); N4 (Strong Skipping bật sẵn, {em.n4_skippable} composable đã skippable)", {"bullet": True}),
+    ("**Kết quả âm có đo**: N7 (bảng ảnh tính sẵn, chỉ đỡ {em.n7_range} ms), N4 (Strong Skipping, {em.n4_skippable} đã skippable), khởi tạo trì hoãn ({kd.A2a_ttfd} so {kd.A2_ttfd} ms)", {"bullet": True}),
     ("**Đo theo quy mô** 1k → 50k, máy thật: bản cũ ×{s8f.x_page_old}, bản mới ×{s8f.x_page_new}", {"bullet": True}),
-    ("**Tách từng kỹ thuật** bằng `PerfFlags` trong một bản cài", {"bullet": True}),
+    ("**Tách từng kỹ thuật** bằng `PerfFlags`: chỉ R8 làm TTFD đổi ({kd.pct_r8_ttfd})", {"bullet": True}),
 ], size=BODY_PT + 3, space=16)
 
 # ---------------------------------------------------------------- 11
@@ -636,8 +672,6 @@ Câu hỏi của thầy với nhóm giảm dung lượng APK là: tôi là devel
 Một, danh sách dài thì dùng LIMIT và keyset, không dùng OFFSET sâu. Hai, ORDER BY phải khớp index, thêm cột id làm khóa phụ để không phải sắp xếp tạm, và kiểm tra bằng EXPLAIN QUERY PLAN. Ba, tìm kiếm theo từ thì dùng FTS4 và chuẩn hóa dấu khi ghi lẫn khi tìm, vì LIKE có phần trăm ở đầu không dùng được index.
 
 Bốn, tổng hợp bằng SUM và GROUP BY trong SQL, đừng gom bằng vòng lặp Kotlin. Năm, Flow của Room phát lại sau mỗi lần ghi vào bảng liên quan: dùng truy vấn hẹp, distinctUntilChanged, và đếm số lần phát để biết có thừa không. Sáu, đo theo N, lặp nhiều lần, so sánh trung vị và P90, và viết test chứng minh kết quả cũ bằng kết quả mới.
-
-Bài học chung: đo trước, sửa đúng chỗ, và có can đảm ghi nhận kết quả âm.
 """, 11)
 textbox(s, 0.6, 1.3, 12.1, 5.6, [
     ("**1.** Danh sách dài: `LIMIT` + keyset, không `OFFSET` sâu", {"space": 12}),
@@ -671,31 +705,33 @@ for i, (n, head, body) in enumerate(demo):
         (head, {"bold": True, "size": BODY_PT, "space": 2}),
         (body, {"size": SMALL_PT, "color": GRAY, "space": 0}),
     ], anchor=MSO_ANCHOR.MIDDLE)
-textbox(s, 0.6, 6.55, 12.1, 0.45, "Tùy chọn (1:00): mở app, chỉ giữ nếu số máy thật khác biệt rõ · Dự phòng: video quay sẵn, hoặc chiếu đồ thị",
+textbox(s, 0.6, 6.55, 12.1, 0.45, "Tùy chọn (1:00): mở app, TTFD {kd.A0_ttfd} → {kd.A2_ttfd} ms, khó thấy bằng mắt · Dự phòng: video quay sẵn, hoặc đồ thị",
         size=SMALL_PT, color=GRAY)
 
 # ---------------------------------------------------------------- 13
 s = new_slide("Kết luận và hạn chế", """
-Em xin kết luận. Việc thứ nhất, dùng nhiều năm vẫn nhanh: trên máy thật, mở lịch sử ở năm mươi nghìn giao dịch giảm chín mươi chín phẩy ba phần trăm và không tăng theo N, tìm kiếm tiếng Việt không dấu dùng được, widget từ năm giây xuống khoảng một mili giây. Việc thứ hai, bấm Lưu: lưu rồi tính lại ở năm mươi nghìn giao dịch từ mười hai phẩy hai giây xuống chín mươi bốn mili giây, đạt KPI một trăm mili giây ở cả bốn mức. Số khởi động và khung hình trên máy thật còn đang đo; nếu không vượt khoảng dao động, nhóm ghi đúng như vậy.
+Em xin kết luận. Việc thứ nhất, dùng nhiều năm vẫn nhanh: trên máy thật, mở lịch sử ở năm mươi nghìn giao dịch giảm chín mươi chín phẩy ba phần trăm và không tăng theo N, tìm kiếm tiếng Việt không dấu dùng được. Việc thứ hai, mở app và bấm Lưu: bật R8 làm app mở nhanh hơn hai mươi sáu phần trăm, và lưu rồi tính lại ở năm mươi nghìn giao dịch từ mười hai phẩy hai giây xuống chín mươi bốn mili giây, đạt KPI một trăm mili giây. Hai kết quả âm cũng được ghi lại: tối ưu dữ liệu và khởi tạo trì hoãn không đổi thời gian khởi động.
 
-Về hạn chế, nhóm xin nói thật. Một, số truy vấn trên máy thật đo bằng bản debug với cơ sở dữ liệu trong bộ nhớ, chỉ so sánh tương đối, thời gian tuyệt đối bản release sẽ thấp hơn. Hai, máy đo realme RMX3370 thuộc tầm cao, Snapdragon tám trăm bảy mươi, tám gigabyte RAM, nên khó thấy vấn đề bộ nhớ như máy phổ thông. Ba, dung lượng ảnh: ước tính một mê-ga-bai mỗi ảnh, sáu năm khoảng mười hai gigabyte; nhóm ghi nhận là hướng phát triển.
+Về hạn chế, nhóm xin nói thật. Một, số truy vấn đo bằng bản debug với cơ sở dữ liệu trong bộ nhớ, chỉ so sánh tương đối. Hai, trên ColorOS Macrobenchmark không chạy được và Baseline Profile không được áp dụng, nên nhóm không kết luận về Baseline Profile. Ba, chụp ảnh mới thử trên nhánh riêng, chưa gộp. Bốn, dung lượng ảnh ước tính một mê-ga-bai mỗi ảnh, sáu năm khoảng mười hai gigabyte.
 
 Em xin cảm ơn thầy và các bạn.
 """, 13)
 section_label(s, 0.6, 1.25, "Kết luận", w=5.5)
-textbox(s, 0.6, 1.7, 5.9, 4.0, [
+textbox(s, 0.6, 1.7, 5.9, 4.1, [
     ("**Nhiều năm vẫn nhanh:** mở lịch sử ở 50k {s8f.pct_page} ({s8f.page_old_50k} → {s8f.page_new_50k} ms), phẳng theo N", {"bullet": True}),
     ("**Tìm “tien dien”:** FTS4 không dấu, từ không có ở 50k: {s8f.none_old_50k} → {s8f.none_fts_50k} ms", {"bullet": True}),
-    ("**Bấm Lưu:** lưu + tính lại ở 50k {s8f.refresh_old_50k} → {s8f.refresh_new_50k} ms, đạt KPI ≤ 100 ms ở cả 4 mức", {"bullet": True}),
-], size=BODY_PT + 2, space=12)
-section_label(s, 6.9, 1.25, "Hạn chế", w=5.5)
-textbox(s, 6.9, 1.7, 5.85, 4.0, [
-    ("**Bản debug, DB trong bộ nhớ:** chỉ so tương đối; số khởi động và frame còn đang đo", {"bullet": True}),
-    ("**Máy đo tầm cao** (Snapdragon 870, 8 GB): khó lộ vấn đề bộ nhớ", {"bullet": True}),
-    ("**Dung lượng ảnh:** ~1 MB/ảnh (ước tính), 6 năm ≈ 12 GB; nhóm ghi nhận, chưa tối ưu", {"bullet": True}),
-], size=BODY_PT + 2, space=12)
-band = rect(s, 0.6, 5.85, 12.15, 0.95, fill=ACCENT)
-shape_text(band, "Nếu số máy thật không vượt khoảng dao động, nhóm ghi đúng như vậy: một kết quả âm có đo vẫn tốt hơn lời khẳng định không có số.", size=SMALL_PT + 2, color=WHITE, bold=True)
+    ("**Mở app:** R8 làm TTFD {kd.pct_r8_ttfd} ({kd.A1_ttfd} → {kd.A2a_ttfd} ms), máy thật", {"bullet": True}),
+    ("**Bấm Lưu:** lưu + tính lại ở 50k {s8f.refresh_old_50k} → {s8f.refresh_new_50k} ms, đạt ≤ 100 ms", {"bullet": True}),
+], size=BODY_PT - 1, space=8)
+section_label(s, 6.9, 1.25, "Hạn chế và việc còn lại", w=5.8)
+textbox(s, 6.9, 1.7, 5.85, 4.1, [
+    ("**Bản debug, DB trong bộ nhớ** (S8): chỉ so tương đối", {"bullet": True}),
+    ("**ColorOS:** Macrobenchmark không chạy được; Baseline Profile không áp dụng, chưa kết luận", {"bullet": True}),
+    ("**Chụp ảnh:** B2+B3 thử trên nhánh riêng ({cp.pct_ms} thời gian, {cp.pct_mb} bộ nhớ), chưa gộp", {"bullet": True}),
+    ("**Dung lượng ảnh:** ~1 MB/ảnh (ước tính), 6 năm ≈ 12 GB", {"bullet": True}),
+], size=BODY_PT - 1, space=8)
+band = rect(s, 0.6, 5.95, 12.15, 0.95, fill=ACCENT)
+shape_text(band, "Kết quả âm có đo được ghi đúng như vậy: tối ưu dữ liệu và khởi tạo trì hoãn không đổi thời gian khởi động.", size=SMALL_PT + 2, color=WHITE, bold=True)
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
 prs.save(str(OUT))

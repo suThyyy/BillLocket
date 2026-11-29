@@ -1,5 +1,5 @@
 {
-  "_ghi_chu": "Lead chỉ sửa file này. Nhóm 'mt' là số máy thật còn thiếu: thay nguyên chuỗi '[MÁY THẬT: ...]' bằng số (ví dụ '1.420 → 980 ms'). Nhóm 's8' là số S8 trên máy thật RMX3370 (trung vị ms, thứ tự 1k, 10k, 20k, 50k), lấy từ docs/assets/perf/real-rmx3370/s8-repository-timing.csv; phần trăm và hệ số ×N tự tính. Nhóm 'em' là số emulator trong BAO-CAO.md, không sửa. Nhóm 'nhom' là thông tin bìa. Sinh lại: python tools/slides/build_slides.py",
+  "_ghi_chu": "Lead chỉ sửa file này. 's8': số S8 máy thật RMX3370 (trung vị ms, thứ tự 1k, 10k, 20k, 50k), từ docs/assets/perf/real-rmx3370/s8-repository-timing.csv. 'khoi_dong': khởi động lạnh 20k, n = 9, mỗi mục [trung vị, min, max] ms, từ startup-*.csv. 'chup': normalize ảnh 16 MP, các lần đo thô (ms, MB), từ capture-normalize.csv. Phần trăm và hệ số tự tính. 'em': số emulator trong BAO-CAO.md. 'nhom': thông tin bìa. Sinh lại: python tools/slides/build_slides.py",
   "nhom": {
     "so_nhom": "[Số nhóm]",
     "ngay": "Thứ Sáu 04/12/2026",
@@ -100,15 +100,99 @@
       93.67
     ]
   },
-  "mt": {
-    "ttfd_lanh": "[MÁY THẬT: TTFD lạnh A0 → A2, D2b]",
-    "ttfd_am": "[MÁY THẬT: TTFD ấm A0 → A2, D2b]",
-    "paging_trang": "[MÁY THẬT: ms mỗi trang, trang 1 → 40]",
-    "chup_san_sang": "[MÁY THẬT: bấm chụp → sẵn sàng, trước → sau]",
-    "chup_native": "[MÁY THẬT: native heap đỉnh khi chuẩn hóa, trước → sau]",
-    "demo_tim": "[MÁY THẬT: ms tìm “tien dien”, trước và sau]",
-    "demo_lich_su": "[MÁY THẬT: ms trang đầu và heap, trước và sau]",
-    "demo_luu": "[MÁY THẬT: ms lưu giao dịch, trước và sau]"
+  "khoi_dong": {
+    "A0": {
+      "ttid": [
+        243,
+        233,
+        268
+      ],
+      "ttfd": [
+        598,
+        546,
+        643
+      ]
+    },
+    "A1": {
+      "ttid": [
+        252,
+        240,
+        277
+      ],
+      "ttfd": [
+        606,
+        545,
+        669
+      ]
+    },
+    "A2a": {
+      "ttid": [
+        206,
+        200,
+        232
+      ],
+      "ttfd": [
+        448,
+        407,
+        483
+      ]
+    },
+    "A2": {
+      "ttid": [
+        211,
+        193,
+        238
+      ],
+      "ttfd": [
+        452,
+        401,
+        468
+      ]
+    },
+    "A3": {
+      "ttid": [
+        217,
+        208,
+        239
+      ],
+      "ttfd": [
+        448,
+        425,
+        471
+      ]
+    }
+  },
+  "chup": {
+    "hien_tai": {
+      "ms": [
+        429,
+        389,
+        430,
+        406
+      ],
+      "mb": [
+        96,
+        96,
+        97,
+        96
+      ]
+    },
+    "sua": {
+      "ms": [
+        297,
+        319,
+        280,
+        286,
+        309
+      ],
+      "mb": [
+        76,
+        77,
+        76,
+        76,
+        76
+      ]
+    }
   },
   "em": {
     "page_old_1k": "90",
