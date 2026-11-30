@@ -1,5 +1,5 @@
 {
-  "_ghi_chu": "Lead chỉ sửa file này. 's8': số S8 máy thật RMX3370 (trung vị ms, thứ tự 1k, 10k, 20k, 50k), từ docs/assets/perf/real-rmx3370/s8-repository-timing.csv. 'khoi_dong': khởi động lạnh 20k, n = 9, mỗi mục [trung vị, min, max] ms, từ startup-*.csv. 'chup': normalize ảnh 16 MP, các lần đo thô (ms, MB), từ capture-normalize.csv. Phần trăm và hệ số tự tính. 'em': số emulator trong BAO-CAO.md. 'nhom': thông tin bìa. Sinh lại: python tools/slides/build_slides.py",
+  "_ghi_chu": "Lead chỉ sửa file này. 's8': số S8 máy thật RMX3370 (trung vị ms, thứ tự 1k, 10k, 20k, 50k), từ docs/assets/perf/real-rmx3370/s8-repository-timing.csv. 'khoi_dong': khởi động lạnh 20k, n = 9, mỗi mục [trung vị, min, max] ms, từ startup-*.csv. 'chup': trải nghiệm chụp ảnh 16 MP (chụp→sẵn sàng, chuẩn hóa, native heap, vị trí đến muộn) trên cùng APK benchmark 01/12/2026, từ capture-ux-old/new.csv và capture-late-location-*.log. Phần trăm và hệ số tự tính. 'em': số emulator trong BAO-CAO.md. 'nhom': thông tin bìa. Sinh lại: python tools/slides/build_slides.py",
   "nhom": {
     "so_nhom": "[Số nhóm]",
     "ngay": "Thứ Sáu 04/12/2026",
@@ -163,35 +163,101 @@
     }
   },
   "chup": {
-    "hien_tai": {
-      "ms": [
-        429,
-        389,
-        430,
-        406
+    "cu": {
+      "shot_ms": [
+        1283,
+        1220,
+        1318,
+        1257,
+        1346,
+        1238,
+        1310,
+        1275,
+        1297,
+        1239
+      ],
+      "norm_ms": [
+        384,
+        330,
+        352,
+        339,
+        386,
+        339,
+        353,
+        368,
+        360,
+        368
       ],
       "mb": [
         96,
         96,
-        97,
+        96,
+        96,
+        96,
+        96,
+        96,
+        96,
+        96,
         96
-      ]
+      ],
+      "photos_per_5": "2/5",
+      "late_loc": "0/2"
     },
-    "sua": {
-      "ms": [
-        297,
-        319,
+    "moi": {
+      "shot_ms": [
+        490,
+        469,
+        458,
+        494,
+        489,
+        475,
+        470,
+        463,
+        491,
+        463,
+        468,
+        444,
+        471,
+        450,
+        471
+      ],
+      "norm_ms": [
+        253,
+        266,
+        231,
+        271,
+        243,
+        256,
+        249,
         280,
-        286,
-        309
+        244,
+        250,
+        243,
+        266,
+        244,
+        244,
+        237
       ],
       "mb": [
+        67,
+        76,
+        74,
+        68,
+        76,
+        76,
+        76,
+        76,
+        76,
+        76,
         76,
         77,
         76,
         76,
         76
-      ]
+      ],
+      "photos_per_5": "3/5",
+      "late_loc": "2/2",
+      "late_range_s": "25,6–27,7"
     }
   },
   "em": {
