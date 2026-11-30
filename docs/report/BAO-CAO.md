@@ -125,38 +125,27 @@
 
 ### 1. Tính cấp thiết của đề tài
 
-Ứng dụng quản lý chi tiêu *offline-first* lưu toàn bộ lịch sử tài chính ngay trên điện thoại. Dữ liệu tích lũy qua nhiều năm: từ vài trăm lên hàng chục nghìn giao dịch, kèm hàng chục nghìn ảnh hóa đơn. Không có máy chủ gánh việc lọc, tìm kiếm và tổng hợp, nên mọi chi phí rơi vào CPU, RAM và bộ nhớ trong của máy người dùng. Với dữ liệu thử nhỏ, cách cài đặt đơn giản như "nạp cả bảng rồi lọc bằng Kotlin" không lộ vấn đề. Khi dữ liệu lên 10.000–50.000 giao dịch, cùng cách đó vượt xa ngân sách khung hình, làm phình heap và kéo dài thời gian mở app.
+Ứng dụng quản lý chi tiêu *offline-first* lưu toàn bộ lịch sử giao dịch và ảnh hóa đơn ngay trên điện thoại. Không có máy chủ lọc và tổng hợp hộ, mọi chi phí CPU, RAM và bộ nhớ trong dồn lên máy người dùng. Cách làm đơn giản như nạp cả bảng rồi lọc bằng Kotlin chạy ổn ở dữ liệu nhỏ, nhưng khi lịch sử lên 10.000–50.000 giao dịch sẽ vượt ngân sách khung hình, làm phình heap và kéo dài thời gian thao tác.
 
 ### 2. Đặt vấn đề tại ứng dụng BillLocket
 
-**BillLocket** là nhật ký chi tiêu *offline-first*, *photo-first* trên Android (Kotlin, Jetpack Compose, Room/SQLite): ghi thu chi kèm ảnh, lịch ký ức theo tháng, thống kê, bản đồ ảnh và widget màn hình chính. Đo sơ bộ trên emulator với 1.000, 10.000 và 50.000 giao dịch cho thấy:
-
-- `page()` nạp toàn bộ giao dịch kèm ảnh vào RAM rồi mới lọc: **89,54 ms** ở 1k, **5.120,86 ms** ở 50k, tốn **37.440 KB** heap. Màn Tìm kiếm vẫn đang tải sau 7 giây.
-- Tìm kiếm duyệt chuỗi bằng `String.contains()` dù đã có bảng FTS4; truy vấn ảnh widget dự phòng nạp từ ngày 0 (**4.133,20 ms** ở 50k).
-- Mỗi lần ghi, các `Flow` của Room phát lại và tính tổng trong Kotlin, kể cả khi dữ liệu đổi ở tháng khác.
-- Bản phát hành chưa bật R8, chưa có Baseline Profile, và còn chạy I/O sao lưu đồng bộ trong `Application.onCreate()`.
-
-Khi rà lại theo hành trình người dùng, nhóm ghi nhận thêm hai điểm: độ trễ khi bấm "Lưu" chưa từng được đo theo quy mô dữ liệu (đúng lỗi app Cashew ghi nhận ở issue #1090), và luồng chụp hóa đơn vừa khóa nút chụp suốt lúc ghi file lẫn giải mã ảnh 16 MP, vừa dễ mất vị trí do lỗi hộp thoại đồng ý và cơ chế bỏ cuộc ngay khi tín hiệu vị trí đến trễ.
+**BillLocket** là nhật ký chi tiêu *offline-first*, *photo-first* trên Android (Kotlin, Jetpack Compose, Room/SQLite) gồm ghi thu chi kèm ảnh, lịch theo tháng, thống kê, bản đồ ảnh và widget. Khảo sát sơ bộ (chi tiết ở Bảng 1.4 và mục 4.4) cho thấy bốn điểm nghẽn chính: nạp toàn bộ bảng kèm ảnh vào RAM khi mở lịch sử hoặc widget; tìm kiếm duyệt chuỗi bằng Kotlin và bỏ qua FTS4; Room phát lại `Flow` và tính tổng lịch trong Kotlin sau mỗi lần ghi; bản phát hành chưa bật R8, chưa có Baseline Profile và chạy I/O sao lưu trên luồng chính. Ngoài ra, độ trễ bấm "Lưu" chưa được đo theo quy mô (lỗi Cashew #1090), còn luồng chụp hóa đơn khóa nút chụp suốt lúc ghi tệp và giải mã ảnh 16 MP, đồng thời dễ mất vị trí do lỗi hộp thoại đồng ý và bỏ cuộc ngay khi tín hiệu đến trễ.
 
 ### 3. Mục tiêu và nhiệm vụ
 
-Mục tiêu là tìm nguyên nhân gốc của các điểm nghẽn theo trục quy mô dữ liệu (1k / 10k / 20k / 50k giao dịch), tối ưu bằng kỹ thuật chuẩn của Android và đo lặp, tách được đóng góp của từng kỹ thuật. Báo cáo trình bày theo **việc người dùng làm**:
+Đề tài tìm nguyên nhân gốc các điểm nghẽn theo quy mô dữ liệu (1k–50k giao dịch), tối ưu bằng kỹ thuật chuẩn của Android và đo lặp, tách đóng góp từng kỹ thuật theo ba **việc người dùng làm**:
 
-1. **Dùng app nhiều năm vẫn nhanh:** Paging 3 + keyset; index, FTS4 tiếng Việt không dấu, `EXPLAIN QUERY PLAN`; `distinctUntilChanged`, đẩy tổng hợp xuống SQL.
-2. **Mở app và bấm Lưu không phải chờ:** R8 (kỹ thuật chính, có số đo trên máy thật), đo độ trễ lưu theo quy mô dữ liệu; khởi tạo trì hoãn và Baseline Profile được ghi trung thực là chưa có cải thiện đo được.
-3. **Tối ưu trải nghiệm người dùng khi chụp hóa đơn:** tách mở khóa nút chụp ở `onCaptureStarted` khỏi ghi file và chuẩn hóa ảnh chạy nền, giải mã gần kích thước đích và xoay sau khi thu nhỏ, sửa lỗi hộp thoại làm mất vị trí, và gắn vị trí theo phiên chụp có thử lại và gắn bù; toàn bộ đã gộp vào nhánh chính và đo trước/sau trên máy thật.
+1. **Dùng app nhiều năm vẫn nhanh:** phân trang keyset + Paging 3, chỉ mục SQLite, FTS4 tiếng Việt không dấu, `EXPLAIN QUERY PLAN`, tổng hợp SQL và `distinctUntilChanged`.
+2. **Mở app và bấm Lưu không phải chờ:** bật R8 (kỹ thuật chính có số đo máy thật), đo độ trễ lưu theo quy mô; ghi nhận trung thực khởi tạo trì hoãn và Baseline Profile.
+3. **Tối ưu trải nghiệm chụp hóa đơn:** mở khóa nút chụp sớm ở `onCaptureStarted`, chuẩn hóa ảnh 16 MP ở nền (giải mã gần kích thước đích, xoay sau thu nhỏ), sửa lỗi hộp thoại vị trí và gắn bù vị trí theo phiên.
 
 ### 4. Đối tượng và phạm vi
 
-- **Đối tượng:** tầng dữ liệu Room/SQLite, luồng `Flow`/`StateFlow`, tái cấu trúc Compose, chu trình khởi động và luồng chụp hóa đơn của BillLocket.
-- **Phạm vi:** khởi động, Home, tìm kiếm, cuộn danh sách, Thống kê, Bản đồ, widget, truy vấn DAO, kích thước APK, lưu giao dịch, trải nghiệm chụp hóa đơn và gắn vị trí (kịch bản S1–S11).
-- **Ngoài phạm vi:** bảo mật, pin, AI/OCR, đồng bộ đám mây, GPU overdraw, dung lượng ảnh lưu trữ (chỉ ước tính), bản đồ nền offline, nâng cấp Compose BOM.
+Đối tượng nghiên cứu là tầng dữ liệu Room/SQLite, luồng `Flow`, tái cấu trúc Compose, khởi động và luồng chụp hóa đơn của BillLocket (kịch bản S1–S11: khởi động, Home, tìm kiếm, cuộn, thống kê, bản đồ, widget, DAO, APK, lưu giao dịch, chụp ảnh và gắn vị trí). Ngoài phạm vi gồm bảo mật, pin, AI/OCR, đồng bộ đám mây, GPU overdraw, bản đồ nền offline và nâng cấp Compose BOM; dung lượng ảnh lưu trữ chỉ ước tính.
 
 ### 5. Phương pháp và bố cục
 
-Đề tài kết hợp phân tích độ phức tạp với đo định lượng trước/sau. Cơ chế `PerfFlags` bật/tắt từng kỹ thuật trên cùng một bản cài; mỗi phép đo lặp nhiều lần, báo trung vị và cột "% thay đổi". Ngưỡng "nhanh/chậm" lấy từ Android vitals và Nielsen, không tự đặt.
-
-Báo cáo gồm năm chương: (1) bức tranh tổng thể, bài toán thực tế, hiện trạng và KPI; (2) cơ sở lý thuyết; (3) giải pháp theo việc người dùng làm; (4) thực nghiệm và đánh giá; (5) kết luận, bài học và hướng phát triển.
+Đề tài kết hợp phân tích độ phức tạp với đo định lượng lặp lại trên cùng thiết bị, cùng dữ liệu nhờ cơ chế công tắc `PerfFlags`, báo trung vị và % thay đổi theo ngưỡng Android vitals, Nielsen và Doherty. Báo cáo gồm năm chương: (1) Tổng quan và bối cảnh; (2) Cơ sở lý thuyết; (3) Giải pháp tối ưu theo việc người dùng làm; (4) Thực nghiệm và đánh giá; (5) Kết luận và hướng phát triển.
 
 ---
 
@@ -185,23 +174,23 @@ Hiệu năng một app Android gồm nhiều mảng, mỗi mảng có công cụ
 
 *Bảng 1.1. Các mảng hiệu năng và vị trí của đề tài*
 
-**App offline nên mọi chi phí nằm trên máy người dùng.** DeliveryFood của Nhóm 2 có máy chủ, nên phân trang được ở API và giao việc thu nhỏ ảnh cho CDN. BillLocket không có máy chủ: CPU (lọc, sắp xếp, tổng hợp), RAM (nạp danh sách, giải mã ảnh) và bộ nhớ trong (DB, chỉ mục FTS, tệp ảnh) đều do điện thoại trả. Vì vậy phân trang trong đề tài là phân trang **trên SQLite cục bộ**, và lý do dùng keyset thay `OFFSET` là để SQLite không phải duyệt bỏ các dòng phía trước trên chính CPU của máy.
+**App offline nên mọi chi phí nằm trên máy người dùng.** Khác với app có máy chủ (phân trang ở API, thu nhỏ ảnh qua CDN), BillLocket phải tự gánh CPU lọc/sắp xếp, RAM nạp dữ liệu/giải mã ảnh và dung lượng lưu trữ cục bộ. Vì vậy phân trang phải làm ngay trên SQLite (keyset thay `OFFSET`) và xử lý ảnh phải tối ưu ngay tại máy.
 
 ### 1.2. Bài toán ngoài thực tế
 
-Các app cùng loại có nguồn công khai đã gặp đúng các vấn đề này. **Cashew** (Flutter, SQLite, mã nguồn mở, offline-first, giống BillLocket nhất) ghi nhận ở issue #1090: thêm một giao dịch trễ "~1 giây+" ở 2.000+ giao dịch, vẫn "lag nặng" ở ~13.000 giao dịch; nguyên nhân là thiếu index phụ, truy vấn `LIMIT 100000` và 62 stream cùng chạy lại sau mỗi lần ghi [16]. **Simplifi** chậm "không dùng được" sau khi nhập ~36.000 giao dịch, nhân viên hỗ trợ khuyên giới hạn lịch sử [17]. Người dùng **GnuCash** và **Money Manager Ex** phải tự lưu trữ bớt các năm cũ [18], [19]. **BudgetFlow** mất ~5 giây cập nhật số dư mỗi giao dịch [20]. Nhóm không tìm thấy số liệu công khai về Money Lover, MISA hay Locket nên không đưa ra nhận định về các app này.
+Nhiều ứng dụng cùng loại đã ghi nhận các vấn đề tương tự: **Cashew** (Flutter, SQLite, offline-first) ở issue #1090 bị trễ "~1 giây+" khi thêm giao dịch từ 2.000+ bản ghi và lag ở ~13.000 bản ghi do thiếu index phụ, truy vấn `LIMIT 100000` và 62 stream chạy lại sau mỗi lần ghi [16]. **Simplifi** chậm sau ~36.000 giao dịch [17]; người dùng **GnuCash** và **Money Manager Ex** phải lưu trữ bớt năm cũ [18], [19]; **BudgetFlow** mất ~5 giây cập nhật số dư [20]. Nhóm không tìm thấy số liệu công khai của Money Lover, MISA hay Locket nên không nhận định.
 
 | Mẫu lỗi | Ví dụ thị trường | BillLocket |
 | --- | --- | --- |
-| Thiếu index, quét cả bảng | Cashew | Đã sửa: index, FTS4, có bằng chứng EQP (mục 3.2.2–3.2.4) |
-| Truy vấn không giới hạn, nạp cả lịch sử | Cashew, Simplifi | Đã sửa: keyset + `LIMIT`, Paging 3 (mục 3.2.1) |
-| Một lần ghi làm mọi màn hình tính lại | Cashew (62 stream) | Đã sửa: `distinctUntilChanged`, truy vấn hẹp (mục 3.2.5); lưu rồi tính lại ở 50k từ 12,2 s xuống 94 ms (mục 4.5.2) |
-| Tính tổng bằng vòng lặp trên ứng dụng | Cashew, BudgetFlow | Đã sửa: tổng hợp bằng SQL (mục 3.2.5) |
-| Khuyên người dùng xóa bớt năm cũ | Simplifi, GnuCash | **Không cần**: đây là thông điệp của đề tài |
+| Thiếu index, quét cả bảng | Cashew | Đã sửa: index, FTS4, bằng chứng EQP (mục 3.2.2–3.2.4) |
+| Truy vấn không giới hạn | Cashew, Simplifi | Đã sửa: keyset + `LIMIT`, Paging 3 (mục 3.2.1) |
+| Một lần ghi làm mọi màn hình tính lại | Cashew (62 stream) | Đã sửa: `distinctUntilChanged`, truy vấn hẹp (mục 3.2.5, 4.5.2) |
+| Tính tổng bằng vòng lặp ở tầng app | Cashew, BudgetFlow | Đã sửa: tổng hợp SQL (mục 3.2.5) |
+| Khuyên xóa bớt năm cũ | Simplifi, GnuCash | **Không cần**: thông điệp chính của đề tài |
 
 *Bảng 1.2. Năm mẫu lỗi lặp lại ở các app cùng loại, đối chiếu với BillLocket*
 
-Ở khía cạnh chụp hóa đơn, khảo sát các ứng dụng cùng nhóm như **Expensify** (chế độ chụp liên tiếp nhiều hóa đơn) [29], **Zoho Expense** (hàng đợi quét nền) [30], **Adobe Scan** (chụp nhiều trang không chặn) [31] và **Google Camera** (đẩy ghép khung, nén ảnh xuống nền để giữ kính ngắm sẵn sàng) [32] cho thấy ba nguyên tắc chung: tách thời điểm bấm chụp khỏi bước xử lý ảnh nặng, giữ phản hồi giao diện nhanh thay vì khóa nút chụp bằng vòng quay toàn cục, và không bao giờ chặn thao tác chụp để chờ tín hiệu vị trí.
+Về chụp hóa đơn, khảo sát **Expensify** [29], **Zoho Expense** [30], **Adobe Scan** [31] và **Google Camera** [32] cho thấy ba nguyên tắc chung: tách thời điểm chụp khỏi bước nén/xử lý nặng ở nền, không khóa nút chụp bằng vòng quay toàn cục, và không chặn chụp để chờ GPS.
 
 ### 1.3. Hệ thống BillLocket
 
@@ -288,18 +277,7 @@ Ngưỡng dùng làm KPI lấy từ nguồn công khai (Bảng 1.5).
 
 *Bảng 1.7. Cách chia đề tài theo việc người dùng làm*
 
-Điểm khác biệt của đề tài, mỗi điểm đều có mã và số đo:
-
-1. **Đo theo quy mô dữ liệu theo hồ sơ người dùng thật:** giữ ~280 giao dịch/tháng, chỉ tăng số năm (1k–50k).
-2. **Tách đóng góp từng kỹ thuật trên cùng một bản cài** bằng `PerfFlags` (gồm cả công tắc Chụp ảnh CŨ/MỚI).
-3. **FTS4 tiếng Việt không dấu** bằng chuẩn hóa văn bản tự viết.
-4. **`PagingSource` keyset tự viết** thay cho `PagingSource` dùng `OFFSET` của Room.
-5. **Bằng chứng ở mức cơ sở dữ liệu:** `EXPLAIN QUERY PLAN` trước/sau và bộ đếm phát lại `Flow`.
-6. **Kết quả âm có đo:** bảng ảnh tính sẵn (N7) và gắn `@Immutable` hàng loạt (N4) được đo rồi kết luận không cần làm.
-7. **Đo độ trễ "bấm Lưu" theo $N$**, so trực tiếp với Cashew #1090.
-8. **Tối ưu trọn luồng chụp hóa đơn và đo trước/sau trên máy thật:** mở nút sớm giảm chụp→sẵn sàng 1.300 → 455 ms (−65%), chuẩn hóa 364 → 250 ms (−31%) và +96 → +76 MB (−21%), gắn bù vị trí đến muộn 0/2 → 2/2, đồng thời tách bạch lỗi hộp thoại đã sửa khỏi phần tối ưu.
-
-R8 là kỹ thuật chính của việc "Mở app" vì có cải thiện đo được trên máy thật. Khởi tạo trì hoãn và Baseline Profile không có cải thiện đo được trên máy đo, và báo cáo ghi rõ điều này.
+**Đóng góp chính của đề tài:** (1) đo lặp theo quy mô lịch sử 1k–50k (~280 giao dịch/tháng) và tách từng kỹ thuật trên cùng APK qua `PerfFlags`; (2) cài đặt FTS4 tiếng Việt không dấu, `PagingSource` keyset tự viết và đối chiếu `EXPLAIN QUERY PLAN`, số lần phát `Flow`; (3) đo độ trễ bấm Lưu theo $N$ (so trực tiếp Cashew #1090) và tối ưu trọn luồng chụp hóa đơn có số đo máy thật, tách rõ lỗi hộp thoại vị trí khỏi tối ưu; (4) ghi nhận trung thực các kết quả âm có đo (bảng ảnh tính sẵn N7, gắn `@Immutable` N4, khởi tạo trì hoãn, Baseline Profile trên ColorOS). Chi tiết số liệu nằm ở Chương 4.
 
 ---
 
@@ -367,105 +345,79 @@ Ba đòn bẩy: **khởi tạo trì hoãn** giảm $T_{\text{app\_init}}$; **R8*
 
 ### 2.7. Độ trễ chụp ảnh, phản hồi lạc quan và định vị trong nhà
 
-Với người dùng chụp nhiều hóa đơn liên tiếp ở quầy thu ngân, cảm nhận "nhanh hay khựng" phụ thuộc hai mốc chuẩn: **ngưỡng Doherty (≤ 400 ms)** để giữ nhịp thao tác liên tục [25] và **ngưỡng Nielsen (≤ 1 s)** để không đứt mạch suy nghĩ [23]. Cần phân biệt hai độ trễ của camera Android [26]:
+Cảm nhận mượt khi chụp nhiều hóa đơn phụ thuộc **ngưỡng Doherty (≤ 400 ms)** giữ nhịp thao tác [25] và **ngưỡng Nielsen (≤ 1 s)** giữ mạch suy nghĩ [23]. Cần phân biệt **shutter lag** (chạm nút đến khi cảm biến chốt khung ở `onCaptureStarted`, phụ thuộc lấy nét/đo sáng) và **shot-to-shot latency** (từ lúc bấm chụp đến lúc nút mở lại cho tấm tiếp theo) [26]. Thay vì khóa nút chụp suốt lúc ghi tệp và giải mã ảnh 16 MP, kiến trúc *offline-first* dùng **giao diện lạc quan** (*Optimistic UI*) [27] kèm chỉ báo tiến trình gắn trên từng phần tử [28]: mở nút ngay khi phần cứng chốt khung, hiện ô chờ trên dải ảnh và đưa chuẩn hóa vào hàng đợi nền có giới hạn song song để tránh phình RAM.
 
-- **Shutter lag:** thời gian từ lúc chạm nút chụp đến khi cảm biến chốt khung hình (CameraX báo `onCaptureStarted`), phụ thuộc lấy nét tự động, đo sáng và phần cứng.
-- **Shot-to-shot latency (chụp→sẵn sàng):** thời gian từ lúc bấm chụp tấm hiện tại đến khi nút chụp sẵn sàng cho tấm kế tiếp.
-
-Nếu ứng dụng khóa nút chụp suốt thời gian ghi file và chuẩn hóa ảnh 16 MP, độ trễ chụp→sẵn sàng dễ vượt 1 s. Hướng xử lý chuẩn của kiến trúc *offline-first* là **giao diện lạc quan** (*Optimistic UI*) [27] kết hợp chỉ báo tiến trình gắn trên từng phần tử thay cho vòng quay chặn toàn cục [28]: mở khóa nút chụp ngay khi phần cứng đã chốt khung, hiện ô chờ nhỏ trên dải ảnh nháp, đẩy ghi đĩa và chuẩn hóa vào hàng đợi nền có giới hạn song song để tránh bùng nổ RAM.
-
-Về gắn vị trí cho hóa đơn, tín hiệu vệ tinh GPS suy hao mạnh khi ở trong nhà có mái và tường bê tông [33], khiến máy phải dựa vào định vị mạng (Wi-Fi/BTS) hoặc bộ đệm gần nhất [34]. Vì tín hiệu có thể đến chậm hơn thời điểm bấm chụp vài giây, ứng dụng không nên khóa chụp để chờ GPS và cũng không nên bỏ cuộc ngay sau một lần thử, mà cần cho phép lưu vị trí theo phiên chụp ngắn và tự động gắn bù ở nền khi có tọa độ hợp lệ.
+Về định vị, tín hiệu GPS suy hao mạnh trong nhà [33] khiến máy phải dựa vào định vị mạng (Wi-Fi/BTS) hoặc cache gần nhất [34]. Ứng dụng không nên khóa chụp để chờ GPS hay bỏ cuộc ngay sau một lần thử, mà cần tái dùng vị trí theo phiên chụp ngắn và tự gắn bù ở nền khi tín hiệu về muộn.
 
 ---
 
 ## CHƯƠNG 3: GIẢI PHÁP TỐI ƯU TRÊN BILLLOCKET
 
-Chương này xếp kỹ thuật theo việc người dùng làm (Bảng 1.7). Mỗi kỹ thuật gồm ba phần: **Vấn đề**, **Giải pháp** (tệp và đoạn mã rút gọn), **Hiệu quả** (số chính). Số đo đầy đủ ở Chương 4; các số trong chương này đo trên **emulator**.
+Chương này trình bày giải pháp theo ba việc người dùng làm (Bảng 1.7); số đo đầy đủ nằm ở các bảng Chương 4.
 
 ### 3.1. Hạ tầng đo và `PerfFlags`
 
-So hai bản build ở hai thời điểm khác nhau thì khó biết kỹ thuật nào đóng góp bao nhiêu. Nhóm dựng hạ tầng đo để mọi so sánh chạy trên cùng thiết bị, cùng dữ liệu, cùng bản cài:
-
-- **Build `benchmark`** kế thừa `release` (không debuggable, có `profileable`), có thể tắt R8 để tách đóng góp của R8.
-- **`PerfFlags`** (`perf/PerfFlags.kt`): sáu cờ `optimizedQueries`, `ftsSearch`, `sqlAggregation`, `pagingSearch`, `deferredStartup`, `captureOptimized`, đổi được qua màn `PerfControlActivity` (có công tắc "Chụp ảnh: CŨ/MỚI" trên cùng APK).
-- **`PerfTrace`**: các đoạn trace `perf.*` quanh truy vấn và xử lý chính; Home gọi `ReportDrawnWhen` để đo TTFD.
-- **`PerfMemory`**: đo thời gian và đỉnh native heap của một thao tác (dùng cho luồng chụp).
-- **Bộ sinh dữ liệu tất định** `PerfDatasetGenerator` (seed 42) và **biến thể `before`** ("BillLocket Trước") cài song song với bản tối ưu để demo.
-- **Bộ test:** Macrobenchmark (khởi động, cuộn, tìm kiếm, chuyển tab; chạy trên emulator); khởi động lạnh trên máy thật đo bằng `am start -W` và log "Fully drawn"; `RepositoryQueryTimingTest` (S8, 2 lượt làm nóng + 7 lượt đo); test tương đương `PageParityTest`, `CalendarFlowTest`, `FlowEmissionTest`.
+Để tách đóng góp từng kỹ thuật trên cùng thiết bị, cùng dữ liệu (sinh tất định từ `seed 42`) và cùng bản cài, nhóm xây dựng build `benchmark` (kế thừa `release`, hỗ trợ tắt R8 riêng) cùng sáu công tắc `PerfFlags` (truy vấn SQL, FTS4, tổng hợp SQL, Paging 3, khởi tạo trì hoãn, Chụp ảnh CŨ/MỚI) bật/tắt ngay trên màn `PerfControlActivity`, và biến thể `before` ("BillLocket Trước") cài song song để demo. Việc đo dùng `PerfTrace` (kèm `ReportDrawnWhen` đo TTFD), `PerfMemory` (native heap), Macrobenchmark (emulator), `am start -W` (khởi động máy thật), `RepositoryQueryTimingTest` (S8: 2 làm nóng + 7 đo) và các test kiểm chứng tương đương kết quả (`PageParityTest`, `CalendarFlowTest`, `FlowEmissionTest`, `CaptureOptimizedFlowTest`).
 
 ### 3.2. Dùng app nhiều năm vẫn nhanh
 
-Người ghi chép kỹ tạo khoảng 280 giao dịch mỗi tháng. Cái tăng lên theo thời gian là **số năm lịch sử**. Mục này gồm ba nhóm kỹ thuật ban đầu: phân trang (3.2.1), truy vấn SQLite (3.2.2–3.2.4), phát lại `Flow` và Compose (3.2.5–3.2.6).
+Với mật độ ~280 giao dịch/tháng, yếu tố tăng theo thời gian là số năm lịch sử.
 
 #### 3.2.1. SQL có giới hạn, keyset và Paging 3
 
-- **Vấn đề:** `page()` gọi `listActive()` nạp cả bảng kèm ảnh, lọc và sắp xếp bằng Kotlin rồi mới lấy 5–200 dòng (H1). Màn Tìm kiếm còn cắt cứng 200 kết quả; nếu dùng `PagingSource` của Room thì lại là `OFFSET`, chậm dần khi cuộn sâu (2.4).
-- **Giải pháp:** `TransactionPageQuery.kt` sinh SQL động: có khoảng ngày thì dùng chỉ mục `(deleted_at, local_date_epoch_day)`; không có thì viết `+deleted_at` để SQLite đi theo chỉ mục `(occurred_at, id)` và dừng ngay ở `LIMIT`; thay `OFFSET` bằng điều kiện keyset. `TransactionPagingSource.kt` tự viết trên con trỏ keyset, `Pager` trang 50 dòng, `cachedIn(viewModelScope)`. Chọn Paging `3.3.6` vì bản 3.4+ kéo Compose runtime mới, đè BOM của dự án.
+- **Vấn đề:** `page()` nạp toàn bộ bảng kèm ảnh vào RAM rồi lọc, sắp xếp bằng Kotlin và cắt cứng 200 dòng ở màn Tìm kiếm (H1); dùng `PagingSource` mặc định của Room lại dựa trên `OFFSET`, chậm dần khi cuộn sâu (2.4).
+- **Giải pháp:** `TransactionPageQuery.kt` sinh SQL động, dùng chỉ mục `(deleted_at, local_date_epoch_day)` khi lọc theo ngày, hoặc viết `+deleted_at` để SQLite đi theo `(occurred_at, id)` và dừng ngay ở `LIMIT k + 1` với điều kiện keyset. Nhóm tự viết `TransactionPagingSource` theo con trỏ keyset trên Paging `3.3.6` (trang 50 dòng, giữ nguyên Compose BOM của dự án).
 
-*Đoạn mã 3.1: Chọn chỉ mục và điều kiện keyset trong `TransactionPageQuery.kt` (rút gọn)*
+*Đoạn mã 3.1: Chọn chỉ mục và keyset trong `TransactionPageQuery.kt` (rút gọn)*
 ```kotlin
-if (range != null) {
-    where += "t.deleted_at IS NULL"
-    where += "t.local_date_epoch_day BETWEEN ? AND ?"
-} else {
-    where += "+t.deleted_at IS NULL" // tránh chọn nhầm index deleted_at
-}
+where += if (range != null) listOf("t.deleted_at IS NULL", "t.local_date_epoch_day BETWEEN ? AND ?")
+         else listOf("+t.deleted_at IS NULL") // tránh chọn nhầm index deleted_at
 page.before?.let { c ->
     where += "(t.occurred_at < ? OR (t.occurred_at = ? AND t.id < ?))"
-    args += c.epochMillis; args += c.epochMillis; args += c.id
-}
-args += page.limit + 1 // ORDER BY t.occurred_at DESC, t.id DESC LIMIT ?
+    args += listOf(c.epochMillis, c.epochMillis, c.id)
+} // ORDER BY t.occurred_at DESC, t.id DESC LIMIT (limit + 1)
 ```
 
-- **Hiệu quả:** `repo.page(all, 50)` ở 50k giảm từ **5.120,86 ms** xuống **8,47 ms** (−99,8%), gần như phẳng theo $N$ (8,82 / 7,13 / 8,47 ms ở 1k / 10k / 50k). Paging keyset giữ thời gian mỗi trang phẳng từ trang 1 đến trang 40 (50k: 33,1 → 20,2 ms). `PageParityTest` xác nhận kết quả giống bản cũ.
+- **Hiệu quả:** `repo.page(all, 50)` giảm >99% và giữ phẳng theo $N$ trên cả emulator lẫn máy thật (Bảng 4.4, 4.5); Paging keyset giữ phẳng từ trang 1 đến trang 40 (33,1 → 20,2 ms ở 50k trên emulator). `PageParityTest` xác nhận kết quả trùng bản cũ.
 
 #### 3.2.2. FTS4 tìm tiếng Việt không dấu
 
-- **Vấn đề:** Tìm ghi chú bằng `String.contains()` quét $O(N)$ (H2). Chuyển sang `LIKE` thì từ khóa hiếm hoặc không có vẫn phải quét hết bảng, và "ca phe" không khớp "Cà phê".
-- **Giải pháp:** `SearchText.kt` chuẩn hóa văn bản trước khi ghi vào bảng FTS4 `transaction_search` và trước khi tìm; truy vấn tách thành token tiền tố (`ca* phe*`). Văn bản gốc vẫn giữ ở bảng chính. Migration 1 → 2 lập lại chỉ mục cho dữ liệu cũ.
+- **Vấn đề:** Tìm ghi chú bằng `String.contains()` quét $O(N)$ (H2); dùng `LIKE` vẫn quét cả bảng với từ khóa hiếm và "ca phe" không khớp "Cà phê".
+- **Giải pháp:** `SearchText.kt` chuẩn hóa văn bản (chữ thường, `đ → d`, tách NFD bỏ dấu) cả khi ghi vào bảng FTS4 `transaction_search` lẫn khi truy vấn tiền tố (`ca* phe*`), giữ nguyên ghi chú gốc ở bảng chính và lập lại chỉ mục qua migration DB 1 → 2.
 
 *Đoạn mã 3.2: Chuẩn hóa tiếng Việt không dấu trong `SearchText.kt`*
 ```kotlin
 fun normalize(text: String?): String {
     if (text.isNullOrBlank()) return ""
-    val lower = text.lowercase().replace('đ', 'd')
-    val stripped = combiningMarks.replace(Normalizer.normalize(lower, Normalizer.Form.NFD), "")
+    val stripped = combiningMarks.replace(Normalizer.normalize(text.lowercase().replace('đ', 'd'), Normalizer.Form.NFD), "")
     return separators.replace(stripped, " ").trim()
 }
-fun matchQuery(query: String?): String? {
-    val tokens = normalize(query).split(' ').filter { it.isNotEmpty() }
-    return if (tokens.isEmpty()) null else tokens.joinToString(" ") { "$it*" }
-}
+fun matchQuery(query: String?) = normalize(query).split(' ').filter { it.isNotEmpty() }.takeIf { it.isNotEmpty() }?.joinToString(" ") { "$it*" }
 ```
 
-- **Hiệu quả:** từ khóa không tồn tại ở 50k: **5.135,65 ms** (bản cũ) và **42,19 ms** (`LIKE`) xuống **7,19 ms** với FTS4 (−99,9% và −83,0%). Gõ "ca phe", "do xang", "TIỀN NHÀ" đều tìm đúng bản ghi có dấu.
+- **Hiệu quả:** Tìm từ không tồn tại giảm >99% so với bản cũ và giảm mạnh so với `LIKE` trên cả emulator lẫn máy thật (Bảng 4.4, 4.5); gõ không dấu tìm đúng bản ghi có dấu.
 
 #### 3.2.3. Truy vấn Widget và Bản đồ
 
-- **Vấn đề:** Truy vấn ứng viên widget dựng `TEMP B-TREE` trên cả bảng ảnh trước khi cắt `LIMIT 15` (95,16 ms ở 50k). Nhánh dự phòng nạp mọi giao dịch từ năm 1970 (**4.133,20 ms**). Widget quan sát cả bảng chỉ để lấy 1 ảnh (H4–H5); Bản đồ truy vấn khoảng ±1 triệu năm và gọi lại `listAll()` mỗi lần phát (H7).
-- **Giải pháp:** `Daos.kt` thêm truy vấn `CROSS JOIN` + `+deleted_at` để SQLite đi theo chỉ mục `(occurred_at, id)` và dừng ở `LIMIT`; một truy vấn kích hoạt rất nhẹ `MAX(rowid)` trên 3 bảng để nhận sự kiện thay đổi rồi mới truy vấn `LIMIT 1` với thời điểm hiện tại. Bản đồ tách hai truy vấn chiếu gọn, lọc `latitude IS NOT NULL` trong SQL; tên danh mục được cache bằng `Flow` riêng có `distinctUntilChanged()`.
+- **Vấn đề:** Truy vấn ứng viên widget sắp xếp tạm cả bảng ảnh trước khi `LIMIT 15`, nhánh dự phòng nạp giao dịch từ năm 1970, còn widget và Bản đồ quan sát rộng và tải lại toàn bộ sau mỗi lần ghi (H4–H5, H7).
+- **Giải pháp:** `Daos.kt` dùng `CROSS JOIN` + `+deleted_at` để đi theo chỉ mục `(occurred_at, id)` và dừng ở `LIMIT`, kết hợp truy vấn kích hoạt nhẹ `MAX(rowid)` rồi mới lấy `LIMIT 1`. Bản đồ lọc `latitude IS NOT NULL` trong SQL và cache tên danh mục qua `Flow` có `distinctUntilChanged()`.
 
 *Đoạn mã 3.3: Truy vấn ảnh widget dừng sớm theo chỉ mục trong `Daos.kt` (rút gọn)*
 ```kotlin
 @Query("""
-    SELECT t.id AS transaction_id, i.id AS image_id, i.content_uri, t.occurred_at,
-      t.amount_minor, t.currency_code, t.category_id, c.name AS category_name
-    FROM transactions t
-    CROSS JOIN transaction_images i ON i.transaction_id = t.id
-    CROSS JOIN categories c ON c.id = t.category_id
+    SELECT t.id AS transaction_id, i.id AS image_id, i.content_uri, t.occurred_at, t.amount_minor, t.currency_code, t.category_id, c.name AS category_name
+    FROM transactions t CROSS JOIN transaction_images i ON i.transaction_id = t.id CROSS JOIN categories c ON c.id = t.category_id
     WHERE +t.deleted_at IS NULL AND t.occurred_at <= :nowEpochMillis
-    ORDER BY t.occurred_at DESC, t.id DESC, i.position ASC
-    LIMIT :limit
+    ORDER BY t.occurred_at DESC, t.id DESC, i.position ASC LIMIT :limit
 """)
 suspend fun widgetPhotoCandidatesAtOrBefore(nowEpochMillis: Long, limit: Int): List<WidgetPhotoRow>
 ```
 
-- **Hiệu quả:** ở 50k, ứng viên widget 95,16 → **0,50 ms** (−99,5%); nhánh dự phòng **4.133,20 → 0,58 ms** (−99,99%). `FlowEmissionTest` xác nhận kết quả tương đương bản cũ.
+- **Hiệu quả:** Widget giảm >99,5% trên cả emulator và máy thật (Bảng 4.4, 4.5); `FlowEmissionTest` xác nhận kết quả tương đương.
 
 #### 3.2.4. Bằng chứng `EXPLAIN QUERY PLAN` và thí nghiệm N7
 
-- **Vấn đề:** Cần bằng chứng từ chính SQLite thay vì suy luận, và cần quyết định có nên thêm cột ảnh đại diện tính sẵn (N7) hay không.
-- **Giải pháp:** `QueryPlanTest` ghi kế hoạch thực thi ở 10k và đo `pageRows` có/không có subquery ảnh đại diện ở 10k và 50k.
+`QueryPlanTest` ghi kế hoạch thực thi từ SQLite ở 10k (Bảng 3.1) và đo riêng chi phí subquery lấy ảnh đại diện (N7) ở 10k và 50k.
 
 | Truy vấn | Kế hoạch thực thi | Đánh giá |
 | --- | --- | --- |
@@ -475,167 +427,130 @@ suspend fun widgetPhotoCandidatesAtOrBefore(nowEpochMillis: Long, limit: Int): L
 
 *Bảng 3.1. Kế hoạch thực thi truy vấn tiêu biểu trước và sau tối ưu*
 
-- **Hiệu quả:** EQP xác nhận các truy vấn chính đi theo chỉ mục. Subquery ảnh đại diện chỉ cộng thêm **1,25–4,00 ms** ở 50k, nên nhóm **không** thêm cột tính sẵn: tránh migration schema mới và chi phí đồng bộ mỗi khi sửa ảnh.
+EQP xác nhận các truy vấn chính đi theo chỉ mục. Subquery ảnh đại diện chỉ cộng thêm **1,25–4,00 ms** ở 50k nên nhóm **không** tạo cột tính sẵn (kết quả âm có đo), tránh migration và rủi ro đồng bộ khi sửa ảnh.
 
 #### 3.2.5. Tổng hợp lịch tháng bằng SQL và `distinctUntilChanged`
 
-- **Vấn đề:** Lịch tháng ở Home nạp mọi giao dịch kèm ảnh của tháng rồi cộng tổng bằng Kotlin (H6). Vì Room phát lại theo bảng, ghi vào tháng khác cũng làm lịch tính lại.
-- **Giải pháp:** `Daos.kt` thêm truy vấn `SUM/COUNT ... GROUP BY local_date_epoch_day` và truy vấn chỉ chiếu ảnh đại diện; `TransactionRepositoryImpl.kt` ghép hai `Flow` rồi lọc trùng. `PerfCounters.kt` đếm số lần phát trước và sau `distinctUntilChanged()` trên 4 luồng chính.
+- **Vấn đề:** Lịch tháng nạp toàn bộ giao dịch kèm ảnh của tháng rồi cộng tổng bằng Kotlin (H6), và phát lại thừa mỗi khi ghi vào tháng khác.
+- **Giải pháp:** `Daos.kt` đẩy tổng hợp xuống SQL (`SUM/COUNT ... GROUP BY local_date_epoch_day`), chiếu riêng ảnh đại diện, ghép `Flow` kèm `distinctUntilChanged()` và đếm số lần phát bằng `PerfCounters`.
 
 *Đoạn mã 3.4: Tổng hợp lịch tháng bằng SQL trong `Daos.kt` (rút gọn)*
 ```kotlin
 @Query("""
-    SELECT t.local_date_epoch_day,
-      SUM(CASE WHEN t.type = 'INCOME' THEN t.amount_minor ELSE 0 END) AS income_minor,
-      SUM(CASE WHEN t.type = 'EXPENSE' THEN t.amount_minor ELSE 0 END) AS expense_minor,
-      COUNT(*) AS transaction_count
-    FROM transactions t
-    WHERE t.deleted_at IS NULL AND t.local_date_epoch_day BETWEEN :fromDay AND :toDay
-    GROUP BY t.local_date_epoch_day
+    SELECT local_date_epoch_day, SUM(CASE WHEN type='INCOME' THEN amount_minor ELSE 0 END) AS income_minor,
+      SUM(CASE WHEN type='EXPENSE' THEN amount_minor ELSE 0 END) AS expense_minor, COUNT(*) AS transaction_count
+    FROM transactions WHERE deleted_at IS NULL AND local_date_epoch_day BETWEEN :fromDay AND :toDay GROUP BY local_date_epoch_day
 """)
 fun observeCalendarDayTotals(...): Flow<List<CalendarDayTotalsRow>>
-// Repository: combine(totals, thumbnails) { ... }.countEmissions(CALENDAR, distinct = true)
 ```
 
-- **Hiệu quả:** `observeCalendar` 8,13 → 4,95 ms ở 1k; 28,35 → 7,39 ms (−73,9%) ở 50k (tháng dày bất thường của bộ dữ liệu cũ). Sau 1 lần ghi ngoài phạm vi, cả 4 luồng (lịch, widget, bản đồ, thống kê) giảm từ 1 lần phát thừa xuống **0**; sau 5 lần ghi vào tháng khác, lịch giảm từ 5 xuống 0.
+- **Hiệu quả:** `observeCalendar` giảm rõ trên tháng dày (Bảng 4.4, 4.5); sau 1 lần ghi ngoài phạm vi, cả 4 luồng (lịch, widget, bản đồ, thống kê) giảm từ 1 xuống **0** lần phát thừa (5 lần ghi tháng khác: lịch giảm 5 → 0).
 
 #### 3.2.6. Ổn định Compose (N4)
 
-Kế hoạch ban đầu định gắn `@Immutable` cho các kiểu `List`, `LocalDate` để composable trở thành skippable. Compose Compiler Reports cho thấy Kotlin 2.0.21 đã bật Strong Skipping mặc định: **143/143** composable có tên đều skippable ngay từ đầu, nên việc gắn `@Immutable` hàng loạt gần như không có tác dụng. Nhóm chỉ sửa `HomeExperience.kt`: truyền `selected: Boolean` thay cho ngày đang chọn để khi chọn ngày chỉ 2/42 ô lịch đổi tham số, bọc `remember` cho dữ liệu dẫn xuất, và truyền trường hẹp thay cho cả `HomeState`.
+Compose Compiler Reports cho thấy Kotlin 2.0.21 đã bật Strong Skipping mặc định (**143/143** composable có tên đều skippable sẵn), nên gắn `@Immutable` hàng loạt không cần thiết (kết quả âm có đo). Nhóm chỉ tinh gọn `HomeExperience.kt`: truyền `selected: Boolean` thay cho ngày đang chọn (chỉ 2/42 ô lịch đổi tham số), bọc `remember` cho dữ liệu dẫn xuất và truyền trường hẹp thay cho cả `HomeState`.
 
 ### 3.3. Mở app và bấm Lưu không phải chờ
 
-Mục này gồm R8 (kỹ thuật chính, có số đo trên máy thật), khởi tạo trì hoãn, phép đo độ trễ lưu và Baseline Profile. Trên máy thật, chỉ R8 tạo khác biệt khởi động đo được (Bảng 4.7).
+Trên máy thật, chỉ **R8** tạo khác biệt khởi động đo được (Bảng 4.7); các kỹ thuật còn lại được đánh giá trung thực bên dưới.
 
 #### 3.3.1. R8: thu gọn và tối ưu mã
 
-- **Vấn đề:** Bản `release` đặt `isMinifyEnabled = false`, cũng là mặc định của AGP cho dự án mới, nên R8 **không tự chạy**. App mang toàn bộ mã thư viện trong 4 tệp DEX (~54,9 MB, 214.614 tham chiếu method). Khi khởi động lạnh, ART phải mở nhiều tệp DEX, nạp và xác minh nhiều lớp hơn, và mã chưa inline chạy chậm hơn ở pha thông dịch/JIT.
-- **Giải pháp:** R8 làm việc trên **bytecode** trong JAR/AAR nên cắt được cả thư viện không có mã nguồn: bắt đầu từ các điểm vào trong manifest và luật `-keep`, lần theo mọi lời gọi để đánh dấu phần tới được, bỏ phần còn lại, rồi inline và đổi tên. Điểm yếu là **reflection**: lớp sinh mã của Room, Worker của WorkManager, receiver của Glance trông như "không ai dùng" nên phải giữ bằng luật `-keep`, thiếu thì lỗi lúc chạy. Nhóm bật R8 và thu gọn tài nguyên trong `app/build.gradle.kts`, viết luật giữ tối giản trong `proguard-rules.pro`, đối chiếu tệp mapping và kiểm thử lại trên bản đã thu gọn.
-- **Hiệu quả (máy thật, 20.000 giao dịch, Bảng 4.7):** chỉ bật R8 (A1 → A2a) làm TTFD lạnh giảm **26%** (606 → 448 ms) và TTID giảm **18%** (252 → 206 ms). Khoảng min–max của hai cấu hình không chồng nhau, nên đây là cải thiện thật. Số phụ: APK giảm 21,7% (62.909.655 → 49.254.086 B), DEX từ 4 tệp xuống **1 tệp** (−88,9%), tham chiếu method 214.614 → 36.890, số lớp 39.124 → 8.098.
-
-**Trả lời câu hỏi thầy đặt cho Nhóm 3** ("công cụ build đã tự tối ưu phần này?"): không. AGP mặc định `isMinifyEnabled = false`, và BillLocket trước đây cũng tắt. Bật R8 đòi hỏi viết luật giữ cho phần dùng reflection và kiểm thử lại; đổi lại, app **mở nhanh hơn ~26% trên máy thật**, không chỉ nhỏ hơn.
+- **Vấn đề:** AGP mặc định `isMinifyEnabled = false` cho bản phát hành nên R8 không tự chạy; app mang 4 tệp DEX (~54,9 MB, 214.614 tham chiếu method), khiến ART nạp và xác minh nhiều lớp hơn khi khởi động lạnh.
+- **Giải pháp:** R8 phân tích **bytecode** từ điểm vào (manifest và luật `-keep`), loại bỏ mã không tới được của cả thư viện bên thứ ba rồi inline và đổi tên. Nhóm bật R8 cùng thu gọn tài nguyên trong `app/build.gradle.kts`, viết luật `-keep` tối giản cho phần dùng reflection (Room, WorkManager, Glance) và kiểm thử lại bản đã thu gọn.
+- **Hiệu quả:** R8 giảm TTFD lạnh **26%** và TTID **18%** trên máy thật (Bảng 4.7, khoảng min–max không chồng). Số phụ: APK giảm 21,7% (Bảng 4.4), DEX từ 4 xuống **1 tệp** (−88,9%), tham chiếu method 214.614 → 36.890, số lớp 39.124 → 8.098. Đây là câu trả lời cho câu hỏi giảng viên đặt với Nhóm 3: AGP không tự bật R8, và bật R8 giúp app mở nhanh hơn rõ rệt chứ không chỉ giảm dung lượng.
 
 #### 3.3.2. Khởi tạo trì hoãn sao lưu
 
-- **Vấn đề:** `AndroidPortableBackup` quét thư mục khôi phục ngay trong `init`. Vì được inject vào `MainApplication`, việc dựng nó cùng cả đồ thị phụ thuộc (DB, media, widget) và I/O đĩa chạy **đồng bộ trên luồng chính** ở mọi lần khởi động lạnh.
-- **Giải pháp:** `MainApplication.kt` inject `dagger.Lazy<AndroidPortableBackup>`; một hàm tĩnh nhẹ chỉ kiểm tra có thư mục `import-*` dở dang hay không. Chỉ khi có mới dựng đối tượng sao lưu. Nhóm không đẩy việc khôi phục sang luồng nền vì nó di chuyển thư mục ảnh; chạy song song có thể làm Home đọc nhầm hoặc làm tác vụ dọn ảnh xóa nhầm.
+- **Vấn đề & Giải pháp:** `AndroidPortableBackup` chạy I/O quét thư mục khôi phục đồng bộ trong `MainApplication.onCreate`. Nhóm chuyển sang `dagger.Lazy<AndroidPortableBackup>` và chỉ khởi tạo khi thật sự tồn tại thư mục `import-*` dở dang (giữ chạy đồng bộ khi cần khôi phục để tránh xung đột thư mục ảnh với Home).
 
 *Đoạn mã 3.5: Khởi tạo trì hoãn trong `MainApplication.kt` (rút gọn)*
 ```kotlin
-@HiltAndroidApp
-class MainApplication : Application() {
-    @Inject lateinit var portableBackup: Lazy<AndroidPortableBackup>
-
-    private fun onCreateTraced() {
-        super.onCreate()
-        PerfFlags.load(this)
-        if (!PerfFlags.deferredStartup || AndroidPortableBackup.hasInterruptedImport(this)) portableBackup.get()
-    }
+@Inject lateinit var portableBackup: Lazy<AndroidPortableBackup>
+private fun onCreateTraced() {
+    super.onCreate(); PerfFlags.load(this)
+    if (!PerfFlags.deferredStartup || AndroidPortableBackup.hasInterruptedImport(this)) portableBackup.get()
 }
 ```
 
-- **Hiệu quả:** trên máy thật, A2a (R8, khởi tạo đồng bộ) và A2 (R8 + trì hoãn) **không khác biệt đo được**: TTFD 448 so với 452 ms, khoảng min–max trùng nhau. Dịch vụ sao lưu nhẹ lúc khởi động trên máy này. Nhóm giữ thay đổi vì không gây hại và tránh I/O đĩa trên luồng chính, nhưng không nhận đây là đóng góp có số.
+- **Hiệu quả:** Không có khác biệt đo được trên máy thật (Bảng 4.7, min–max trùng nhau). Nhóm giữ sửa đổi vì tránh I/O trên luồng chính nhưng không tính là đóng góp có số.
 
 #### 3.3.3. Đo độ trễ lưu giao dịch theo quy mô dữ liệu
 
-- **Vấn đề:** Bấm Lưu (`TransactionEditorViewModel.save()`) ghi giao dịch và chỉ mục FTS, rồi mọi `Flow` theo dõi bảng (lịch, danh sách ngày, widget) chạy lại. Ở bản cũ các truy vấn này nạp cả bảng, nên độ trễ có thể tăng theo $N$, đúng mẫu lỗi Cashew #1090 [16].
-- **Giải pháp:** thêm phép đo vào `RepositoryQueryTimingTest`: ở mỗi mức $N$, đo bản cũ và bản mới cho `save.create` (chỉ ghi) và `save.createAndRefresh` (ghi rồi đọc lại lịch tháng, danh sách hôm nay, ảnh widget).
+- **Vấn đề & Giải pháp:** Sau khi lưu giao dịch, mọi `Flow` theo dõi bảng đều chạy lại — đúng mẫu lỗi Cashew #1090 [16]. Nhóm bổ sung phép đo `save.create` (chỉ ghi) và `save.createAndRefresh` (ghi rồi đọc lại lịch tháng, danh sách hôm nay và ảnh widget) trong `RepositoryQueryTimingTest` ở cả hai chế độ cũ/mới theo $N$.
 
 *Đoạn mã 3.6: Đo lưu rồi tính lại trong `RepositoryQueryTimingTest.kt` (rút gọn)*
 ```kotlin
-// chạy hai lần: tag = "old" (cờ tắt) và tag = "new" (cờ bật)
 record("save.create[$tag]", time { if (repository.create(command()) is Outcome.Success) 1 else 0 })
 record("save.createAndRefresh[$tag]", time {
     check(repository.create(command()) is Outcome.Success)
-    val calendar = step("calendar[$tag]") { repository.observeCalendar(month).first().size }
-    val day = step("dayList[$tag]") {
-        (repository.page(TransactionFilter(range = DateRange(todayEpochDay, todayEpochDay)), PageRequest(PageRequest.MAX_LIMIT)) as Outcome.Success).value.items.size
-    }
-    val widget = step("widget[$tag]") { if (repository.observeWidgetPhoto(WidgetSelection()).first() != null) 1 else 0 }
-    calendar + day + widget
+    repository.observeCalendar(month).first().size +
+        (repository.page(TransactionFilter(range = DateRange(today, today)), PageRequest(MAX_LIMIT)) as Outcome.Success).value.items.size +
+        if (repository.observeWidgetPhoto(WidgetSelection()).first() != null) 1 else 0
 })
 ```
 
-- **Hiệu quả (máy thật, Bảng 4.6):** đúng như dự kiến từ mã, `save.create` cũ và mới tương đương (12,89 và 11,22 ms ở 50k). Phần "lưu rồi tính lại" ở bản cũ tăng từ 163,64 ms (1k) lên **12.228,57 ms** (50k); bản mới giữ 44–94 ms ở cả 4 mức, giảm 99,2% ở 50k và đạt KPI ≤ 100 ms.
+- **Hiệu quả:** Thao tác ghi thuần gần như không đổi theo $N$, còn phần tính lại sau khi ghi giảm **99,2%** ở 50k và đạt KPI ≤ 100 ms ở cả 4 mức (Bảng 4.6).
 
 #### 3.3.4. Baseline Profile
 
-Khi cài mới, ART phải thông dịch và JIT mã Compose, Room và luồng Home trong những lần chạy đầu. Nhóm tích hợp `profileinstaller` và plugin Baseline Profile `1.4.1` (bản 1.5.0 xung đột với KSP trên Windows), viết `BaselineProfileGenerator.kt` đi qua hành trình nóng: khởi động lạnh tới Home, cuộn Home, tìm "cafe" và cuộn kết quả, mở Thống kê; bật `includeInStartupProfile` để sinh thêm Startup Profile. Profile đã sinh có 23.614 dòng và được đóng gói vào bản phát hành.
-
-Trên máy đo, dù đã cài kèm tệp `.dm` chứa profile, ColorOS vẫn để app ở trạng thái `verify` (`reason=install-dm`) và chặn lệnh biên dịch thủ công, nên **profile không được áp dụng**. Vì vậy A3 ≈ A2 (TTFD 448 so với 452 ms). Đây là hạn chế của thiết bị và ROM, không phải kết luận về Baseline Profile nói chung. Profile cũng mới được thu trên cơ sở dữ liệu rỗng (mục 4.7).
+Nhóm tích hợp `profileinstaller` và plugin Baseline Profile `1.4.1` (bản 1.5.0 xung đột KSP trên Windows), sinh profile 23.614 dòng đi qua hành trình khởi động, cuộn Home, tìm kiếm và Thống kê (`includeInStartupProfile`), đóng gói vào bản phát hành. Tuy nhiên trên máy đo ColorOS, hệ thống giữ trạng thái `verify` (`reason=install-dm`) và chặn biên dịch thủ công nên profile **không được áp dụng** (Bảng 4.7); đây là hạn chế của ROM, không phải kết luận về Baseline Profile nói chung.
 
 ### 3.4. Tối ưu trải nghiệm người dùng khi chụp hóa đơn
 
-Chụp hóa đơn là điểm khởi đầu của hầu hết giao dịch trong BillLocket. Từ phát hiện ban đầu về chuẩn hóa ảnh 16 MP (nhánh thử `perf/tt-capture`), nhóm đã **gộp toàn bộ bản sửa vào nhánh chính** cùng pipeline chụp không chặn, sửa lỗi mất vị trí và gắn bù vị trí theo phiên. Cờ `PerfFlags.captureOptimized` (công tắc **"Chụp ảnh: CŨ/MỚI"** trên `PerfControlActivity`) cho phép đo và trình diễn hai chế độ trên cùng một APK `benchmark`. Nhóm tách rõ một **lỗi chức năng đã sửa** (3.4.1) khỏi ba **tối ưu trải nghiệm và hiệu năng** (3.4.2–3.4.4).
+Từ phát hiện ban đầu về chuẩn hóa ảnh 16 MP (nhánh `perf/tt-capture`), nhóm đã **gộp toàn bộ bản sửa vào nhánh chính** cùng pipeline chụp không chặn, sửa lỗi mất vị trí và gắn bù vị trí theo phiên, điều khiển bằng công tắc **"Chụp ảnh: CŨ/MỚI"** (`PerfFlags.captureOptimized`) trên cùng APK `benchmark`. Nhóm tách rõ một **lỗi chức năng** (3.4.1) khỏi ba **tối ưu trải nghiệm và hiệu năng** (3.4.2–3.4.4); toàn bộ số đo máy thật nằm ở Bảng 4.8.
 
 #### 3.4.1. Sửa lỗi hộp thoại hỏi vị trí và thêm chip "Vị trí bật/tắt"
 
-- **Vấn đề:** Khi người dùng chạm ra ngoài hộp thoại hỏi tự gắn vị trí (hoặc chọn "Không, vẫn chụp" một lần), `CaptureViewModel` lưu lựa chọn `DISABLED` vĩnh viễn. Màn chụp không có nút bật lại, nên mọi ảnh sau đó đều hiện *"Chưa có vị trí"*.
-- **Giải pháp:** Tách hành động chạm ra ngoài (`DismissLocationConsent`) để chỉ đóng hộp thoại mà không tắt vĩnh viễn (`CaptureExperience.kt`, `CaptureViewModel.kt`). Bổ sung chip **"Vị trí bật/tắt"** ngay thanh trên màn chụp (`ToggleAutomaticLocation`) giúp người dùng bật hoặc tắt lại bất cứ lúc nào.
-- **Công cụ đo:** Kiểm thử trên RMX3370, unit test `CaptureLocationStatusTest` và `CaptureOptimizedFlowTest`, kết hợp log `PerfStats` (`vị trí: đã gắn` / `vị trí: không có`).
-- **Kỳ vọng:** Chạm ra ngoài không còn tắt hẳn tự gắn vị trí; bật lại được ngay trên màn chụp; ở điều kiện bình thường (trong nhà, có Wi-Fi) ảnh gắn được vị trí ổn định.
-- **Kết quả:** Lỗi đã được sửa triệt để. Sau khi sửa, ở điều kiện bình thường trong nhà có Wi-Fi, cả chế độ **CŨ** (10/10 ảnh) và **MỚI** (15/15 ảnh) đều gắn được vị trí **100%**.
+- **Vấn đề & Giải pháp:** Chạm ra ngoài hộp thoại xin tự gắn vị trí (hoặc chọn "Không, vẫn chụp" một lần) làm app lưu trạng thái TẮT vĩnh viễn, trong khi màn chụp không có chỗ bật lại nên mọi ảnh sau đó đều hiện *"Chưa có vị trí"*. Nhóm tách thao tác chạm ra ngoài để chỉ đóng hộp thoại và thêm chip **"Vị trí bật/tắt"** ngay thanh trên màn chụp (`CaptureExperience.kt`, `CaptureViewModel.kt`).
+- **Công cụ đo – Kỳ vọng – Kết quả:** Kiểm thử trên RMX3370, unit test (`CaptureLocationStatusTest`, `CaptureOptimizedFlowTest`) và log `PerfStats`. Kỳ vọng bật/tắt lại được ngay và gắn vị trí ổn định ở điều kiện thường. Kết quả: lỗi được khắc phục hoàn toàn; ở điều kiện bình thường (trong nhà, có Wi-Fi), cả chế độ CŨ và MỚI đều gắn vị trí **100%** (Bảng 4.8).
 
 #### 3.4.2. Pipeline chụp không chặn: mở khóa nút chụp ở `onCaptureStarted`
 
-- **Vấn đề:** Bản cũ giữ `isProcessing = true` từ lúc bấm chụp cho tới khi CameraX ghi xong tệp tạm **và** `AndroidMediaStore.normalize()` xử lý xong ảnh 16 MP. Nút chụp hiện vòng quay và bị khóa trung vị **1.300 ms** mỗi tấm — vượt mốc 1 s của Nielsen [23] và gấp hơn ba lần ngưỡng Doherty 400 ms [25], làm đứt nhịp khi chụp nhiều hóa đơn liên tiếp.
-- **Giải pháp:** Trong `CaptureExperience.kt`, lắng nghe `onCaptureStarted()` của CameraX (gọi ngay khi phần cứng chốt phơi sáng) để gửi `ShutterReleased`. `CaptureViewModel` mở khóa nút chụp ngay (`isProcessing = false`) và tăng `pendingImageCount`, hiển thị ô chờ có vòng tiến trình nhỏ trên dải ảnh nháp `LocketDraftStrip`. Việc ghi tệp và chuẩn hóa chạy nối tiếp ở nền qua `normalizeMutex` (chỉ một ảnh chuẩn hóa tại một thời điểm để tránh cộng dồn RAM). Khi người dùng bấm "Tiếp tục", `continueToEditor()` đợi `pendingImageCount == 0` rồi mới mở màn soạn giao dịch; nếu hủy nháp, mọi tác vụ nền bị hủy và tệp tạm được dọn sạch.
+- **Vấn đề & Giải pháp:** Chế độ cũ khóa nút chụp suốt lúc CameraX ghi tệp tạm và chuẩn hóa ảnh 16 MP (trung vị > 1 s, vượt ngưỡng Nielsen [23] và Doherty [25]). Chế độ mới lắng nghe callback `onCaptureStarted()` của CameraX để mở khóa nút chụp ngay khi phần cứng chốt phơi sáng, hiện ô chờ trên dải ảnh nháp và đưa ghi tệp + chuẩn hóa chạy nối tiếp ở nền qua `Mutex` (tối đa một ảnh xử lý cùng lúc để không cộng dồn RAM). Bấm "Tiếp tục" chỉ đợi khi còn ảnh nền chưa xong; hủy nháp sẽ hủy tác vụ nền và xóa tệp tạm.
 
 *Đoạn mã 3.7: Mở khóa nút chụp sớm và chuẩn hóa tuần tự ở nền trong `CaptureViewModel.kt` (rút gọn)*
 ```kotlin
 private fun releaseShutter(staged: StagedMedia) {
     if (!releasedShutters.add(staged.imageId.value)) return
-    _state.update { it.copy(isProcessing = false, pendingImageCount = it.pendingImageCount + 1) }
-    recordShot()
+    _state.update { it.copy(isProcessing = false, pendingImageCount = it.pendingImageCount + 1) }; recordShot()
 }
-
-private fun normalizeInBackground(staged: StagedMedia, attach: Boolean) {
-    val job = viewModelScope.launch {
-        try { normalizeMutex.withLock { normalizeAndAddNow(staged, attach) } }
-        finally { _state.update { it.copy(pendingImageCount = (it.pendingImageCount - 1).coerceAtLeast(0)) } }
-    }
-    if (job.isActive) pendingNormalizations[staged.imageId.value] = staged to job
+private fun normalizeInBackground(staged: StagedMedia, attach: Boolean) = viewModelScope.launch {
+    try { normalizeMutex.withLock { normalizeAndAddNow(staged, attach) } }
+    finally { _state.update { it.copy(pendingImageCount = (it.pendingImageCount - 1).coerceAtLeast(0)) } }
 }
 ```
 
-- **Công cụ đo:** Script `tools/perf-capture-ux.ps1` trên RMX3370 (bản `benchmark`, ngày 01/12/2026): chạy 5 lượt cho mỗi chế độ CŨ/MỚI; mỗi lượt bấm nút chụp 5 lần cách nhau 300 ms qua `adb`, ghi `PerfStats` (`chụp→sẵn sàng`).
-- **Kỳ vọng:** Đưa thời gian khóa nút chụp xuống dưới 1 s và ghi nhận được nhiều ảnh hơn trong cùng nhịp bấm nhanh.
-- **Kết quả:** Độ trễ `chụp→sẵn sàng` giảm từ trung vị **1.300 ms** (1.225–1.338, n = 10) xuống **455 ms** (434–492, n = 15), giảm **≈ 65%**, đạt KPI ≤ 1 s. Khi bấm 5 lần cách 300 ms, chế độ CŨ chỉ lưu **2/5 tấm**, chế độ MỚI lưu **3/5 tấm** (giống nhau ở cả 5/5 lượt). Phần còn lại **~455 ms** là thời gian CameraX chuẩn bị tới `onCaptureStarted` (lấy nét, đo sáng); nhóm chưa thử `CAPTURE_MODE_ZERO_SHUTTER_LAG` [26] và ghi nhận là hướng tiếp theo.
+- **Công cụ đo – Kỳ vọng – Kết quả:** Script `tools/perf-capture-ux.ps1` trên RMX3370 (5 lượt/chế độ, mỗi lượt bấm 5 lần cách 300 ms qua `adb`, đọc `PerfStats`). Kỳ vọng đưa `chụp→sẵn sàng` xuống dưới 1 s và chụp được nhiều tấm hơn. Kết quả: giảm **≈ 65%** (đạt KPI ≤ 1 s) và tăng số tấm lưu được ở cả 5/5 lượt (Bảng 4.8). Phần còn lại là thời gian CameraX lấy nét/đo sáng tới `onCaptureStarted`; nhóm chưa thử `CAPTURE_MODE_ZERO_SHUTTER_LAG` [26].
 
 #### 3.4.3. Chuẩn hóa ảnh 16 MP: giải mã gần kích thước đích và xoay sau thu nhỏ (B2 + B3)
 
-- **Vấn đề:** CameraX chụp ở độ phân giải gốc 16 MP (4608 × 3456). Trong `AndroidMediaStore.normalize()`, nhánh cũ chỉ giảm mẫu khi cạnh dài > 5.120 px nên giải mã nguyên ảnh (≈ 60,75 MiB theo (2.7)), rồi `orient()` xoay EXIF tạo thêm bản sao thứ hai trước khi thu nhỏ về 2.560 px.
-- **Giải pháp:** Đã gộp bản sửa B2 + B3 từ `perf/tt-capture` vào nhánh chính (bật theo `PerfFlags.captureOptimized`): trên Android 9+ (API 28+) dùng `ImageDecoder.setTargetSize` [35] giải mã thẳng về kích thước mục tiêu (giữ dự phòng `BitmapFactory` + `DecodeSizing` cho API 26–27), và chỉ xoay EXIF sau khi ảnh đã thu nhỏ. Chạy trong nền sau `normalizeMutex` nên không khóa nút chụp và không cộng dồn bộ nhớ giữa nhiều tấm.
-- **Công cụ đo:** `PerfMemory.measureNative("capture.normalize")` (lấy mẫu mỗi 5 ms) ghi vào `capture-ux-old.csv` và `capture-ux-new.csv` trong cùng 5 lượt đo trên RMX3370.
-- **Kỳ vọng:** Giảm cả thời gian chuẩn hóa nền lẫn đỉnh native heap so với giải mã nguyên kích thước.
-- **Kết quả:** Thời gian chuẩn hóa giảm từ trung vị **364 ms** (339–404) xuống **250 ms** (219–278), **≈ −31%**; đỉnh native heap giảm từ **+96 MB** xuống **+76 MB** (76–81), **≈ −21%**. Mức giảm bộ nhớ thực đo thấp hơn tính lý thuyết từ (2.7) vì phép đo bao gồm cả các vùng đệm native khác trong quá trình giải mã và nén JPEG.
+- **Vấn đề & Giải pháp:** Nhánh cũ của `AndroidMediaStore.normalize()` giải mã nguyên ảnh 16 MP (≈ 60,75 MiB theo (2.7)) rồi xoay EXIF tạo bản sao thứ hai trước khi thu nhỏ về 2.560 px. Bản sửa B2 + B3 (đã gộp từ `perf/tt-capture`) dùng `ImageDecoder.setTargetSize` [35] trên API 28+ (giữ dự phòng `BitmapFactory` cho API 26–27) để giải mã thẳng gần kích thước đích rồi mới xoay EXIF, chạy nền sau `Mutex`.
+- **Công cụ đo – Kỳ vọng – Kết quả:** `PerfMemory.measureNative("capture.normalize")` (lấy mẫu 5 ms) trong cùng 5 lượt đo trên RMX3370. Kỳ vọng giảm thời gian chuẩn hóa nền và đỉnh native heap. Kết quả: thời gian giảm **≈ 31%** và đỉnh native heap giảm **≈ 21%** (Bảng 4.8); mức giảm RAM thấp hơn tính lý thuyết từ (2.7) do phép đo gồm cả các vùng đệm native ngoài Bitmap.
 
 #### 3.4.4. Gắn vị trí theo phiên chụp, thử lại và gắn bù khi vị trí đến muộn
 
-- **Vấn đề:** Khi dịch vụ vị trí tạm tắt hoặc tín hiệu trong nhà đến chậm, chế độ cũ thử một lần rồi bỏ cuộc ngay (và nhớ kết quả lỗi trong 30 s), khiến ảnh giữ nguyên trạng thái *"Chưa có vị trí · Có thể thêm sau"* dù vài giây sau máy đã có tọa độ.
-- **Giải pháp:** Ở chế độ MỚI (`CaptureViewModel.kt`), nhóm lưu tọa độ hợp lệ của phiên chụp trong **5 phút** (`SESSION_FIX_MAX_AGE_MILLIS`) để tái dùng cho các hóa đơn chụp liên tiếp cùng quầy hàng, đồng thời tránh dùng lại tọa độ cũ nhiều ngày. Các ảnh chưa có vị trí được đưa vào hàng đợi `awaitingSessionFix`; một coroutine nền thử lại tối đa **8 lần**, cách nhau **3 s**. Ngay khi lấy được vị trí hợp lệ, `backfillSessionFix()` tự động gắn bù cho toàn bộ ảnh đang chờ mà không chặn người dùng chụp tiếp.
-- **Công cụ đo:** Script `tools/perf-capture-late-location.ps1` trên RMX3370: tắt dịch vụ vị trí, mở màn chụp, chụp 2 tấm cách nhau 2 s, 8 s sau bật lại vị trí, chờ 30 s rồi đọc log `PerfStats` và nhãn trên ảnh (`capture-late-location-old/new.log`).
-- **Kỳ vọng:** Chế độ CŨ bỏ cuộc ngay (0/2 ảnh có vị trí); chế độ MỚI tự động gắn bù được cho cả 2 ảnh sau khi bật lại vị trí.
-- **Kết quả:** Chế độ CŨ **0/2 ảnh** có vị trí (cả hai giữ *"Chưa có vị trí · Có thể thêm sau"*). Chế độ MỚI **2/2 ảnh** được gắn bù sau **25,6–27,7 s** kể từ lúc chụp (khoảng **15 s** sau khi bật lại vị trí), nhãn tự chuyển sang *"Đã thêm vị trí"*.
+- **Vấn đề & Giải pháp:** Khi dịch vụ vị trí tạm tắt hoặc tín hiệu trong nhà đến trễ, chế độ cũ bỏ cuộc ngay và nhớ lỗi 30 s. Chế độ mới lưu tọa độ hợp lệ của phiên chụp trong **5 phút** để tái dùng cho các hóa đơn cùng cửa hàng (không lấy vị trí cũ nhiều ngày); ảnh chưa có tọa độ được coroutine nền thử lại tối đa **8 lần × 3 s** và tự động gắn bù ngay khi có tín hiệu mà không chặn chụp tiếp.
+- **Công cụ đo – Kỳ vọng – Kết quả:** Script `tools/perf-capture-late-location.ps1` trên RMX3370 (tắt vị trí, chụp 2 tấm cách 2 s, 8 s sau bật lại, chờ 30 s). Kỳ vọng bản cũ bỏ cuộc ngay, bản mới tự gắn bù cả 2 ảnh. Kết quả: CŨ **0/2**, MỚI **2/2 ảnh** được gắn bù tự động (Bảng 4.8).
 
 ### 3.5. Tổng hợp các kỹ thuật
 
 | Việc | Kỹ thuật | Vấn đề | Giải pháp | Trạng thái |
 | --- | --- | --- | --- | --- |
-| Hạ tầng | `PerfFlags`, trace, build `benchmark`, biến thể `before` | Khó tách đóng góp từng kỹ thuật | 6 cờ trên cùng bản cài (gồm Chụp ảnh CŨ/MỚI); test S8, Macrobenchmark, script chụp | Hoàn thành |
-| Nhiều năm vẫn nhanh | SQL + keyset + Paging 3 | Nạp cả bảng; `OFFSET`; cắt 200 dòng | SQL động, `+deleted_at`, keyset `LIMIT k+1`, `PagingSource` tự viết | Hoàn thành |
+| Hạ tầng | `PerfFlags`, trace, `benchmark`, `before` | Khó tách từng kỹ thuật | 6 cờ trên cùng APK; S8, Macrobenchmark, script chụp | Hoàn thành |
+| Nhiều năm vẫn nhanh | SQL + keyset + Paging 3 | Nạp cả bảng; `OFFSET`; cắt 200 | SQL động, `+deleted_at`, keyset `LIMIT k+1`, Paging tự viết | Hoàn thành |
 | Nhiều năm vẫn nhanh | FTS4 không dấu | Quét $O(N)$, sai dấu tiếng Việt | Chuẩn hóa NFD + `đ → d`, `MATCH` tiền tố | Hoàn thành |
-| Nhiều năm vẫn nhanh | Widget, Bản đồ | `TEMP B-TREE`, nạp từ 1970, ±1 triệu năm | `CROSS JOIN` + `LIMIT`, trigger `MAX(rowid)`, truy vấn chiếu gọn | Hoàn thành |
-| Nhiều năm vẫn nhanh | EQP, N7 | Thiếu bằng chứng; có cần cột tính sẵn? | `QueryPlanTest`; chênh 1,25–4,00 ms → không làm | Hoàn thành (kết quả âm) |
-| Nhiều năm vẫn nhanh | Lịch SQL + `distinctUntilChanged` | Tổng trong Kotlin; phát lại thừa | `GROUP BY` SQL, lọc trùng, `PerfCounters` | Hoàn thành |
-| Nhiều năm vẫn nhanh | Ổn định Compose (N4) | Giả định composable không skippable | Xác nhận Strong Skipping; sửa `HomeExperience` | Hoàn thành (tác dụng nhỏ) |
-| Mở app, bấm Lưu | R8 | R8 chưa bật, 4 tệp DEX | Bật R8, luật giữ tối giản | Hoàn thành; TTFD −26% |
-| Mở app, bấm Lưu | Khởi tạo trì hoãn | I/O sao lưu trong `onCreate` | `dagger.Lazy` + kiểm tra nhẹ | Hoàn thành; không khác biệt đo được |
-| Mở app, bấm Lưu | Đo độ trễ lưu | Chưa biết độ trễ theo $N$ | `save.create`, `save.createAndRefresh` | Đã đo trên máy thật: −99,2% ở 50k |
-| Mở app, bấm Lưu | Baseline Profile | JIT ở lần chạy đầu | Generator hành trình nóng | Đã sinh; ROM máy đo không áp dụng |
-| Chụp hóa đơn | Sửa lỗi hộp thoại vị trí | Chạm ra ngoài tắt vĩnh viễn, không chỗ bật lại | Tách `DismissLocationConsent`, thêm chip "Vị trí bật/tắt" | Hoàn thành (sửa lỗi; 100% ở đk thường) |
-| Chụp hóa đơn | Pipeline không chặn + chuẩn hóa B2+B3 | Khóa nút ~1,3 s; giải mã nguyên 16 MP (+96 MB) | Mở nút ở `onCaptureStarted`, `normalizeMutex`, `ImageDecoder.setTargetSize` + xoay sau | Hoàn thành, đã gộp (−65% chờ, −31% chuẩn hóa, −21% RAM) |
-| Chụp hóa đơn | Vị trí theo phiên và gắn bù | Tín hiệu đến trễ thì bỏ cuộc ngay | Giữ vị trí phiên 5 phút, thử lại 8×3 s, gắn bù ảnh chờ | Hoàn thành, đã gộp (vị trí trễ 0/2 → 2/2) |
+| Nhiều năm vẫn nhanh | Widget, Bản đồ | `TEMP B-TREE`, nạp từ 1970 | `CROSS JOIN` + `LIMIT`, trigger `MAX(rowid)`, chiếu gọn | Hoàn thành |
+| Nhiều năm vẫn nhanh | EQP, N7 | Cần bằng chứng; cột ảnh tính sẵn? | `QueryPlanTest`; N7 chỉ thêm 1,25–4,00 ms → bỏ | Hoàn thành (kết quả âm) |
+| Nhiều năm vẫn nhanh | Lịch SQL + `distinctUntilChanged` | Tổng bằng Kotlin; phát lại thừa | `GROUP BY` SQL, lọc trùng, `PerfCounters` | Hoàn thành |
+| Nhiều năm vẫn nhanh | Ổn định Compose (N4) | Giả định không skippable | Xác nhận Strong Skipping; tinh gọn `HomeExperience` | Hoàn thành (tác dụng nhỏ) |
+| Mở app, bấm Lưu | R8 | Chưa bật R8, 4 tệp DEX | Bật R8, luật `-keep` tối giản | Hoàn thành; TTFD −26% |
+| Mở app, bấm Lưu | Khởi tạo trì hoãn | I/O sao lưu trong `onCreate` | `dagger.Lazy` + kiểm tra nhẹ | Hoàn thành; không đổi đo được |
+| Mở app, bấm Lưu | Đo độ trễ lưu | Chưa đo theo $N$ | `save.create`, `save.createAndRefresh` | Đã đo máy thật (−99,2% ở 50k) |
+| Mở app, bấm Lưu | Baseline Profile | JIT lần mở đầu | Generator hành trình nóng | Đã sinh; ColorOS không áp dụng |
+| Chụp hóa đơn | Sửa lỗi hộp thoại vị trí | Chạm ngoài tắt hẳn, không chỗ bật | Tách đóng hộp thoại, thêm chip "Vị trí bật/tắt" | Hoàn thành (sửa lỗi; 100%) |
+| Chụp hóa đơn | Pipeline không chặn + B2+B3 | Khóa nút ~1,3 s; giải mã 16 MP | Mở nút `onCaptureStarted`, `Mutex`, `ImageDecoder` + xoay sau | Hoàn thành, đã gộp (−65% chờ) |
+| Chụp hóa đơn | Vị trí theo phiên & gắn bù | Tín hiệu đến trễ thì bỏ cuộc | Giữ phiên 5 phút, thử lại 8×3 s, gắn bù nền | Hoàn thành, đã gộp (0/2 → 2/2) |
 
 *Bảng 3.2. Tổng hợp các kỹ thuật tối ưu trên BillLocket*
 
@@ -688,11 +603,7 @@ Không có số liệu công khai cho Việt Nam về số khoản chi mỗi ng�
 
 *Bảng 4.3. Công cụ đo cho từng chỉ số*
 
-Quy trình đo:
-
-- Máy thật: pin > 50%, chế độ máy bay, đóng app nền, nghỉ giữa các phiên dài; mỗi bước đo cài lại app sạch.
-- Khởi động lạnh trên máy thật ở D2b: mỗi cấu hình 10 lần, bỏ lần 1 (lần mở đầu sau khi cài), n = 9. Năm cấu hình lũy tiến, mỗi bước thêm đúng một thay đổi: **A0 Trước** (không R8, tắt mọi `PerfFlags`, khởi tạo đồng bộ); **A1** + tối ưu dữ liệu; **A2a** + R8; **A2** + khởi tạo trì hoãn; **A3** = A2 + cài kèm Baseline Profile.
-- % thay đổi $= (\text{sau} - \text{trước}) / \text{trước} \times 100\%$; âm là giảm.
+Quy trình đo: trên máy thật giữ pin > 50%, đóng app nền, cài sạch trước mỗi bước; khởi động lạnh ở D2b đo 10 lần, bỏ lần đầu (n = 9) qua năm cấu hình lũy tiến (**A0** gốc không R8, tắt `PerfFlags`, khởi tạo đồng bộ; **A1** + tối ưu dữ liệu; **A2a** + R8; **A2** + khởi tạo trì hoãn; **A3** + Baseline Profile). Công thức % thay đổi $= (\text{sau} - \text{trước}) / \text{trước} \times 100\%$ (âm là giảm).
 
 ### 4.4. Kết quả sơ bộ trên emulator
 
@@ -787,15 +698,11 @@ Macrobenchmark **không chạy được** trên máy đo: ROM ColorOS bản Trun
 
 *Bảng 4.7. Khởi động lạnh ở D2b trên thiết bị thật (n = 9)*
 
-- **A0 → A1: tối ưu dữ liệu không đổi khởi động** (kết quả âm, min–max trùng nhau), vì Home chỉ đọc một tháng (~280 giao dịch). Số emulator D1 (2.432 → 1.735 ms) chỉ có 2–4 lần đo hợp lệ; nhóm lấy kết quả máy thật.
-- **A1 → A2a: R8 là cải thiện thật** (TTFD −26%, TTID −18%, min–max không chồng nhau).
-- **A2a → A2** (khởi tạo trì hoãn) và **A2 → A3** (Baseline Profile, không được ROM áp dụng, mục 3.3.4): không khác biệt đo được.
-
-Tổng A0 → A2: TTID −13,2%, TTFD −24,4%; mọi cấu hình đều dưới xa ngưỡng 5 s.
+Kết quả cho thấy **A0 → A1** (tối ưu dữ liệu) không đổi khởi động vì Home chỉ đọc một tháng (~280 giao dịch); **A1 → A2a** (R8) là cải thiện thật (TTFD −26%, TTID −18%, min–max không chồng); **A2a → A2** (khởi tạo trì hoãn) và **A2 → A3** (Baseline Profile không được ColorOS áp dụng) không khác biệt đo được. Tổng A0 → A2: TTID −13,2%, TTFD −24,4%, đều dưới xa ngưỡng 5 s.
 
 #### 4.5.4. Tối ưu trải nghiệm người dùng khi chụp hóa đơn
 
-Phép đo chạy ngày 01/12/2026 trên cùng máy RMX3370 (Android 13, ColorOS, bản `benchmark`), đổi qua lại công tắc **"Chụp ảnh" CŨ/MỚI** (`PerfFlags.captureOptimized`) trên cùng APK. Với chụp liên tiếp (`capture-ux-old.csv`, `capture-ux-new.csv`), mỗi chế độ chạy 5 lượt, mỗi lượt bấm nút chụp 5 lần cách nhau 300 ms qua `adb` (máy úp xuống bàn trong nhà, có Wi-Fi, vị trí bật). Với vị trí đến muộn (`capture-late-location-old/new.log`), tắt dịch vụ vị trí, chụp 2 tấm cách 2 s, 8 s sau bật lại rồi chờ 30 s.
+Đo ngày 01/12/2026 trên RMX3370 (bản `benchmark`) bằng công tắc **"Chụp ảnh" CŨ/MỚI** trên cùng APK: chụp liên tiếp 5 lượt × 5 lần bấm cách 300 ms qua `adb` (máy úp xuống bàn trong nhà, có Wi-Fi, vị trí bật); vị trí đến muộn tắt vị trí, chụp 2 tấm cách 2 s, 8 s sau bật lại rồi chờ 30 s.
 
 | Chỉ số (RMX3370, bản `benchmark`, ảnh 16 MP) | Chế độ CŨ | Chế độ MỚI | Thay đổi |
 | --- | --- | --- | --- |
@@ -808,7 +715,7 @@ Phép đo chạy ngày 01/12/2026 trên cùng máy RMX3370 (Android 13, ColorOS,
 
 *Bảng 4.8. Tối ưu trải nghiệm người dùng khi chụp hóa đơn trước và sau trên thiết bị thật (RMX3370)*
 
-Khoảng min–max của độ trễ `chụp→sẵn sàng` giữa CŨ (1.225–1.338 ms) và MỚI (434–492 ms) hoàn toàn tách biệt, khẳng định hiệu quả rõ ràng của việc mở khóa nút ở `onCaptureStarted` và đẩy ghi file cùng chuẩn hóa ra nền. Phần còn lại **~455 ms** là thời gian CameraX chuẩn bị phần cứng tới `onCaptureStarted` (lấy nét tự động và đo sáng trong điều kiện ảnh tối); nhóm chưa thử `CAPTURE_MODE_ZERO_SHUTTER_LAG` [26]. Tách biệt với tối ưu tốc độ, việc sửa lỗi chạm ra ngoài hộp thoại hỏi vị trí và thêm chip "Vị trí bật/tắt" giúp cả hai chế độ đạt 100% ở điều kiện thường, còn cơ chế vị trí theo phiên và gắn bù giải quyết tình huống vị trí đến muộn (0/2 → 2/2).
+Khoảng min–max `chụp→sẵn sàng` giữa CŨ và MỚI hoàn toàn tách biệt; phần còn lại **~455 ms** là thời gian CameraX lấy nét/đo sáng tới `onCaptureStarted` (chưa thử `CAPTURE_MODE_ZERO_SHUTTER_LAG` [26]). Tách riêng với tối ưu tốc độ, sửa lỗi hộp thoại vị trí và thêm chip "Vị trí bật/tắt" đưa điều kiện thường lên 100% cho cả hai chế độ, còn cơ chế vị trí theo phiên giải quyết tình huống vị trí đến muộn (0/2 → 2/2).
 
 ### 4.6. Đối chiếu với 6 kỹ thuật của Nhóm 2
 
@@ -826,17 +733,11 @@ Khoảng min–max của độ trễ `chụp→sẵn sàng` giữa CŨ (1.225–
 
 ### 4.7. Tính khả thi và hạn chế
 
-Mọi kỹ thuật dùng API chính thức của AndroidX, Kotlin và SQLite chuẩn, không cần máy chủ, không đổi kiến trúc. Các truy vấn mới được kiểm chứng tương đương bản cũ bằng test tự động; migration FTS4 không đổi dữ liệu gốc. Hạn chế:
+Mọi kỹ thuật đều dùng API chính thức của AndroidX, Kotlin và SQLite, không cần máy chủ, không đổi kiến trúc và đã có test tương đương kiểm chứng. Các hạn chế chính gồm:
 
-- **Số truy vấn trên máy thật đo ở bản debug, cơ sở dữ liệu trong bộ nhớ**: chỉ dùng để so cũ với mới; thời gian tuyệt đối trên bản release sẽ thấp hơn.
-- **FTS4 khớp theo tiền tố từ**, không khớp chuỗi con giữa từ ("afe" không khớp "cafe").
-- **Dung lượng ảnh bị che:** dữ liệu thử dùng hard link từ 12 ảnh mẫu. Với ~1 MB/ảnh (**ước tính**), D2 cần ~6 GB, D2b ~12 GB, D3 ~30 GB; với người dùng thật, bộ nhớ trong có thể cạn trước khi truy vấn chậm.
-- **Số emulator theo tháng đo với D3 cũ** (60 tháng, mật độ gấp ~3 lần bộ hiện tại).
-- **Baseline Profile chưa được kiểm chứng:** ColorOS không áp dụng profile (trạng thái `verify`, chặn biên dịch thủ công), và profile mới được thu trên cơ sở dữ liệu rỗng.
-- **Sau R8, APK còn ~47 MiB**, chủ yếu là thư viện native của ML Kit và CameraX, nằm ngoài phạm vi R8.
-- **Bản đồ nền cần mạng**: khi offline chỉ thấy lưới trống; nghi vấn dựng lại marker mỗi khung hình khi kéo chưa được đo.
-- **Máy đo là máy tầm cao chạy ColorOS bản Trung Quốc:** `OplusHansManager` đóng băng tiến trình instrumentation nên Macrobenchmark không chạy; frame, heap và trace trên giao diện chỉ có số emulator. Chưa đo trên máy yếu nên không kết luận cho máy yếu.
-- **Hạn chế của phép đo chụp hóa đơn:** thao tác bấm chạy qua `adb`, máy đặt úp xuống bàn (ảnh tối nên lấy nét/đo sáng có thể lâu hơn ngoài sáng), chỉ đo trên một máy (RMX3370) với cỡ mẫu nhỏ (`n = 10` ở CŨ, `n = 15` ở MỚI; `n = 2` cho vị trí đến muộn), và không đo được frame/jank lúc chụp vì Macrobenchmark không chạy trên ColorOS.
+- **Dữ liệu & đo truy vấn:** S8 trên máy thật đo ở bản debug với DB trong bộ nhớ (chỉ so tương đối); dữ liệu emulator theo tháng dùng D3 cũ (60 tháng, mật độ gấp ~3 lần); FTS4 chỉ khớp tiền tố từ; dung lượng ảnh bị che bởi hard link (ước tính ~1 MB/ảnh, D2b cần ~12 GB, D3 ~30 GB nên bộ nhớ trong có thể cạn trước khi truy vấn chậm).
+- **Thiết bị & ROM ColorOS CN:** máy đo là máy tầm cao (chưa kiểm chứng trên máy yếu); `OplusHansManager` đóng băng instrumentation nên Macrobenchmark không chạy (frame/jank và heap giao diện chỉ có số emulator) và ROM không áp dụng Baseline Profile (cộng thêm profile mới thu trên DB rỗng). Sau R8, APK còn ~47 MiB chủ yếu do thư viện native ML Kit/CameraX; bản đồ nền cần mạng và nghi vấn recompose marker khi kéo chưa đo.
+- **Phép đo chụp hóa đơn:** thao tác bấm chạy qua `adb`, máy đặt úp bàn (ảnh tối nên lấy nét/đo sáng lâu hơn ngoài sáng), mới đo trên một máy với cỡ mẫu nhỏ (`n = 10/15`, vị trí đến muộn `n = 2`) và không đo được frame/jank trên ColorOS.
 
 ---
 
@@ -844,36 +745,29 @@ Mọi kỹ thuật dùng API chính thức của AndroidX, Kotlin và SQLite chu
 
 ### 5.1. Kết quả đạt được
 
-- **Bức tranh tổng thể và bài toán thật:** đặt đề tài trong các mảng hiệu năng di động và đối chiếu với lỗi công khai của Cashew, Simplifi, GnuCash cùng thực tế luồng chụp hóa đơn của Expensify, Zoho Expense, Adobe Scan, Google Camera; KPI lấy từ Android vitals, Nielsen và Doherty.
-- **Hạ tầng đo tái lập:** `PerfFlags` (6 cờ, gồm Chụp ảnh CŨ/MỚI), trace, bộ dữ liệu tất định theo hồ sơ người dùng, Macrobenchmark, test S8, hai script đo chụp/vị trí trên máy thật và biến thể "BillLocket Trước" để demo hai app.
-- **Dùng app nhiều năm vẫn nhanh:** trên máy thật, bản cũ chậm đi ×58 từ 1k lên 50k, bản mới gần như phẳng; ở 50k, mở lịch sử 4.981,05 → 33,81 ms (−99,3%), tìm từ không có 6.539,57 → 31,02 ms (−99,5%). Trên emulator: `page()` 5.120,86 → 8,47 ms; tìm kiếm xấu nhất 5.135,65 / 42,19 → 7,19 ms; widget dự phòng 4.133,20 → 0,58 ms; ở D1 tìm kiếm 77 → 17 ms, heap 47,2 → 22,4 MB. N7 (1,25–4,00 ms) và N4 được đo rồi kết luận không cần làm.
-- **Mở app và bấm Lưu:** lưu rồi tính lại ở 50k giảm 12.228,57 → 93,67 ms (−99,2%), đạt ≤ 100 ms ở cả 4 mức; bản cũ mắc đúng lỗi Cashew #1090. **R8 giảm TTFD lạnh 26%** (606 → 448 ms) và là câu trả lời cho câu hỏi về R8 ở Nhóm 3. Tối ưu dữ liệu không đổi khởi động trên máy thật (emulator D1 từng thấy 2.432 → 1.735 ms với ít lần đo hợp lệ); khởi tạo trì hoãn không khác biệt đo được; Baseline Profile không được ROM áp dụng.
-- **Tối ưu trải nghiệm chụp hóa đơn (đã gộp vào nhánh chính):** mở khóa nút chụp ở `onCaptureStarted` và xử lý ảnh nền rút `chụp→sẵn sàng` từ 1.300 xuống **455 ms (≈ −65%)**, bấm 5 lần cách 300 ms tăng từ **2/5 lên 3/5 tấm** (5/5 lượt); chuẩn hóa ảnh 16 MP giảm từ 364 xuống **250 ms (≈ −31%)**, đỉnh native heap từ +96 xuống **+76 MB (≈ −21%)**; sửa lỗi hộp thoại mất vị trí và thêm chip "Vị trí bật/tắt" giúp đạt **100%** ở điều kiện thường; vị trí theo phiên và gắn bù giải quyết tình huống vị trí đến muộn (**0/2 → 2/2 ảnh** gắn bù sau 25,6–27,7 s).
+- **Phương pháp & hạ tầng:** đặt đề tài trong bức tranh hiệu năng di động theo ngưỡng Android vitals, Nielsen và Doherty, đối chiếu app thực tế (Cashew, Simplifi, Expensify, Google Camera), xây dựng `PerfFlags` (6 cờ), bộ dữ liệu tất định, test S8/Macrobenchmark, hai script đo chụp/vị trí và bản demo hai app song song.
+- **Dùng app nhiều năm vẫn nhanh:** trên máy thật ở 50k giao dịch, mở lịch sử giảm **−99,3%** (4.981,05 → 33,81 ms), tìm từ không có giảm **−99,5%** (6.539,57 → 31,02 ms), widget giảm **−99,98%**, giữ gần như phẳng từ 1k đến 50k (Bảng 4.5); N7 và N4 được đo rồi bỏ có căn cứ.
+- **Mở app và bấm Lưu:** lưu rồi tính lại ở 50k giảm **−99,2%** (12.228,57 → 93,67 ms, đạt KPI ≤ 100 ms ở cả 4 mức, Bảng 4.6); **R8 giảm TTFD lạnh 26%** (606 → 448 ms, Bảng 4.7); khởi tạo trì hoãn và Baseline Profile trên ColorOS được ghi trung thực là không đổi đo được.
+- **Tối ưu trải nghiệm chụp hóa đơn (đã gộp):** mở nút ở `onCaptureStarted` giảm `chụp→sẵn sàng` **≈ −65%** (1.300 → 455 ms, bấm 5 lần tăng 2/5 → 3/5 tấm); chuẩn hóa 16 MP nền giảm **≈ −31%** thời gian (364 → 250 ms) và **≈ −21%** native heap (+96 → +76 MB); sửa lỗi hộp thoại + chip "Vị trí bật/tắt" đạt **100%** ở điều kiện thường và gắn bù vị trí đến muộn **0/2 → 2/2 ảnh** (Bảng 4.8).
 
 ### 5.2. Hướng phát triển
 
-1. Thử nghiệm `CAPTURE_MODE_ZERO_SHUTTER_LAG` (giảm tiếp phần ~455 ms của CameraX tới `onCaptureStarted` khi phần cứng hỗ trợ và tắt flash), `ResolutionSelector` (B1), cân nhắc `WorkManager` cho xử lý ảnh bền bỉ khi thoát app, và đo lại chụp hóa đơn trong ánh sáng thật với cỡ mẫu lớn hơn trên nhiều thiết bị.
-2. Đo lại Baseline Profile và Macrobenchmark trên máy cho phép biên dịch profile (ROM gốc Android).
-3. Bản đồ: `derivedStateOf` cho bậc zoom, vẽ marker ngoài luồng chính, gom cụm theo zoom, bản đồ nền offline; cần đếm số lần dựng lại trước.
-4. Quản lý dung lượng ảnh: thumbnail riêng, nén lại ảnh cũ, hạn mức và hiển thị dung lượng đã dùng; đo kích thước ảnh hóa đơn thật.
-5. Đưa test S8 và kiểm tra `EXPLAIN QUERY PLAN` vào CI để chặn hồi quy; đo thêm điện năng bằng `PowerMetric`.
+1. Thử `CAPTURE_MODE_ZERO_SHUTTER_LAG` (giảm tiếp ~455 ms của CameraX khi phần cứng hỗ trợ), `ResolutionSelector` (B1), cân nhắc `WorkManager` cho xử lý bền bỉ và đo chụp hóa đơn ngoài sáng trên nhiều máy.
+2. Đo lại Baseline Profile và Macrobenchmark trên thiết bị chạy Android gốc cho phép biên dịch profile.
+3. Tối ưu Bản đồ (`derivedStateOf` theo mức zoom, gom cụm marker, bản đồ nền offline) sau khi đo số lần dựng lại.
+4. Quản lý dung lượng ảnh (thumbnail riêng, nén ảnh cũ, đo kích thước ảnh hóa đơn thật) và đưa S8, kiểm tra EQP vào CI kèm `PowerMetric`.
 
 ### 5.3. Bài học áp dụng cho developer
 
-Áp dụng được cho mọi app Android dùng Room/SQLite:
-
-- [ ] **Bỏ `OFFSET`, dùng keyset** khi danh sách cuộn sâu hoặc bảng tăng theo thời gian; `PagingSource` mặc định của Room dùng `OFFSET`.
-- [ ] **Đọc `EXPLAIN QUERY PLAN` trước khi thêm index:** `SCAN` là quét bảng, `SEARCH ... USING INDEX` là đi qua B-Tree, `USE TEMP B-TREE` là sắp xếp lại. Chọn nhầm index thì dùng `+cột` hoặc `CROSS JOIN`.
-- [ ] **Dùng FTS khi tìm chuỗi trên bảng lớn**, nhất là từ khóa hiếm; với tiếng Việt, chuẩn hóa bỏ dấu cả khi ghi và khi tìm.
-- [ ] **Đặt `distinctUntilChanged()` ngay sau `Flow` của Room**, trước bước biến đổi tốn kém; Room phát lại theo bảng, không theo dòng.
-- [ ] **Đẩy tổng hợp xuống SQL** (`SUM`, `GROUP BY`) và chỉ chiếu cột cần dùng; cần một dòng thì `LIMIT 1` trên index.
-- [ ] **Đo theo quy mô dữ liệu trước khi kết luận**, theo hồ sơ người dùng thật, đo lặp, báo trung vị và %; kết quả âm cũng là kết quả.
-- [ ] **Tách chụp ảnh khỏi xử lý nặng và GPS:** mở khóa nút ở `onCaptureStarted`, chuẩn hóa nền có `Mutex` giới hạn song song, giải mã gần kích thước đích rồi mới xoay, gắn bù vị trí ở nền và phân biệt rõ sửa lỗi UX với tối ưu hiệu năng.
-- [ ] **Dùng ngưỡng công khai làm KPI** và đối chiếu với app cùng loại có số liệu công khai.
+- [ ] **Dùng keyset + `LIMIT` thay `OFFSET`** cho danh sách dài và kiểm chứng `ORDER BY` khớp index bằng `EXPLAIN QUERY PLAN` (dùng `+cột` hoặc `CROSS JOIN` khi SQLite chọn nhầm index).
+- [ ] **Dùng FTS4 chuẩn hóa không dấu** cả khi ghi lẫn khi tìm thay vì `LIKE '%x%'`; đẩy tổng hợp (`SUM`, `GROUP BY`) xuống SQL.
+- [ ] **Đặt `distinctUntilChanged()` sau `Flow` của Room** và thu hẹp truy vấn để tránh tính lại khi ghi vào bảng liên quan.
+- [ ] **Tách chụp ảnh khỏi xử lý nặng và GPS:** mở khóa nút ở `onCaptureStarted`, chuẩn hóa nền có `Mutex`, giải mã gần kích thước đích rồi mới xoay, gắn bù vị trí ở nền và phân biệt sửa lỗi UX với tối ưu.
+- [ ] **Đo lặp theo quy mô dữ liệu** bằng ngưỡng công khai, báo trung vị và % thay đổi; ghi nhận trung thực cả kết quả âm.
 
 ### 5.4. Lời kết
 
-Tối ưu hiệu năng là việc dựa trên bằng chứng: đo để tìm đúng điểm nghẽn, sửa có chọn lọc, kiểm chứng tính đúng rồi đo lại. Với BillLocket, chuyển việc lọc, tìm kiếm và tổng hợp từ Kotlin xuống đúng năng lực của SQLite, cùng kiểm soát luồng phản ứng, giúp app không chậm dần theo số năm dữ liệu. Hạ tầng đo và danh sách bài học trong báo cáo dùng lại được cho các app Android *offline-first* dùng Room và Compose.
+Tối ưu hiệu năng cần dựa trên bằng chứng: đo đúng điểm nghẽn, sửa có chọn lọc, kiểm chứng tính đúng rồi đo lại. Đưa lọc, tìm kiếm, tổng hợp xuống đúng năng lực SQLite, kiểm soát luồng phản ứng và tách chụp ảnh khỏi xử lý nặng giúp BillLocket giữ tốc độ ổn định qua nhiều năm dữ liệu và thao tác mượt khi chụp nhiều hóa đơn. Hạ tầng đo và bài học rút ra có thể áp dụng lại cho các ứng dụng Android *offline-first* dùng Room, Compose và CameraX.
 
 ---
 
