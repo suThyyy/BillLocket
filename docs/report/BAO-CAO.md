@@ -242,7 +242,7 @@ Một số phần đã tốt sẵn và là điểm đối chứng: Thống kê �
 | H7 | `observeMapPhotos()` | Khoảng ngày ±1 triệu năm, gọi lại `listAll()` mỗi lần phát | Bản đồ chậm, phát lại thừa |
 | H8 | Build, `MainApplication` | Chưa bật R8, chưa có Baseline Profile, I/O sao lưu trong `onCreate` | Khởi động lạnh chậm |
 | H9 | `save()` | Mỗi lần lưu, mọi `Flow` theo dõi bảng chạy lại; chưa đo theo $N$ | Mẫu lỗi Cashew #1090 |
-| H10 | `CaptureViewModel`, `AndroidMediaStore.normalize()` | Khóa nút chụp suốt lúc ghi file và giải mã nguyên ảnh 16 MP; chạm ra ngoài hộp thoại vị trí làm tắt vĩnh viễn và bỏ cuộc ngay khi vị trí đến trễ | Chụp→sẵn sàng ~1,28 s, đỉnh +96 MB, dễ mất vị trí |
+| H10 | `CaptureViewModel`, `AndroidMediaStore.normalize()` | Khóa nút chụp suốt lúc ghi file và giải mã nguyên ảnh 16 MP; chạm ra ngoài hộp thoại vị trí làm tắt vĩnh viễn và bỏ cuộc ngay khi vị trí đến trễ | Chụp→sẵn sàng ~1,3 s, đỉnh +96 MB, dễ mất vị trí |
 
 *Bảng 1.4. Các điểm nghẽn hiệu năng xác định trong mã nguồn*
 
@@ -297,7 +297,7 @@ Ngưỡng dùng làm KPI lấy từ nguồn công khai (Bảng 1.5).
 5. **Bằng chứng ở mức cơ sở dữ liệu:** `EXPLAIN QUERY PLAN` trước/sau và bộ đếm phát lại `Flow`.
 6. **Kết quả âm có đo:** bảng ảnh tính sẵn (N7) và gắn `@Immutable` hàng loạt (N4) được đo rồi kết luận không cần làm.
 7. **Đo độ trễ "bấm Lưu" theo $N$**, so trực tiếp với Cashew #1090.
-8. **Tối ưu trọn luồng chụp hóa đơn và đo trước/sau trên máy thật:** mở nút sớm giảm chụp→sẵn sàng 1.279 → 470 ms (−63%), chuẩn hóa 357 → 249 ms (−30%) và +96 → +76 MB (−21%), gắn bù vị trí đến muộn 0/2 → 2/2, đồng thời tách bạch lỗi hộp thoại đã sửa khỏi phần tối ưu.
+8. **Tối ưu trọn luồng chụp hóa đơn và đo trước/sau trên máy thật:** mở nút sớm giảm chụp→sẵn sàng 1.300 → 455 ms (−65%), chuẩn hóa 364 → 250 ms (−31%) và +96 → +76 MB (−21%), gắn bù vị trí đến muộn 0/2 → 2/2, đồng thời tách bạch lỗi hộp thoại đã sửa khỏi phần tối ưu.
 
 R8 là kỹ thuật chính của việc "Mở app" vì có cải thiện đo được trên máy thật. Khởi tạo trì hoãn và Baseline Profile không có cải thiện đo được trên máy đo, và báo cáo ghi rõ điều này.
 
@@ -578,7 +578,7 @@ Chụp hóa đơn là điểm khởi đầu của hầu hết giao dịch trong 
 
 #### 3.4.2. Pipeline chụp không chặn: mở khóa nút chụp ở `onCaptureStarted`
 
-- **Vấn đề:** Bản cũ giữ `isProcessing = true` từ lúc bấm chụp cho tới khi CameraX ghi xong tệp tạm **và** `AndroidMediaStore.normalize()` xử lý xong ảnh 16 MP. Nút chụp hiện vòng quay và bị khóa trung vị **1.279 ms** mỗi tấm — vượt mốc 1 s của Nielsen [23] và gấp hơn ba lần ngưỡng Doherty 400 ms [25], làm đứt nhịp khi chụp nhiều hóa đơn liên tiếp.
+- **Vấn đề:** Bản cũ giữ `isProcessing = true` từ lúc bấm chụp cho tới khi CameraX ghi xong tệp tạm **và** `AndroidMediaStore.normalize()` xử lý xong ảnh 16 MP. Nút chụp hiện vòng quay và bị khóa trung vị **1.300 ms** mỗi tấm — vượt mốc 1 s của Nielsen [23] và gấp hơn ba lần ngưỡng Doherty 400 ms [25], làm đứt nhịp khi chụp nhiều hóa đơn liên tiếp.
 - **Giải pháp:** Trong `CaptureExperience.kt`, lắng nghe `onCaptureStarted()` của CameraX (gọi ngay khi phần cứng chốt phơi sáng) để gửi `ShutterReleased`. `CaptureViewModel` mở khóa nút chụp ngay (`isProcessing = false`) và tăng `pendingImageCount`, hiển thị ô chờ có vòng tiến trình nhỏ trên dải ảnh nháp `LocketDraftStrip`. Việc ghi tệp và chuẩn hóa chạy nối tiếp ở nền qua `normalizeMutex` (chỉ một ảnh chuẩn hóa tại một thời điểm để tránh cộng dồn RAM). Khi người dùng bấm "Tiếp tục", `continueToEditor()` đợi `pendingImageCount == 0` rồi mới mở màn soạn giao dịch; nếu hủy nháp, mọi tác vụ nền bị hủy và tệp tạm được dọn sạch.
 
 *Đoạn mã 3.7: Mở khóa nút chụp sớm và chuẩn hóa tuần tự ở nền trong `CaptureViewModel.kt` (rút gọn)*
@@ -600,7 +600,7 @@ private fun normalizeInBackground(staged: StagedMedia, attach: Boolean) {
 
 - **Công cụ đo:** Script `tools/perf-capture-ux.ps1` trên RMX3370 (bản `benchmark`, ngày 01/12/2026): chạy 5 lượt cho mỗi chế độ CŨ/MỚI; mỗi lượt bấm nút chụp 5 lần cách nhau 300 ms qua `adb`, ghi `PerfStats` (`chụp→sẵn sàng`).
 - **Kỳ vọng:** Đưa thời gian khóa nút chụp xuống dưới 1 s và ghi nhận được nhiều ảnh hơn trong cùng nhịp bấm nhanh.
-- **Kết quả:** Độ trễ `chụp→sẵn sàng` giảm từ trung vị **1.279 ms** (1.220–1.346, n = 10) xuống **470 ms** (444–494, n = 15), giảm **≈ 63%**, đạt KPI ≤ 1 s. Khi bấm 5 lần cách 300 ms, chế độ CŨ chỉ lưu **2/5 tấm**, chế độ MỚI lưu **3/5 tấm** (giống nhau ở cả 5/5 lượt). Phần còn lại **~470 ms** là thời gian CameraX chuẩn bị tới `onCaptureStarted` (lấy nét, đo sáng); nhóm chưa thử `CAPTURE_MODE_ZERO_SHUTTER_LAG` [26] và ghi nhận là hướng tiếp theo.
+- **Kết quả:** Độ trễ `chụp→sẵn sàng` giảm từ trung vị **1.300 ms** (1.225–1.338, n = 10) xuống **455 ms** (434–492, n = 15), giảm **≈ 65%**, đạt KPI ≤ 1 s. Khi bấm 5 lần cách 300 ms, chế độ CŨ chỉ lưu **2/5 tấm**, chế độ MỚI lưu **3/5 tấm** (giống nhau ở cả 5/5 lượt). Phần còn lại **~455 ms** là thời gian CameraX chuẩn bị tới `onCaptureStarted` (lấy nét, đo sáng); nhóm chưa thử `CAPTURE_MODE_ZERO_SHUTTER_LAG` [26] và ghi nhận là hướng tiếp theo.
 
 #### 3.4.3. Chuẩn hóa ảnh 16 MP: giải mã gần kích thước đích và xoay sau thu nhỏ (B2 + B3)
 
@@ -608,7 +608,7 @@ private fun normalizeInBackground(staged: StagedMedia, attach: Boolean) {
 - **Giải pháp:** Đã gộp bản sửa B2 + B3 từ `perf/tt-capture` vào nhánh chính (bật theo `PerfFlags.captureOptimized`): trên Android 9+ (API 28+) dùng `ImageDecoder.setTargetSize` [35] giải mã thẳng về kích thước mục tiêu (giữ dự phòng `BitmapFactory` + `DecodeSizing` cho API 26–27), và chỉ xoay EXIF sau khi ảnh đã thu nhỏ. Chạy trong nền sau `normalizeMutex` nên không khóa nút chụp và không cộng dồn bộ nhớ giữa nhiều tấm.
 - **Công cụ đo:** `PerfMemory.measureNative("capture.normalize")` (lấy mẫu mỗi 5 ms) ghi vào `capture-ux-old.csv` và `capture-ux-new.csv` trong cùng 5 lượt đo trên RMX3370.
 - **Kỳ vọng:** Giảm cả thời gian chuẩn hóa nền lẫn đỉnh native heap so với giải mã nguyên kích thước.
-- **Kết quả:** Thời gian chuẩn hóa giảm từ trung vị **357 ms** (330–386) xuống **249 ms** (231–280), **≈ −30%**; đỉnh native heap giảm từ **+96 MB** xuống **+76 MB** (67–77), **≈ −21%**. Mức giảm bộ nhớ thực đo thấp hơn tính lý thuyết từ (2.7) vì phép đo bao gồm cả các vùng đệm native khác trong quá trình giải mã và nén JPEG.
+- **Kết quả:** Thời gian chuẩn hóa giảm từ trung vị **364 ms** (339–404) xuống **250 ms** (219–278), **≈ −31%**; đỉnh native heap giảm từ **+96 MB** xuống **+76 MB** (76–81), **≈ −21%**. Mức giảm bộ nhớ thực đo thấp hơn tính lý thuyết từ (2.7) vì phép đo bao gồm cả các vùng đệm native khác trong quá trình giải mã và nén JPEG.
 
 #### 3.4.4. Gắn vị trí theo phiên chụp, thử lại và gắn bù khi vị trí đến muộn
 
@@ -634,7 +634,7 @@ private fun normalizeInBackground(staged: StagedMedia, attach: Boolean) {
 | Mở app, bấm Lưu | Đo độ trễ lưu | Chưa biết độ trễ theo $N$ | `save.create`, `save.createAndRefresh` | Đã đo trên máy thật: −99,2% ở 50k |
 | Mở app, bấm Lưu | Baseline Profile | JIT ở lần chạy đầu | Generator hành trình nóng | Đã sinh; ROM máy đo không áp dụng |
 | Chụp hóa đơn | Sửa lỗi hộp thoại vị trí | Chạm ra ngoài tắt vĩnh viễn, không chỗ bật lại | Tách `DismissLocationConsent`, thêm chip "Vị trí bật/tắt" | Hoàn thành (sửa lỗi; 100% ở đk thường) |
-| Chụp hóa đơn | Pipeline không chặn + chuẩn hóa B2+B3 | Khóa nút ~1,28 s; giải mã nguyên 16 MP (+96 MB) | Mở nút ở `onCaptureStarted`, `normalizeMutex`, `ImageDecoder.setTargetSize` + xoay sau | Hoàn thành, đã gộp (−63% chờ, −30% chuẩn hóa, −21% RAM) |
+| Chụp hóa đơn | Pipeline không chặn + chuẩn hóa B2+B3 | Khóa nút ~1,3 s; giải mã nguyên 16 MP (+96 MB) | Mở nút ở `onCaptureStarted`, `normalizeMutex`, `ImageDecoder.setTargetSize` + xoay sau | Hoàn thành, đã gộp (−65% chờ, −31% chuẩn hóa, −21% RAM) |
 | Chụp hóa đơn | Vị trí theo phiên và gắn bù | Tín hiệu đến trễ thì bỏ cuộc ngay | Giữ vị trí phiên 5 phút, thử lại 8×3 s, gắn bù ảnh chờ | Hoàn thành, đã gộp (vị trí trễ 0/2 → 2/2) |
 
 *Bảng 3.2. Tổng hợp các kỹ thuật tối ưu trên BillLocket*
@@ -799,16 +799,16 @@ Phép đo chạy ngày 01/12/2026 trên cùng máy RMX3370 (Android 13, ColorOS,
 
 | Chỉ số (RMX3370, bản `benchmark`, ảnh 16 MP) | Chế độ CŨ | Chế độ MỚI | Thay đổi |
 | --- | --- | --- | --- |
-| Chụp→sẵn sàng (mở lại nút chụp), trung vị (min–max) | 1.279 ms (1.220–1.346; n = 10) | **470 ms** (444–494; n = 15) | **≈ −63%** (đạt KPI ≤ 1 s) |
+| Chụp→sẵn sàng (mở lại nút chụp), trung vị (min–max) | 1.300 ms (1.225–1.338; n = 10) | **455 ms** (434–492; n = 15) | **≈ −65%** (đạt KPI ≤ 1 s) |
 | Số ảnh chụp được khi bấm 5 lần cách 300 ms | 2/5 tấm (5/5 lượt) | **3/5 tấm** (5/5 lượt) | +1 tấm/lượt |
-| Thời gian chuẩn hóa ảnh 16 MP (chạy nền ở MỚI) | 357 ms (330–386) | **249 ms** (231–280) | **≈ −30%** |
-| Đỉnh native heap tăng thêm khi chuẩn hóa | +96 MB | **+76 MB** (67–77) | **≈ −21%** |
+| Thời gian chuẩn hóa ảnh 16 MP (chạy nền ở MỚI) | 364 ms (339–404) | **250 ms** (219–278) | **≈ −31%** |
+| Đỉnh native heap tăng thêm khi chuẩn hóa | +96 MB | **+76 MB** (76–81) | **≈ −21%** |
 | Gắn vị trí điều kiện thường (trong nhà, Wi-Fi, sau sửa lỗi) | 100% (10/10 ảnh) | 100% (15/15 ảnh) | Đều đạt nhờ sửa lỗi hộp thoại |
 | Vị trí đến muộn (tắt vị trí, chụp 2 tấm, 8 s sau bật lại) | 0/2 ảnh (bỏ cuộc ngay) | **2/2 ảnh** gắn bù sau 25,6–27,7 s | Tự gắn bù (≈ 15 s sau khi bật lại) |
 
 *Bảng 4.8. Tối ưu trải nghiệm người dùng khi chụp hóa đơn trước và sau trên thiết bị thật (RMX3370)*
 
-Khoảng min–max của độ trễ `chụp→sẵn sàng` giữa CŨ (1.220–1.346 ms) và MỚI (444–494 ms) hoàn toàn tách biệt, khẳng định hiệu quả rõ ràng của việc mở khóa nút ở `onCaptureStarted` và đẩy ghi file cùng chuẩn hóa ra nền. Phần còn lại **~470 ms** là thời gian CameraX chuẩn bị phần cứng tới `onCaptureStarted` (lấy nét tự động và đo sáng trong điều kiện ảnh tối); nhóm chưa thử `CAPTURE_MODE_ZERO_SHUTTER_LAG` [26]. Tách biệt với tối ưu tốc độ, việc sửa lỗi chạm ra ngoài hộp thoại hỏi vị trí và thêm chip "Vị trí bật/tắt" giúp cả hai chế độ đạt 100% ở điều kiện thường, còn cơ chế vị trí theo phiên và gắn bù giải quyết tình huống vị trí đến muộn (0/2 → 2/2).
+Khoảng min–max của độ trễ `chụp→sẵn sàng` giữa CŨ (1.225–1.338 ms) và MỚI (434–492 ms) hoàn toàn tách biệt, khẳng định hiệu quả rõ ràng của việc mở khóa nút ở `onCaptureStarted` và đẩy ghi file cùng chuẩn hóa ra nền. Phần còn lại **~455 ms** là thời gian CameraX chuẩn bị phần cứng tới `onCaptureStarted` (lấy nét tự động và đo sáng trong điều kiện ảnh tối); nhóm chưa thử `CAPTURE_MODE_ZERO_SHUTTER_LAG` [26]. Tách biệt với tối ưu tốc độ, việc sửa lỗi chạm ra ngoài hộp thoại hỏi vị trí và thêm chip "Vị trí bật/tắt" giúp cả hai chế độ đạt 100% ở điều kiện thường, còn cơ chế vị trí theo phiên và gắn bù giải quyết tình huống vị trí đến muộn (0/2 → 2/2).
 
 ### 4.6. Đối chiếu với 6 kỹ thuật của Nhóm 2
 
@@ -816,7 +816,7 @@ Khoảng min–max của độ trễ `chụp→sẵn sàng` giữa CŨ (1.220–
 | --- | --- | --- |
 | Làm phẳng layout, windowing FlatList | `LazyColumn` có sẵn windowing; mọi danh sách có `key` | Frame P90 chỉ đo trên emulator (máy thật không chạy được Macrobenchmark) |
 | Giảm GPU overdraw | Debug GPU Overdraw trên Home, Lịch | Chưa đo; ngoài phạm vi |
-| Image pipeline (resize qua CDN) | Pipeline chụp không chặn + chuẩn hóa ảnh 16 MP ngay trên máy (B2+B3) | Đã gộp và đo trên máy thật: −63% chờ nút, −30% chuẩn hóa, −21% bộ nhớ (mục 3.4) |
+| Image pipeline (resize qua CDN) | Pipeline chụp không chặn + chuẩn hóa ảnh 16 MP ngay trên máy (B2+B3) | Đã gộp và đo trên máy thật: −65% chờ nút, −31% chuẩn hóa, −21% bộ nhớ (mục 3.4) |
 | `React.memo`, tách Context | Strong Skipping, `remember`, tham số hẹp; lọc phát lại `Flow` | Đã làm (mục 3.2.5–3.2.6) |
 | Cache và prefetch ảnh | Coil cache RAM 25% + đĩa 512 MB | Có sẵn |
 | Debounce tìm kiếm | Debounce 250 ms kèm FTS4 + Paging | Có sẵn và mở rộng |
@@ -848,11 +848,11 @@ Mọi kỹ thuật dùng API chính thức của AndroidX, Kotlin và SQLite chu
 - **Hạ tầng đo tái lập:** `PerfFlags` (6 cờ, gồm Chụp ảnh CŨ/MỚI), trace, bộ dữ liệu tất định theo hồ sơ người dùng, Macrobenchmark, test S8, hai script đo chụp/vị trí trên máy thật và biến thể "BillLocket Trước" để demo hai app.
 - **Dùng app nhiều năm vẫn nhanh:** trên máy thật, bản cũ chậm đi ×58 từ 1k lên 50k, bản mới gần như phẳng; ở 50k, mở lịch sử 4.981,05 → 33,81 ms (−99,3%), tìm từ không có 6.539,57 → 31,02 ms (−99,5%). Trên emulator: `page()` 5.120,86 → 8,47 ms; tìm kiếm xấu nhất 5.135,65 / 42,19 → 7,19 ms; widget dự phòng 4.133,20 → 0,58 ms; ở D1 tìm kiếm 77 → 17 ms, heap 47,2 → 22,4 MB. N7 (1,25–4,00 ms) và N4 được đo rồi kết luận không cần làm.
 - **Mở app và bấm Lưu:** lưu rồi tính lại ở 50k giảm 12.228,57 → 93,67 ms (−99,2%), đạt ≤ 100 ms ở cả 4 mức; bản cũ mắc đúng lỗi Cashew #1090. **R8 giảm TTFD lạnh 26%** (606 → 448 ms) và là câu trả lời cho câu hỏi về R8 ở Nhóm 3. Tối ưu dữ liệu không đổi khởi động trên máy thật (emulator D1 từng thấy 2.432 → 1.735 ms với ít lần đo hợp lệ); khởi tạo trì hoãn không khác biệt đo được; Baseline Profile không được ROM áp dụng.
-- **Tối ưu trải nghiệm chụp hóa đơn (đã gộp vào nhánh chính):** mở khóa nút chụp ở `onCaptureStarted` và xử lý ảnh nền rút `chụp→sẵn sàng` từ 1.279 xuống **470 ms (≈ −63%)**, bấm 5 lần cách 300 ms tăng từ **2/5 lên 3/5 tấm** (5/5 lượt); chuẩn hóa ảnh 16 MP giảm từ 357 xuống **249 ms (≈ −30%)**, đỉnh native heap từ +96 xuống **+76 MB (≈ −21%)**; sửa lỗi hộp thoại mất vị trí và thêm chip "Vị trí bật/tắt" giúp đạt **100%** ở điều kiện thường; vị trí theo phiên và gắn bù giải quyết tình huống vị trí đến muộn (**0/2 → 2/2 ảnh** gắn bù sau 25,6–27,7 s).
+- **Tối ưu trải nghiệm chụp hóa đơn (đã gộp vào nhánh chính):** mở khóa nút chụp ở `onCaptureStarted` và xử lý ảnh nền rút `chụp→sẵn sàng` từ 1.300 xuống **455 ms (≈ −65%)**, bấm 5 lần cách 300 ms tăng từ **2/5 lên 3/5 tấm** (5/5 lượt); chuẩn hóa ảnh 16 MP giảm từ 364 xuống **250 ms (≈ −31%)**, đỉnh native heap từ +96 xuống **+76 MB (≈ −21%)**; sửa lỗi hộp thoại mất vị trí và thêm chip "Vị trí bật/tắt" giúp đạt **100%** ở điều kiện thường; vị trí theo phiên và gắn bù giải quyết tình huống vị trí đến muộn (**0/2 → 2/2 ảnh** gắn bù sau 25,6–27,7 s).
 
 ### 5.2. Hướng phát triển
 
-1. Thử nghiệm `CAPTURE_MODE_ZERO_SHUTTER_LAG` (giảm tiếp phần ~470 ms của CameraX tới `onCaptureStarted` khi phần cứng hỗ trợ và tắt flash), `ResolutionSelector` (B1), cân nhắc `WorkManager` cho xử lý ảnh bền bỉ khi thoát app, và đo lại chụp hóa đơn trong ánh sáng thật với cỡ mẫu lớn hơn trên nhiều thiết bị.
+1. Thử nghiệm `CAPTURE_MODE_ZERO_SHUTTER_LAG` (giảm tiếp phần ~455 ms của CameraX tới `onCaptureStarted` khi phần cứng hỗ trợ và tắt flash), `ResolutionSelector` (B1), cân nhắc `WorkManager` cho xử lý ảnh bền bỉ khi thoát app, và đo lại chụp hóa đơn trong ánh sáng thật với cỡ mẫu lớn hơn trên nhiều thiết bị.
 2. Đo lại Baseline Profile và Macrobenchmark trên máy cho phép biên dịch profile (ROM gốc Android).
 3. Bản đồ: `derivedStateOf` cho bậc zoom, vẽ marker ngoài luồng chính, gom cụm theo zoom, bản đồ nền offline; cần đếm số lần dựng lại trước.
 4. Quản lý dung lượng ảnh: thumbnail riêng, nén lại ảnh cũ, hạn mức và hiển thị dung lượng đã dùng; đo kích thước ảnh hóa đơn thật.

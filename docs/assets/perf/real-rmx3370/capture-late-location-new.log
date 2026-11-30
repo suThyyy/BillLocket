@@ -1,10 +1,6 @@
 ﻿--------- beginning of main
-12-01 01:42:00.881 28540 28540 I PerfStats: chụp→sẵn sàng mode=MỚI ms=427 rows=1
-12-01 01:42:01.525 28540 28540 I PerfStats: capture.normalize mode=native +68 MB ms=262 rows=68
-12-01 01:42:02.994 28540 28540 I PerfStats: chụp→sẵn sàng mode=MỚI ms=441 rows=1
-12-01 01:42:03.617 28540 28540 I PerfStats: capture.normalize mode=native +76 MB ms=244 rows=76
-12-01 01:42:28.615 28540 28540 I PerfStats: vị trí: đã gắn mode=MỚI ms=27734 rows=1
-12-01 01:42:28.634 28540 28540 I PerfStats: vị trí: đã gắn mode=MỚI ms=25640 rows=1
+12-01 02:12:53.667  6592  6592 I PerfStats: vị trí: đã gắn mode=MỚI ms=27750 rows=1
+12-01 02:12:53.674  6592  6592 I PerfStats: vị trí: đã gắn mode=MỚI ms=25694 rows=1
 --- nhãn trên ảnh ---
 Đã thêm vị trí
 Đã thêm vị trí

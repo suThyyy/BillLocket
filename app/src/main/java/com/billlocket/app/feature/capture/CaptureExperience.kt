@@ -121,7 +121,11 @@ fun CaptureScreen(
         viewModel.onAction(CaptureAction.PermissionChanged(granted, permanentlyDenied))
     }
     val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        viewModel.onAction(CaptureAction.LocationPermissionChanged(result.values.any { it }))
+        val granted = result.values.any { it }
+        val activity = context as? Activity
+        val permanentlyDenied = !granted && activity != null &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.ACCESS_FINE_LOCATION)
+        viewModel.onAction(CaptureAction.LocationPermissionChanged(granted, permanentlyDenied))
     }
     val pickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
         viewModel.onAction(CaptureAction.ImagesPicked(uris.map { it.toString() }))
@@ -194,7 +198,7 @@ fun CaptureScreen(
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             CaptureTopBar(
-                imageCount = state.images.size,
+                imageCount = state.images.size + state.pendingImageCount,
                 autoLocationEnabled = state.autoLocationEnabled,
                 onBack = { viewModel.onAction(CaptureAction.Back) },
                 onToggleLocation = { viewModel.onAction(CaptureAction.ToggleAutomaticLocation) },
@@ -242,6 +246,7 @@ fun CaptureScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
                             .padding(horizontal = 18.dp)
+                            .clickable { viewModel.onAction(CaptureAction.DismissLocationNotice) }
                             .semantics(mergeDescendants = true) {},
                     ) {
                         Icon(
@@ -494,7 +499,8 @@ private fun CaptureBottomControls(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        val canAddImages = state.images.size < MAX_CAPTURE_IMAGES
+        val totalImages = state.images.size + state.pendingImageCount
+        val canAddImages = totalImages < MAX_CAPTURE_IMAGES
         val canCapture = state.permission == CameraPermissionState.GRANTED && state.cameraAvailable && canAddImages
         Box(
             Modifier
@@ -532,7 +538,7 @@ private fun CaptureBottomControls(
             }
         }
 
-        if (state.images.isEmpty()) {
+        if (totalImages == 0) {
             TextButton(
                 onClick = onContinue,
                 enabled = !state.isProcessing,
@@ -546,7 +552,7 @@ private fun CaptureBottomControls(
         } else {
             Button(
                 onClick = onContinue,
-                enabled = !state.isProcessing,
+                enabled = !state.isProcessing && !state.isContinuing,
                 shape = RoundedCornerShape(22.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 modifier = Modifier.height(44.dp),
@@ -557,7 +563,7 @@ private fun CaptureBottomControls(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        stringResource(R.string.capture_continue_count, state.images.size),
+                        stringResource(R.string.capture_continue_count, totalImages),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF1E1400),

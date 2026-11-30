@@ -773,7 +773,7 @@ demo = [
     ("3", "Ghi thêm ly cà phê (0:45)",
      "Vấn đề: một lần ghi làm mọi màn hình tính lại · Công cụ: Perf sau lưu + slide 8 · Kỳ vọng: Sau mượt, đạt ≤ 100 ms"),
     ("4", "Chụp liền 3 hóa đơn & vị trí (1:30)",
-     "Vấn đề: khóa nút ~1,28 s, mất vị trí khi trễ · Công cụ: công tắc Chụp ảnh CŨ/MỚI, toast, Cài đặt nhanh · Kỳ vọng: ~470 ms, chip bật/tắt, gắn bù"),
+     "Vấn đề: khóa nút ~1,3 s, mất vị trí khi trễ · Công cụ: công tắc Chụp ảnh CŨ/MỚI, toast, Cài đặt nhanh · Kỳ vọng: ~455 ms, chip bật/tắt, gắn bù"),
     ("5", "Vì sao nhanh: `EXPLAIN QUERY PLAN` (0:30)",
      "Vấn đề: cần bằng chứng, không chỉ cảm giác · Công cụ: `QueryPlanTest` · Kỳ vọng: hết `TEMP B-TREE`, đi theo index"),
 ]

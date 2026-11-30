@@ -89,14 +89,14 @@ Tổng **4:30** cho 5 đoạn chính (≤ 5 phút), hoặc **5:30** nếu thêm 
 
 ### Đoạn 4 (1:30): "Chụp liền 3 hóa đơn ở quầy thu ngân"
 
-- **Câu mở:** "Vấn đề: khi chụp nhiều hóa đơn liên tiếp, bản cũ khóa nút chụp suốt lúc ghi file và chuẩn hóa ảnh 16 MP (~1,28 s/tấm), đồng thời bỏ cuộc ngay khi vị trí đến trễ. Công cụ: công tắc 'Chụp ảnh: CŨ/MỚI' trong màn Perf, toast `chụp→sẵn sàng (CŨ/MỚI): … ms` và Cài đặt nhanh. Kỳ vọng: bản MỚI mở khóa nút chụp ngay ở `onCaptureStarted` (~470 ms), xử lý ảnh chạy nền, có chip 'Vị trí bật/tắt' và tự gắn bù vị trí khi bật lại."
+- **Câu mở:** "Vấn đề: khi chụp nhiều hóa đơn liên tiếp, bản cũ khóa nút chụp suốt lúc ghi file và chuẩn hóa ảnh 16 MP (~1,3 s/tấm), đồng thời bỏ cuộc ngay khi vị trí đến trễ. Công cụ: công tắc 'Chụp ảnh: CŨ/MỚI' trong màn Perf, toast `chụp→sẵn sàng (CŨ/MỚI): … ms` và Cài đặt nhanh. Kỳ vọng: bản MỚI mở khóa nút chụp ngay ở `onCaptureStarted` (~455 ms), xử lý ảnh chạy nền, có chip 'Vị trí bật/tắt' và tự gắn bù vị trí khi bật lại."
 - **Chuẩn bị nhanh:** dùng **BillLocket Trước** (mặc định Chụp ảnh = CŨ trong "Perf (Trước)") và **BillLocket** (mặc định MỚI trong "BillLocket Perf"), hoặc gạt công tắc **"Chụp ảnh: CŨ/MỚI"** ngay trong "BillLocket Perf" trên cùng một APK.
 - **Phần 4A — Chụp liền 3 hóa đơn (0:50):**
   1. **Chế độ CŨ:** mở màn chụp, bấm chụp liên tiếp **3 tờ hóa đơn** trên bàn nhanh nhất có thể.
      - Thấy: nút chụp hiện vòng quay và bị khóa hơn 1 giây sau mỗi tấm; đọc toast `chụp→sẵn sàng (CŨ): … ms`.
   2. **Chế độ MỚI:** mở màn chụp (hoặc gạt công tắc sang MỚI), bấm chụp liền đúng **3 tờ hóa đơn** đó.
      - Thấy: nút chụp mở lại gần như ngay sau khi chụp (`onCaptureStarted`), dải ảnh bên dưới hiện **ô chờ đang xử lý nền** rồi điền ảnh dần; bấm "Tiếp tục" chỉ đợi nếu ảnh cuối chưa xử lý xong. Đọc toast `chụp→sẵn sàng (MỚI): … ms`.
-  - **Số máy thật tham chiếu** (RMX3370, bản `benchmark`, ngày 01/12/2026): `chụp→sẵn sàng` trung vị CŨ **1.279 ms** (1.220–1.346, n = 10) → MỚI **470 ms** (444–494, n = 15, **≈ −63%**); bấm 5 lần cách 300 ms: CŨ lưu **2/5 tấm**, MỚI **3/5 tấm** (5/5 lượt). Chuẩn hóa 16 MP (chạy nền ở MỚI): **357 → 249 ms (≈ −30%)**, đỉnh native heap **+96 → +76 MB (≈ −21%)**. Phần còn lại ~470 ms là thời gian CameraX lấy nét/đo sáng tới `onCaptureStarted`.
+  - **Số máy thật tham chiếu** (RMX3370, bản `benchmark`, ngày 01/12/2026): `chụp→sẵn sàng` trung vị CŨ **1.300 ms** (1.225–1.338, n = 10) → MỚI **455 ms** (434–492, n = 15, **≈ −65%**); bấm 5 lần cách 300 ms: CŨ lưu **2/5 tấm**, MỚI **3/5 tấm** (5/5 lượt). Chuẩn hóa 16 MP (chạy nền ở MỚI): **364 → 250 ms (≈ −31%)**, đỉnh native heap **+96 → +76 MB (≈ −21%)**. Phần còn lại ~455 ms là thời gian CameraX lấy nét/đo sáng tới `onCaptureStarted`.
 - **Phần 4B — Chip "Vị trí bật/tắt" và vị trí đến muộn (0:40 — rút gọn phần tắt/bật nếu thiếu giờ):**
   1. **Chip "Vị trí bật/tắt":** chỉ vào chip trên thanh đỉnh màn chụp, chạm để tắt rồi chạm lại để bật. Giải thích ngắn: trước đây chạm ra ngoài hộp thoại hỏi vị trí (hoặc chọn "Không, vẫn chụp") lưu TẮT vĩnh viễn và không có chỗ bật lại; sau khi sửa, ở điều kiện bình thường (trong nhà, có Wi-Fi) cả CŨ và MỚI đều gắn vị trí **100%**.
   2. **Vị trí đến muộn:** kéo **Cài đặt nhanh** tắt Vị trí → ở chế độ MỚI chụp 2 hóa đơn (nhãn ảnh đang chờ vị trí) → kéo Cài đặt nhanh bật lại Vị trí → chờ vài giây thấy ảnh tự đổi thành *"Đã thêm vị trí"* mà không phải chụp lại.
@@ -152,7 +152,7 @@ Danh sách tự kiểm (mỗi người đánh dấu):
 ## 5. Điểm chưa chắc
 
 - Số S8 máy thật là **bản debug, DB trong bộ nhớ**, chỉ so tương đối. Macrobenchmark không chạy được trên ColorOS (`OplusHansManager` đóng băng tiến trình đo), nên khung hình, heap và `perf.page` trên máy thật **không có số**; khởi động lạnh chỉ đo bằng `am start -W`.
-- Số đo chụp hóa đơn lấy từ RMX3370 với tap qua `adb`, máy úp xuống bàn (ảnh tối), một máy và cỡ mẫu nhỏ (`n = 10` CŨ, `n = 15` MỚI; `n = 2` vị trí đến muộn); không đo được frame/jank trên ColorOS. Khi demo dưới ánh sáng phòng học, thời gian lấy nét/đo sáng (~470 ms) và thời gian định vị lại (đoạn 4B) có thể khác nhẹ so với số đo lúc máy úp bàn; hãy đọc đúng số thật hiện trên toast.
+- Số đo chụp hóa đơn lấy từ RMX3370 với tap qua `adb`, máy úp xuống bàn (ảnh tối), một máy và cỡ mẫu nhỏ (`n = 10` CŨ, `n = 15` MỚI; `n = 2` vị trí đến muộn); không đo được frame/jank trên ColorOS. Khi demo dưới ánh sáng phòng học, thời gian lấy nét/đo sáng (~455 ms) và thời gian định vị lại (đoạn 4B) có thể khác nhẹ so với số đo lúc máy úp bàn; hãy đọc đúng số thật hiện trên toast.
 - Chưa có ô số trên màn hình cho số lần phát lại `Flow` và cho tổng thời gian lưu (kế hoạch từng đề xuất, hiện app chỉ hiện `page`, `search`, `chụp→sẵn sàng`, `capture.normalize` và `vị trí` qua toast và màn Perf). Đoạn 3 vì thế dựa vào cảm nhận và số ở slide 8.
 - Trước buổi báo cáo, chạy thử đoạn 1 để xác nhận bản Trước **không** hiện "Tiền điện" khi gõ `tien dien`, đúng như mô tả ở slide 7, và chạy thử đoạn 4B trong phòng có Wi-Fi.
 - Thời gian nạp 20.000 giao dịch lần đầu chưa được đo trong tài liệu này, hãy bấm giờ khi tập dượt.

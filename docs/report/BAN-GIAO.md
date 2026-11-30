@@ -81,15 +81,16 @@ Khởi động lạnh ở 20k giao dịch, đo bằng `am start -W` và log "Ful
 
 | Chỉ số | Chế độ CŨ | Chế độ MỚI | Thay đổi |
 |---|---|---|---|
-| Chụp→sẵn sàng (mở lại nút chụp), trung vị (min–max) | 1.279 ms (1.220–1.346, n = 10) | **470 ms** (444–494, n = 15) | **≈ −63%** |
+| Chụp→sẵn sàng (mở lại nút chụp), trung vị (min–max) | 1.300 ms (1.225–1.338, n = 10) | **455 ms** (434–492, n = 15) | **≈ −65%** |
 | Bấm 5 lần cách 300 ms | 2/5 tấm (5/5 lượt) | **3/5 tấm** (5/5 lượt) | +1 tấm/lượt |
-| Chuẩn hóa ảnh 16 MP (chạy nền ở MỚI) | 357 ms (330–386) | **249 ms** (231–280) | **≈ −30%** |
-| Bộ nhớ native đỉnh tăng thêm | +96 MB | **+76 MB** (67–77) | **≈ −21%** |
+| Chuẩn hóa ảnh 16 MP (chạy nền ở MỚI) | 364 ms (339–404) | **250 ms** (219–278) | **≈ −31%** |
+| Bộ nhớ native đỉnh tăng thêm | +96 MB | **+76 MB** (76–81) | **≈ −21%** |
 | Vị trí đến muộn (tắt vị trí, chụp 2 tấm, 8 s sau bật lại) | 0/2 ảnh (bỏ cuộc ngay) | **2/2 ảnh** gắn bù sau 25,6–27,7 s | Tự gắn bù (≈ 15 s sau bật lại) |
 
 - **Tách lỗi thật khỏi tối ưu:** chạm ra ngoài hộp thoại hỏi vị trí (hoặc chọn "Không, vẫn chụp") trước đây lưu TẮT vĩnh viễn và màn chụp không có chỗ bật lại → mọi ảnh "Chưa có vị trí". Đã sửa (`DismissLocationConsent` + chip **"Vị trí bật/tắt"** trên màn chụp). Sau sửa, ở điều kiện thường (trong nhà, Wi-Fi), cả CŨ và MỚI gắn vị trí **100%**.
 - **Chế độ MỚI:** mở khóa nút chụp ở `onCaptureStarted`, ghi file và chuẩn hóa ảnh chạy nền tuần tự qua `normalizeMutex` (ô chờ trên dải ảnh), nút "Tiếp tục" đợi xử lý xong; gộp B2+B3 (`ImageDecoder.setTargetSize` + xoay sau thu nhỏ); giữ vị trí phiên 5 phút, thử lại nền 8×3 s và gắn bù cho ảnh chờ.
-- Phần còn lại **~470 ms** là thời gian CameraX tới `onCaptureStarted` (lấy nét/đo sáng); chưa thử `CAPTURE_MODE_ZERO_SHUTTER_LAG` (hướng phát triển).
+- Phần còn lại **~455 ms** là thời gian CameraX tới `onCaptureStarted` (lấy nét/đo sáng); chưa thử `CAPTURE_MODE_ZERO_SHUTTER_LAG` (hướng phát triển).
+- **Review chéo code chụp ảnh:** [review/REVIEW-capture-ux.md](review/REVIEW-capture-ux.md) (agent Antigravity) nêu 10 lỗi biên (tắt vị trí khi đang lấy, vượt 10 ảnh khi chọn ảnh lúc đang xử lý, bấm "Tiếp tục" hai lần, hủy khi ảnh đang chụp, ghi đè bản nháp…). Đã sửa cả 10, thêm test hồi quy trong `CaptureOptimizedFlowTest`, rồi đo lại: các số ở bảng trên là số của bản đã sửa.
 
 ### 2.4. Kết quả emulator (đo trước đó)
 
@@ -232,7 +233,7 @@ adb shell am start -W -n com.billlocket.app/.perf.PerfSeedActivity --ei count 20
 6. Máy đo là máy tầm cao (Snapdragon 870), không phải máy yếu.
 7. 50k giao dịch là **giới hạn trên** (~15 năm ghi kỹ), không phải người dùng điển hình.
 8. Bản đồ: có nghi vấn dựng lại giao diện mỗi khung hình khi kéo (`MapFeature.kt:408`), nhưng chưa đo. Bản đồ nền cần mạng.
-9. Phép đo chụp hóa đơn: bấm qua `adb`, máy úp mặt xuống bàn (ảnh tối nên lấy nét/đo sáng lâu hơn), chỉ 1 máy (RMX3370), cỡ mẫu nhỏ (`n = 10/15`, vị trí đến muộn `n = 2`), không đo được frame/jank vì Macrobenchmark không chạy trên ColorOS. Phần còn lại ~470 ms là thời gian CameraX tới `onCaptureStarted`; chưa thử `CAPTURE_MODE_ZERO_SHUTTER_LAG`.
+9. Phép đo chụp hóa đơn: bấm qua `adb`, máy úp mặt xuống bàn (ảnh tối nên lấy nét/đo sáng lâu hơn), chỉ 1 máy (RMX3370), cỡ mẫu nhỏ (`n = 10/15`, vị trí đến muộn `n = 2`), không đo được frame/jank vì Macrobenchmark không chạy trên ColorOS. Phần còn lại ~455 ms là thời gian CameraX tới `onCaptureStarted`; chưa thử `CAPTURE_MODE_ZERO_SHUTTER_LAG`.
 
 ## 7. Việc còn lại trước thứ 6
 

@@ -30,6 +30,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,6 +67,7 @@ data class CaptureState(
     val images: List<DraftImage> = emptyList(),
     val isProcessing: Boolean = false,
     val pendingImageCount: Int = 0,
+    val isContinuing: Boolean = false,
     val errorMessage: String? = null,
     val showDiscardConfirmation: Boolean = false,
     val showLocationConsent: Boolean = false,
@@ -88,7 +90,7 @@ sealed interface CaptureAction {
     data object EnableAutomaticLocation : CaptureAction
     data object DisableAutomaticLocation : CaptureAction
     data object WarmAutomaticLocation : CaptureAction
-    data class LocationPermissionChanged(val granted: Boolean) : CaptureAction
+    data class LocationPermissionChanged(val granted: Boolean, val permanentlyDenied: Boolean = false) : CaptureAction
     data class ShutterReleased(val staged: StagedMedia) : CaptureAction
     data class PhotoCaptured(val staged: StagedMedia) : CaptureAction
     data class CaptureFailed(val staged: StagedMedia) : CaptureAction
@@ -128,6 +130,8 @@ class CaptureViewModel @Inject constructor(
     private val clock: Clock,
 ) : ViewModel() {
     private val draftId = DraftId(checkNotNull(savedStateHandle["draftId"]))
+    private val optimized = PerfFlags.captureOptimized
+    private val modeLabel = if (optimized) "MỚI" else "CŨ"
     private val _state = MutableStateFlow(CaptureState(draftId))
     val state = _state.asStateFlow()
     private val effectChannel = Channel<CaptureEffect>(Channel.BUFFERED)
@@ -204,9 +208,9 @@ class CaptureViewModel @Inject constructor(
                 stopLocationWork()
                 _state.update { it.copy(autoLocationEnabled = false) }
             } else {
-                locationPreference.set(CaptureLocationChoice.ENABLED)
                 captureAfterLocationPermission = false
-                _state.update { it.copy(autoLocationEnabled = true, locationPermissionDeniedNotice = false) }
+                enableLocationAfterPermission = true
+                _state.update { it.copy(locationPermissionDeniedNotice = false) }
                 emit(CaptureEffect.LaunchLocationPermission)
             }
             CaptureAction.EnableAutomaticLocation -> {
@@ -223,12 +227,22 @@ class CaptureViewModel @Inject constructor(
             }
             CaptureAction.WarmAutomaticLocation -> warmAutomaticLocation()
             is CaptureAction.LocationPermissionChanged -> {
+                if (enableLocationAfterPermission) {
+                    enableLocationAfterPermission = false
+                    if (action.granted) locationPreference.set(CaptureLocationChoice.ENABLED)
+                    else if (action.permanentlyDenied) emit(CaptureEffect.OpenAppSettings)
+                }
                 if (!action.granted) {
                     locationPreference.set(CaptureLocationChoice.DISABLED)
                     stopLocationWork()
                     _state.update { it.copy(autoLocationEnabled = false, locationPermissionDeniedNotice = true) }
                 } else {
-                    _state.update { it.copy(locationPermissionDeniedNotice = false) }
+                    _state.update {
+                        it.copy(
+                            locationPermissionDeniedNotice = false,
+                            autoLocationEnabled = locationPreference.get() == CaptureLocationChoice.ENABLED,
+                        )
+                    }
                     if (locationPreference.get() == CaptureLocationChoice.ENABLED) {
                         warmAutomaticLocation()
                     }
@@ -239,10 +253,13 @@ class CaptureViewModel @Inject constructor(
                 }
             }
             CaptureAction.DismissLocationNotice -> _state.update { it.copy(locationPermissionDeniedNotice = false) }
-            is CaptureAction.ShutterReleased -> if (PerfFlags.captureOptimized) releaseShutter(action.staged)
+            is CaptureAction.ShutterReleased -> if (optimized && !discarding) releaseShutter(action.staged)
             is CaptureAction.PhotoCaptured -> {
-                val attach = locationPreference.get() == CaptureLocationChoice.ENABLED
-                if (PerfFlags.captureOptimized) {
+                inFlightCaptures.remove(action.staged.imageId.value)
+                val attach = locationEnabled()
+                if (discarding) {
+                    viewModelScope.launch { mediaStore.discardStaged(action.staged) }
+                } else if (optimized || action.staged.imageId.value in releasedShutters) {
                     releaseShutter(action.staged)
                     normalizeInBackground(action.staged, attach)
                 } else {
@@ -251,13 +268,17 @@ class CaptureViewModel @Inject constructor(
                 }
             }
             is CaptureAction.CaptureFailed -> viewModelScope.launch {
-                shotStartedAtNanos = null
-                if (releasedShutters.remove(action.staged.imageId.value)) {
-                    _state.update { it.copy(pendingImageCount = (it.pendingImageCount - 1).coerceAtLeast(0)) }
-                }
+                inFlightCaptures.remove(action.staged.imageId.value)
+                capturedAtNanos.remove(action.staged.imageId.value)
+                val released = releasedShutters.remove(action.staged.imageId.value)
                 removeSnapshot(action.staged.imageId.value, cancelJob = true)
                 mediaStore.discardStaged(action.staged)
-                _state.update { it.copy(isProcessing = false, errorMessage = "Không thể chụp ảnh") }
+                if (released) {
+                    _state.update { it.copy(pendingImageCount = (it.pendingImageCount - 1).coerceAtLeast(0), errorMessage = "Không thể chụp ảnh") }
+                } else {
+                    shotStartedAtNanos = null
+                    _state.update { it.copy(isProcessing = false, errorMessage = "Không thể chụp ảnh") }
+                }
             }
             CaptureAction.ToggleLens -> if (_state.value.frontCameraAvailable) _state.update {
                 it.copy(lens = if (it.lens == CameraLens.BACK) CameraLens.FRONT else CameraLens.BACK)
@@ -270,7 +291,8 @@ class CaptureViewModel @Inject constructor(
             is CaptureAction.MoveImage -> moveImage(action.from, action.to)
             CaptureAction.Continue -> continueToEditor()
             CaptureAction.Back -> {
-                if (_state.value.images.isEmpty()) discardAndNavigateBack()
+                val busy = _state.value.pendingImageCount > 0 || inFlightCaptures.isNotEmpty()
+                if (_state.value.images.isEmpty() && !busy) discardAndNavigateBack()
                 else _state.update { it.copy(showDiscardConfirmation = true) }
             }
             CaptureAction.KeepDraft -> _state.update { it.copy(showDiscardConfirmation = false) }
@@ -284,6 +306,11 @@ class CaptureViewModel @Inject constructor(
     )
 
     private var captureAfterLocationPermission = false
+    private var enableLocationAfterPermission = false
+    private var discarding = false
+    private var continueJob: Job? = null
+    private val inFlightCaptures = mutableMapOf<String, StagedMedia>()
+    private val draftMutex = Mutex()
     private var shotStartedAtNanos: Long? = null
     private val capturedAtNanos = mutableMapOf<String, Long>()
     private val normalizeMutex = Mutex()
@@ -325,7 +352,7 @@ class CaptureViewModel @Inject constructor(
             pendingLocationStartedAtEpochMillis?.let { now - it <= LOCATION_PREFETCH_MAX_AGE_MILLIS } == true
         if (isFresh) return
 
-        if (!PerfFlags.captureOptimized && pendingLocationResult is Outcome.Failure &&
+        if (!optimized && pendingLocationResult is Outcome.Failure &&
             pendingLocationStartedAtEpochMillis?.let { now - it <= LOCATION_PREFETCH_MAX_AGE_MILLIS } == true
         ) {
             return
@@ -372,7 +399,7 @@ class CaptureViewModel @Inject constructor(
         if (!canAddImages()) return@launch
         shotStartedAtNanos = System.nanoTime()
         _state.update { it.copy(isProcessing = true, errorMessage = null) }
-        if (locationPreference.get() == CaptureLocationChoice.ENABLED) {
+        if (locationPreference.get() == CaptureLocationChoice.ENABLED && freshSessionFix(clock.nowEpochMillis()) == null) {
             warmAutomaticLocation()
         }
         val snapshot = createLocationWarmSnapshot()
@@ -385,12 +412,13 @@ class CaptureViewModel @Inject constructor(
             is Outcome.Success -> result.value
         }
         stagedLocationSnapshots[staged.imageId.value] = snapshot
+        inFlightCaptures[staged.imageId.value] = staged
         effectChannel.send(CaptureEffect.CapturePhoto(staged, captureTarget.outputFile(staged)))
     }
 
     private fun importImages(uris: List<String>) = viewModelScope.launch {
         _state.update { it.copy(isProcessing = true, errorMessage = null) }
-        val remainingSlots = (MAX_CAPTURE_IMAGES - _state.value.images.size).coerceAtLeast(0)
+        val remainingSlots = (MAX_CAPTURE_IMAGES - _state.value.images.size - _state.value.pendingImageCount).coerceAtLeast(0)
         uris.take(remainingSlots).forEach { raw ->
             val staged = when (val result = photoImportSource.stage(
                 raw,
@@ -400,7 +428,7 @@ class CaptureViewModel @Inject constructor(
                 is Outcome.Failure -> return@forEach
                 is Outcome.Success -> result.value
             }
-            normalizeAndAddNow(staged, attachCurrentLocation = false, isImport = true)
+            normalizeMutex.withLock { normalizeAndAddNow(staged, attachCurrentLocation = false, isImport = true) }
         }
         _state.update { it.copy(isProcessing = false) }
     }
@@ -418,6 +446,7 @@ class CaptureViewModel @Inject constructor(
     ) {
         val imageId = staged.imageId.value
         val snapshot = removeSnapshot(imageId, cancelJob = false)
+        val attach = attachCurrentLocation && !isImport && locationEnabled()
 
         when (val result = PerfMemory.measureNative("capture.normalize") { mediaStore.normalize(staged) }) {
             is Outcome.Failure -> {
@@ -426,9 +455,12 @@ class CaptureViewModel @Inject constructor(
             }
             is Outcome.Success -> {
                 val now = clock.nowEpochMillis()
-                val immediatePoint = if (attachCurrentLocation && snapshot?.immediateResult is Outcome.Success) {
+                val warmedPoint = if (attach && snapshot?.immediateResult is Outcome.Success) {
                     (snapshot.immediateResult as Outcome.Success).value
-                } else if (attachCurrentLocation && !isImport) freshSessionFix(now) else null
+                } else null
+                val sessionPoint = if (warmedPoint == null && attach) freshSessionFix(now) else null
+                if (sessionPoint != null) snapshot?.job?.cancel()
+                val immediatePoint = warmedPoint ?: sessionPoint
 
                 if (immediatePoint != null) {
                     val confirmedLocation = PhotoLocation(
@@ -445,10 +477,11 @@ class CaptureViewModel @Inject constructor(
                             locationStatusByImageId = current.locationStatusByImageId + (image.id to CaptureLocationStatus.Attached),
                         )
                     }
-                    rememberSessionFix(immediatePoint, now)
+                    if (warmedPoint != null) rememberSessionFix(warmedPoint, now)
                     recordLocation(image.id, attached = true)
                 } else {
-                    val job = if (attachCurrentLocation) snapshot?.job else null
+                    if (!attach) snapshot?.job?.cancel()
+                    val job = if (attach) snapshot?.job else null
                     val completedOutcome = if (job != null && job.isCompleted) {
                         runCatching { job.await() }.getOrNull()
                     } else null
@@ -475,10 +508,10 @@ class CaptureViewModel @Inject constructor(
                         updateImages(_state.value.images + image)
 
                         val isJobInFlight = job != null && !job.isCompleted
-                        val awaitSession = PerfFlags.captureOptimized && attachCurrentLocation && !isImport && !isJobInFlight
+                        val awaitSession = optimized && attach && !isJobInFlight
                         val initialStatus = when {
                             isImport -> CaptureLocationStatus.NotRequested
-                            !attachCurrentLocation -> CaptureLocationStatus.Unavailable
+                            !attach -> CaptureLocationStatus.Unavailable
                             isJobInFlight || awaitSession -> CaptureLocationStatus.Resolving
                             else -> CaptureLocationStatus.Unavailable
                         }
@@ -494,14 +527,14 @@ class CaptureViewModel @Inject constructor(
                             attachWarmedLocation(image.id, job)
                         } else if (awaitSession) {
                             awaitSessionFix(image.id)
-                        } else if (attachCurrentLocation && !isImport) {
+                        } else {
                             recordLocation(image.id, attached = false)
                         }
                     }
                 }
             }
         }
-        if (!isImport && !PerfFlags.captureOptimized) recordShot()
+        if (!isImport && !optimized) recordShot()
     }
 
     private fun attachWarmedLocation(
@@ -518,8 +551,12 @@ class CaptureViewModel @Inject constructor(
                 return@launch
             }
 
-            when (outcome) {
-                is Outcome.Success -> {
+            when {
+                !locationEnabled() -> {
+                    recordLocation(imageId, attached = false)
+                    markUnavailable(listOf(imageId))
+                }
+                outcome is Outcome.Success -> {
                     val confirmedLocation = PhotoLocation(
                         point = outcome.value,
                         source = LocationSource.CURRENT,
@@ -528,19 +565,10 @@ class CaptureViewModel @Inject constructor(
                     applyLocation(imageId, confirmedLocation)
                     rememberSessionFix(outcome.value, confirmedLocation.confirmedAtEpochMillis)
                 }
-                else -> if (PerfFlags.captureOptimized) {
-                    awaitSessionFix(imageId)
-                } else {
+                optimized -> awaitSessionFix(imageId)
+                else -> {
                     recordLocation(imageId, attached = false)
-                    _state.update { current ->
-                        if (current.images.any { it.id == imageId }) {
-                            current.copy(
-                                locationStatusByImageId = current.locationStatusByImageId + (imageId to CaptureLocationStatus.Unavailable),
-                            )
-                        } else {
-                            current
-                        }
-                    }
+                    markUnavailable(listOf(imageId))
                 }
             }
         } finally {
@@ -549,18 +577,30 @@ class CaptureViewModel @Inject constructor(
     }
 
     private suspend fun applyLocation(imageId: String, location: PhotoLocation) {
-        if (!draftStore.updateImageLocation(draftId, imageId, location)) return
-        _state.update { current ->
-            if (current.images.none { it.id == imageId }) current
-            else current.copy(
-                images = current.images.map { img -> if (img.id == imageId) img.copy(confirmedLocation = location) else img },
-                locationStatusByImageId = current.locationStatusByImageId + (imageId to CaptureLocationStatus.Attached),
-            )
+        val applied = draftMutex.withLock {
+            if (!draftStore.updateImageLocation(draftId, imageId, location)) return@withLock false
+            _state.update { current ->
+                if (current.images.none { it.id == imageId }) current
+                else current.copy(
+                    images = current.images.map { img -> if (img.id == imageId) img.copy(confirmedLocation = location) else img },
+                    locationStatusByImageId = current.locationStatusByImageId + (imageId to CaptureLocationStatus.Attached),
+                )
+            }
+            true
         }
-        recordLocation(imageId, attached = true)
+        if (applied) recordLocation(imageId, attached = true)
     }
 
-    private fun keepProcessing(current: Boolean) = PerfFlags.captureOptimized && current
+    private fun locationEnabled() = locationPreference.get() == CaptureLocationChoice.ENABLED
+
+    private fun markUnavailable(ids: List<String>) {
+        _state.update { current ->
+            val present = ids.filter { id -> current.images.any { it.id == id } }
+            current.copy(locationStatusByImageId = current.locationStatusByImageId + present.associateWith { CaptureLocationStatus.Unavailable })
+        }
+    }
+
+    private fun keepProcessing(current: Boolean) = optimized && current
 
     private fun releaseShutter(staged: StagedMedia) {
         val imageId = staged.imageId.value
@@ -587,27 +627,27 @@ class CaptureViewModel @Inject constructor(
     private fun recordShot() {
         val started = shotStartedAtNanos ?: return
         shotStartedAtNanos = null
-        PerfStats.record("chụp→sẵn sàng", PerfFlags.captureLabel, (System.nanoTime() - started) / 1_000_000, 1)
+        PerfStats.record("chụp→sẵn sàng", modeLabel, (System.nanoTime() - started) / 1_000_000, 1)
     }
 
     private fun recordLocation(imageId: String, attached: Boolean) {
         val captured = capturedAtNanos.remove(imageId) ?: return
         PerfStats.record(
             if (attached) "vị trí: đã gắn" else "vị trí: không có",
-            PerfFlags.captureLabel,
+            modeLabel,
             (System.nanoTime() - captured) / 1_000_000,
             if (attached) 1 else 0,
         )
     }
 
     private fun freshSessionFix(now: Long): GeoPoint? {
-        if (!PerfFlags.captureOptimized) return null
+        if (!optimized) return null
         val at = sessionFixAtEpochMillis ?: return null
         return sessionFix.takeIf { now - at in 0..SESSION_FIX_MAX_AGE_MILLIS }
     }
 
     private fun rememberSessionFix(point: GeoPoint, at: Long) {
-        if (!PerfFlags.captureOptimized) return
+        if (!optimized) return
         sessionFix = point
         sessionFixAtEpochMillis = at
         if (awaitingSessionFix.isNotEmpty()) viewModelScope.launch { backfillSessionFix() }
@@ -624,30 +664,39 @@ class CaptureViewModel @Inject constructor(
 
     private fun awaitSessionFix(imageId: String) {
         if (_state.value.images.none { it.id == imageId }) return
+        if (!locationEnabled()) {
+            recordLocation(imageId, attached = false)
+            markUnavailable(listOf(imageId))
+            return
+        }
         _state.update { it.copy(locationStatusByImageId = it.locationStatusByImageId + (imageId to CaptureLocationStatus.Resolving)) }
         awaitingSessionFix += imageId
         freshSessionFix(clock.nowEpochMillis())?.let { viewModelScope.launch { backfillSessionFix() }; return }
         if (sessionRetryJob?.isActive == true) return
         sessionRetryJob = viewModelScope.launch {
-            repeat(SESSION_RETRY_ATTEMPTS) {
-                if (awaitingSessionFix.isEmpty()) return@launch
+            repeat(SESSION_RETRY_ATTEMPTS) { attempt ->
+                if (awaitingSessionFix.isEmpty() || !locationEnabled()) return@launch
                 val outcome = deviceLocation.current()
                 if (outcome is Outcome.Success) {
                     rememberSessionFix(outcome.value, clock.nowEpochMillis())
                     return@launch
                 }
-                delay(SESSION_RETRY_DELAY_MILLIS)
+                if (attempt < SESSION_RETRY_ATTEMPTS - 1) delay(SESSION_RETRY_DELAY_MILLIS)
             }
             val gaveUp = awaitingSessionFix.toList()
             awaitingSessionFix.clear()
             gaveUp.forEach { recordLocation(it, attached = false) }
-            _state.update { current ->
-                current.copy(locationStatusByImageId = current.locationStatusByImageId + gaveUp.filter { id -> current.images.any { it.id == id } }.associateWith { CaptureLocationStatus.Unavailable })
-            }
+            markUnavailable(gaveUp)
         }
     }
 
     private fun stopLocationWork() {
+        val active = activeLocationJobs.keys.toList()
+        activeLocationJobs.values.forEach { it.cancel() }
+        activeLocationJobs.clear()
+        markUnavailable(active)
+        sessionFix = null
+        sessionFixAtEpochMillis = null
         cancelAndClearSnapshots()
         pendingLocationJob?.cancel()
         pendingLocationJob = null
@@ -689,21 +738,30 @@ class CaptureViewModel @Inject constructor(
         viewModelScope.launch { updateImages(mutable) }
     }
 
-    private fun continueToEditor() = viewModelScope.launch {
-        if (_state.value.pendingImageCount > 0) _state.first { it.pendingImageCount == 0 }
-        persistImages(_state.value.images)
-        effectChannel.send(CaptureEffect.NavigateEditor(draftId))
+    private fun continueToEditor() {
+        if (continueJob?.isActive == true || discarding) return
+        continueJob = viewModelScope.launch {
+            _state.update { it.copy(isContinuing = true) }
+            try {
+                _state.first { it.pendingImageCount == 0 && inFlightCaptures.isEmpty() }
+                persistImages(_state.value.images)
+                effectChannel.send(CaptureEffect.NavigateEditor(draftId))
+            } finally {
+                _state.update { it.copy(isContinuing = false) }
+            }
+        }
     }
 
     private fun discardAndNavigateBack() = viewModelScope.launch {
-        activeLocationJobs.values.forEach { it.cancel() }
-        activeLocationJobs.clear()
+        discarding = true
+        continueJob?.cancel()
         stopLocationWork()
         pendingNormalizations.values.toList().forEach { (staged, job) ->
-            job.cancel()
+            job.cancelAndJoin()
             mediaStore.discardStaged(staged)
         }
         pendingNormalizations.clear()
+        inFlightCaptures.values.toList().forEach { mediaStore.discardStaged(it) }
         _state.value.images.mapNotNull(DraftImage::stagedMedia).forEach { mediaStore.discardStaged(it) }
         draftStore.delete(draftId)
         effectChannel.send(CaptureEffect.NavigateBack)
@@ -714,9 +772,11 @@ class CaptureViewModel @Inject constructor(
         persistImages(images)
     }
 
-    private suspend fun persistImages(images: List<DraftImage>) {
+    private suspend fun persistImages(images: List<DraftImage>) = draftMutex.withLock {
+        val located = _state.value.images.associate { it.id to it.confirmedLocation }
+        val merged = images.map { img -> if (img.confirmedLocation == null) img.copy(confirmedLocation = located[img.id]) else img }
         val current = draftStore.load(draftId) ?: newDraft()
-        draftStore.save(current.copy(images = images, dirty = images.isNotEmpty(), updatedAtEpochMillis = System.currentTimeMillis()))
+        draftStore.save(current.copy(images = merged, dirty = merged.isNotEmpty(), updatedAtEpochMillis = System.currentTimeMillis()))
     }
 
     private fun emit(effect: CaptureEffect) {

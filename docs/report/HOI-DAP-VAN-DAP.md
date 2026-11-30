@@ -216,7 +216,7 @@ App có server (như Nhóm 2) phân trang ở API, lọc ở máy chủ, nhờ C
 - Bitmap giải mã `ARGB_8888` tốn W × H × 4 byte. Ảnh 16 MP (4608 × 3456) là 4608 × 3456 × 4 ≈ 63,7 triệu byte ≈ **61 MB**, bất kể file JPEG chỉ vài MB.
 - Ở chế độ CŨ, `decodeLegacy` chỉ giảm mẫu khi cạnh dài > 5.120 px (`AndroidMediaStore.kt`), nên ảnh 16 MP bị giải mã nguyên; `orient()` xoay bằng `Bitmap.createBitmap(..., matrix)` tạo **bản sao thứ hai** trong khi bản gốc còn sống (đỉnh tính lý thuyết ~122 MB), sau đó mới thu nhỏ về 2.560 px.
 - `inSampleSize = n` (lũy thừa của 2) giảm số pixel đi $n^2$ lần nhưng bước nhảy thô (với 4.608 px, $n = 2$ ra 2.304 px, nhỏ hơn 2.560 px mong muốn). Chế độ MỚI (đã gộp, bật theo `PerfFlags.captureOptimized`) dùng `ImageDecoder.setTargetSize` trên API 28+ (giữ dự phòng `BitmapFactory` + `DecodeSizing` cho API 26–27) để giải mã thẳng gần 2.560 px rồi mới xoay EXIF.
-- **Số máy thật RMX3370** (bản `benchmark`, cùng APK, 01/12/2026): chuẩn hóa giảm từ **357 → 249 ms (≈ −30%)**, đỉnh native heap giảm từ **+96 → +76 MB (≈ −21%)**; kết hợp mở khóa nút ở `onCaptureStarted`, `chụp→sẵn sàng` giảm từ **1.279 → 470 ms (≈ −63%)**.
+- **Số máy thật RMX3370** (bản `benchmark`, cùng APK, 01/12/2026): chuẩn hóa giảm từ **364 → 250 ms (≈ −31%)**, đỉnh native heap giảm từ **+96 → +76 MB (≈ −21%)**; kết hợp mở khóa nút ở `onCaptureStarted`, `chụp→sẵn sàng` giảm từ **1.300 → 455 ms (≈ −65%)**.
 
 **34. LRU cache của Coil hoạt động thế nào? Bộ nhớ đệm RAM 25% và đĩa 512 MB nghĩa là gì?** *(thầy đã hỏi Nhóm 8)*
 - LRU (*Least Recently Used*): khi cache đầy, bỏ mục **ít được dùng gần đây nhất**. Cài đặt điển hình: bảng băm để tra O(1) kết hợp danh sách liên kết theo thứ tự truy cập; mỗi lần đọc thì đưa mục lên đầu, khi vượt giới hạn thì xóa từ cuối (Java: `LinkedHashMap` ở chế độ access-order).
@@ -263,15 +263,15 @@ Có xét, theo bảng đối chiếu 6 kỹ thuật của Nhóm 2:
 
 **41. Trong phần chụp hóa đơn, khác nhau thế nào giữa "sửa lỗi" và "tối ưu"?**
 - **Sửa lỗi** là khắc phục hành vi sai: chạm ra ngoài hộp thoại hỏi vị trí (hoặc chọn "Không, vẫn chụp" một lần) lưu lựa chọn `DISABLED` vĩnh viễn và màn chụp không có chỗ bật lại → mọi ảnh hiện *"Chưa có vị trí"*. Nhóm tách `DismissLocationConsent` và thêm chip **"Vị trí bật/tắt"**; sau khi sửa, ở điều kiện thường (trong nhà, Wi-Fi), cả CŨ (10/10) và MỚI (15/15) đều gắn vị trí **100%**.
-- **Tối ưu** là cải thiện tốc độ, bộ nhớ và khả năng chịu trễ khi chức năng đã đúng: mở nút ở `onCaptureStarted` (1.279 → 470 ms, ≈ −63%), giải mã gần kích thước đích + xoay sau (357 → 249 ms, +96 → +76 MB), và thử lại/gắn bù khi vị trí đến muộn (0/2 → 2/2).
+- **Tối ưu** là cải thiện tốc độ, bộ nhớ và khả năng chịu trễ khi chức năng đã đúng: mở nút ở `onCaptureStarted` (1.300 → 455 ms, ≈ −65%), giải mã gần kích thước đích + xoay sau (364 → 250 ms, +96 → +76 MB), và thử lại/gắn bù khi vị trí đến muộn (0/2 → 2/2).
 
-**42. Con số 470 ms còn lại ở chế độ MỚI gồm những gì? Làm sao giảm thêm?**
-- 470 ms (min–max 444–494 ms, n = 15) là thời gian từ lúc bắt đầu chụp đến khi CameraX gọi `onCaptureStarted`: chủ yếu là CameraX và HAL camera thực hiện **lấy nét tự động (AF), đo sáng (AE) và chốt phơi sáng**. Vì kịch bản đo đặt máy úp xuống bàn (ảnh tối), AF/AE còn lâu hơn ngoài sáng.
+**42. Con số 455 ms còn lại ở chế độ MỚI gồm những gì? Làm sao giảm thêm?**
+- 455 ms (min–max 434–492 ms, n = 15) là thời gian từ lúc bắt đầu chụp đến khi CameraX gọi `onCaptureStarted`: chủ yếu là CameraX và HAL camera thực hiện **lấy nét tự động (AF), đo sáng (AE) và chốt phơi sáng**. Vì kịch bản đo đặt máy úp xuống bàn (ảnh tối), AF/AE còn lâu hơn ngoài sáng.
 - Để giảm tiếp phần này, hướng phát triển là thử `CAPTURE_MODE_ZERO_SHUTTER_LAG` (lấy sẵn khung từ bộ đệm vòng, phụ thuộc phần cứng `isZslSupported()` và không dùng được khi bật flash). Nhóm chưa thử ZSL nên không khẳng định mức giảm.
 
 **43. Vì sao bấm 5 lần cách nhau 300 ms thì chế độ MỚI chỉ lưu 3/5 tấm chứ không phải 5/5 tấm?**
-- Vì mỗi lần chụp vẫn cần trung vị **470 ms** để tới `onCaptureStarted` và mở khóa nút chụp. Khi `adb` gửi 5 lần chạm cách nhau đều 300 ms, những lần chạm rơi vào lúc nút vẫn đang khóa trong cửa sổ ~470 ms bị bỏ qua nên lưu đều **3/5 tấm** ở cả 5/5 lượt.
-- So với chế độ CŨ khóa nút trung vị **1.279 ms** (chỉ lưu **2/5 tấm** ở cả 5/5 lượt), chế độ MỚI ghi nhận thêm 1 tấm mỗi lượt trong cùng nhịp bấm nhanh.
+- Vì mỗi lần chụp vẫn cần trung vị **455 ms** để tới `onCaptureStarted` và mở khóa nút chụp. Khi `adb` gửi 5 lần chạm cách nhau đều 300 ms, những lần chạm rơi vào lúc nút vẫn đang khóa trong cửa sổ ~455 ms bị bỏ qua nên lưu đều **3/5 tấm** ở cả 5/5 lượt.
+- So với chế độ CŨ khóa nút trung vị **1.300 ms** (chỉ lưu **2/5 tấm** ở cả 5/5 lượt), chế độ MỚI ghi nhận thêm 1 tấm mỗi lượt trong cùng nhịp bấm nhanh.
 
 **44. Phép đo trải nghiệm chụp hóa đơn có những hạn chế gì?**
 - Thao tác bấm thực hiện qua `adb` (nhịp cố định 300 ms), máy đặt úp xuống bàn nên **ảnh tối** (có thể kéo dài AF/AE), mới đo trên **một máy** (RMX3370) với **cỡ mẫu nhỏ** (`n = 10` CŨ, `n = 15` MỚI; kịch bản vị trí đến muộn `n = 2`).
