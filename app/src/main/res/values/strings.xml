@@ -86,6 +86,8 @@
     <string name="capture_open_settings">Mở cài đặt</string>
     <string name="capture_cancel">Hủy</string>
     <string name="capture_location_on">Vị trí bật</string>
+    <string name="capture_location_off">Vị trí tắt</string>
+    <string name="capture_processing_photo">Đang xử lý ảnh</string>
     <string name="capture_discard_title">Bỏ bản nháp?</string>
     <string name="capture_discard_message">Các ảnh chưa lưu sẽ bị xóa.</string>
     <string name="capture_discard_confirm">Bỏ</string>

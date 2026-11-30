@@ -12,6 +12,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import com.billlocket.app.data.local.dao.TransactionDao
+import com.billlocket.app.perf.PerfFlags
 import com.billlocket.app.domain.model.MediaCompressionPolicy
 import com.billlocket.app.domain.model.MediaJournalEntry
 import com.billlocket.app.domain.model.MediaJournalState
@@ -80,13 +81,23 @@ class AndroidMediaStore @Inject constructor(
         val source = paths.stagingFile(safe)
         val inspection = inspect(source)
         check(source.length() in 1..MAX_SOURCE_BYTES)
-        val decoded = decodeNearTarget(source, inspection)
-        val scaled = scaleLongEdge(decoded.bitmap, MediaCompressionPolicy.PRIMARY_LONG_EDGE)
-        if (scaled !== decoded.bitmap) decoded.bitmap.recycle()
-        var outputBitmap =
-            if (decoded.oriented) scaled
-            else orient(scaled, inspection.orientationDegrees, inspection.mirrored)
-        if (outputBitmap !== scaled) scaled.recycle()
+        var outputBitmap = if (PerfFlags.captureOptimized) {
+            val decoded = decodeNearTarget(source, inspection)
+            val scaled = scaleLongEdge(decoded.bitmap, MediaCompressionPolicy.PRIMARY_LONG_EDGE)
+            if (scaled !== decoded.bitmap) decoded.bitmap.recycle()
+            val oriented =
+                if (decoded.oriented) scaled
+                else orient(scaled, inspection.orientationDegrees, inspection.mirrored)
+            if (oriented !== scaled) scaled.recycle()
+            oriented
+        } else {
+            val decoded = decodeLegacy(source, inspection.widthPx, inspection.heightPx)
+            val oriented = orient(decoded, inspection.orientationDegrees, inspection.mirrored)
+            if (oriented !== decoded) decoded.recycle()
+            val scaled = scaleLongEdge(oriented, MediaCompressionPolicy.PRIMARY_LONG_EDGE)
+            if (scaled !== oriented) oriented.recycle()
+            scaled
+        }
         val output = File(source.parentFile, "${safe.imageId.value}.normalized")
         compress(outputBitmap, output, MediaCompressionPolicy.PRIMARY_QUALITY)
         if (output.length() > MediaCompressionPolicy.MAX_OUTPUT_BYTES) {
@@ -288,6 +299,12 @@ class AndroidMediaStore @Inject constructor(
         return runCatching {
             SimpleDateFormat("yyyy:MM:dd HH:mm:ss XXX", Locale.US).parse("$date $offset")?.time
         }.getOrNull()
+    }
+
+    private fun decodeLegacy(file: File, width: Int, height: Int): Bitmap {
+        var sample = 1
+        while (maxOf(width, height) / sample > MediaCompressionPolicy.PRIMARY_LONG_EDGE * 2) sample *= 2
+        return requireNotNull(BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample }))
     }
 
     private class DecodedBitmap(val bitmap: Bitmap, val oriented: Boolean)

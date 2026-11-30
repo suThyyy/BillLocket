@@ -86,6 +86,8 @@
     <string name="capture_open_settings">Open Settings</string>
     <string name="capture_cancel">Cancel</string>
     <string name="capture_location_on">Location on</string>
+    <string name="capture_location_off">Location off</string>
+    <string name="capture_processing_photo">Processing photo</string>
     <string name="capture_discard_title">Discard draft?</string>
     <string name="capture_discard_message">Unsaved photos will be deleted.</string>
     <string name="capture_discard_confirm">Discard</string>

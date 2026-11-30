@@ -19,6 +19,7 @@ object PerfFlags {
     private const val KEY_SQL_AGGREGATION = "sql_aggregation"
     private const val KEY_PAGING_SEARCH = "paging_search"
     private const val KEY_DEFERRED_STARTUP = "deferred_startup"
+    private const val KEY_CAPTURE_OPTIMIZED = "capture_optimized"
 
     /** O1: `page()` filters/sorts/limits in SQL instead of loading every transaction into memory. */
     @Volatile
@@ -61,7 +62,27 @@ object PerfFlags {
     var deferredStartup: Boolean = true
         private set
 
+    /**
+     * Chụp hóa đơn: không khóa nút chụp khi chuẩn hóa (xử lý nền), giải mã gần kích thước đích,
+     * gắn vị trí theo phiên chụp và bổ sung cho ảnh chụp trước khi có vị trí.
+     */
+    @Volatile
+    var captureOptimized: Boolean = true
+        private set
+
+    val captureLabel: String get() = if (captureOptimized) "MỚI" else "CŨ"
+
+    internal fun overrideCaptureOptimized(enabled: Boolean) {
+        captureOptimized = enabled
+    }
+
+    fun setCaptureOptimized(context: Context, enabled: Boolean) {
+        captureOptimized = enabled
+        prefs(context).edit().putBoolean(KEY_CAPTURE_OPTIMIZED, enabled).apply()
+    }
+
     fun load(context: Context) {
+        captureOptimized = prefs(context).getBoolean(KEY_CAPTURE_OPTIMIZED, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
         optimizedQueries = prefs(context).getBoolean(KEY_OPTIMIZED_QUERIES, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
         ftsSearch = prefs(context).getBoolean(KEY_FTS_SEARCH, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
         sqlAggregation = prefs(context).getBoolean(KEY_SQL_AGGREGATION, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
@@ -119,6 +140,7 @@ object PerfStats {
     fun record(operation: String, mode: String, millis: Long, rows: Int) {
         val sample = Sample(operation, mode, millis, rows)
         _recent.update { (listOf(sample) + it).take(MAX) }
+        runCatching { android.util.Log.i("PerfStats", "$operation mode=$mode ms=$millis rows=$rows") }
         listener?.invoke(sample)
     }
 

@@ -20,6 +20,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -171,6 +172,7 @@ fun CaptureScreen(
                         output,
                         ContextCompat.getMainExecutor(context),
                         object : ImageCapture.OnImageSavedCallback {
+                            override fun onCaptureStarted() = viewModel.onAction(CaptureAction.ShutterReleased(effect.staged))
                             override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) = viewModel.onAction(CaptureAction.PhotoCaptured(effect.staged))
                             override fun onError(exception: ImageCaptureException) = viewModel.onAction(CaptureAction.CaptureFailed(effect.staged))
                         },
@@ -195,6 +197,7 @@ fun CaptureScreen(
                 imageCount = state.images.size,
                 autoLocationEnabled = state.autoLocationEnabled,
                 onBack = { viewModel.onAction(CaptureAction.Back) },
+                onToggleLocation = { viewModel.onAction(CaptureAction.ToggleAutomaticLocation) },
             )
             Column(
                 Modifier.weight(1f),
@@ -208,11 +211,12 @@ fun CaptureScreen(
                     isShutterFlashing = isShutterFlashing,
                     onAction = viewModel::onAction,
                 )
-                if (state.images.isNotEmpty()) {
+                if (state.images.isNotEmpty() || state.pendingImageCount > 0) {
                     Spacer(Modifier.height(10.dp))
                     Box(Modifier.padding(horizontal = 18.dp)) {
                         LocketDraftStrip(
                             images = state.images,
+                            pendingCount = state.pendingImageCount,
                             locationStatusByImageId = state.locationStatusByImageId,
                             selectedImageId = selectedImageId,
                             onSelect = { selectedImageId = it },
@@ -282,7 +286,7 @@ fun CaptureScreen(
 
     if (state.showLocationConsent) {
         AlertDialog(
-            onDismissRequest = { viewModel.onAction(CaptureAction.DisableAutomaticLocation) },
+            onDismissRequest = { viewModel.onAction(CaptureAction.DismissLocationConsent) },
             icon = { Icon(Icons.Filled.LocationOn, null, tint = MaterialTheme.colorScheme.primary) },
             title = { Text(stringResource(R.string.capture_location_consent_title)) },
             text = { Text(stringResource(R.string.capture_location_consent_message)) },
@@ -293,7 +297,7 @@ fun CaptureScreen(
 }
 
 @Composable
-private fun CaptureTopBar(imageCount: Int, autoLocationEnabled: Boolean, onBack: () -> Unit) {
+private fun CaptureTopBar(imageCount: Int, autoLocationEnabled: Boolean, onBack: () -> Unit, onToggleLocation: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -319,20 +323,22 @@ private fun CaptureTopBar(imageCount: Int, autoLocationEnabled: Boolean, onBack:
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (autoLocationEnabled) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color.White.copy(alpha = 0.12f),
-                    contentColor = MaterialTheme.colorScheme.primary,
+            Surface(
+                onClick = onToggleLocation,
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White.copy(alpha = 0.12f),
+                contentColor = if (autoLocationEnabled) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Row(
-                        Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(Icons.Filled.LocationOn, null, Modifier.size(14.dp))
-                        Text(stringResource(R.string.capture_location_on), style = MaterialTheme.typography.labelSmall)
-                    }
+                    Icon(if (autoLocationEnabled) Icons.Filled.LocationOn else Icons.Filled.LocationOff, null, Modifier.size(14.dp))
+                    Text(
+                        stringResource(if (autoLocationEnabled) R.string.capture_location_on else R.string.capture_location_off),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
                 }
             }
             if (imageCount > 0) {
@@ -572,12 +578,27 @@ fun LocketDraftStrip(
     modifier: Modifier = Modifier,
     selectedImageId: String? = null,
     onSelect: ((String) -> Unit)? = null,
+    pendingCount: Int = 0,
 ) {
     LazyRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(vertical = 2.dp),
     ) {
+        items(pendingCount) {
+            val processing = stringResource(R.string.capture_processing_photo)
+            Box(
+                Modifier
+                    .size(76.dp)
+                    .clip(RoundedCornerShape(19.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(19.dp))
+                    .semantics { contentDescription = processing },
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp, color = MaterialTheme.colorScheme.primary)
+            }
+        }
         itemsIndexed(images, key = { _, image -> image.id }) { index, image ->
             val isSelected = selectedImageId == image.id
             val status = locationStatusByImageId[image.id]

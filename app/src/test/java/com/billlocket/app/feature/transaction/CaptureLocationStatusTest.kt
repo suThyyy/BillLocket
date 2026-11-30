@@ -32,6 +32,12 @@ import org.junit.Test
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class CaptureLocationStatusTest {
+    @org.junit.Before
+    fun legacyCaptureMode() = com.billlocket.app.perf.PerfFlags.overrideCaptureOptimized(false)
+
+    @org.junit.After
+    fun restoreCaptureMode() = com.billlocket.app.perf.PerfFlags.overrideCaptureOptimized(true)
+
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()

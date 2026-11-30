@@ -55,13 +55,14 @@ import com.billlocket.app.ui.theme.AppTheme
 class PerfControlActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS) || intent.hasExtra(EXTRA_AGGREGATION) || intent.hasExtra(EXTRA_PAGING) || intent.hasExtra(EXTRA_DEFERRED_STARTUP)) {
+        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS) || intent.hasExtra(EXTRA_AGGREGATION) || intent.hasExtra(EXTRA_PAGING) || intent.hasExtra(EXTRA_DEFERRED_STARTUP) || intent.hasExtra(EXTRA_CAPTURE)) {
             if (intent.hasExtra(EXTRA_OPTIMIZED)) PerfFlags.setOptimizedQueries(this, intent.getBooleanExtra(EXTRA_OPTIMIZED, true))
             if (intent.hasExtra(EXTRA_FTS)) PerfFlags.setFtsSearch(this, intent.getBooleanExtra(EXTRA_FTS, true))
             if (intent.hasExtra(EXTRA_AGGREGATION)) PerfFlags.setSqlAggregation(this, intent.getBooleanExtra(EXTRA_AGGREGATION, true))
             if (intent.hasExtra(EXTRA_PAGING)) PerfFlags.setPagingSearch(this, intent.getBooleanExtra(EXTRA_PAGING, true))
             if (intent.hasExtra(EXTRA_DEFERRED_STARTUP)) PerfFlags.setDeferredStartup(this, intent.getBooleanExtra(EXTRA_DEFERRED_STARTUP, true))
-            setContentView(TextView(this).apply { text = "PERF_FLAGS mode=${PerfFlags.modeLabel} paging=${PerfFlags.pagingSearch} deferredStartup=${PerfFlags.deferredStartup}" })
+            if (intent.hasExtra(EXTRA_CAPTURE)) PerfFlags.setCaptureOptimized(this, intent.getBooleanExtra(EXTRA_CAPTURE, true))
+            setContentView(TextView(this).apply { text = "PERF_FLAGS mode=${PerfFlags.modeLabel} paging=${PerfFlags.pagingSearch} deferredStartup=${PerfFlags.deferredStartup} capture=${PerfFlags.captureLabel}" })
             finish()
             return
         }
@@ -75,6 +76,7 @@ class PerfControlActivity : ComponentActivity() {
         var aggregation by remember { mutableStateOf(PerfFlags.sqlAggregation) }
         var paging by remember { mutableStateOf(PerfFlags.pagingSearch) }
         var deferredStartup by remember { mutableStateOf(PerfFlags.deferredStartup) }
+        var capture by remember { mutableStateOf(PerfFlags.captureOptimized) }
         var toasts by remember { mutableStateOf(PerfToasts.enabled(this)) }
         val samples by PerfStats.recent.collectAsState()
 
@@ -123,6 +125,14 @@ class PerfControlActivity : ComponentActivity() {
                 ) {
                     deferredStartup = it
                     PerfFlags.setDeferredStartup(this@PerfControlActivity, it)
+                }
+                SwitchRow(
+                    title = if (capture) "Chụp ảnh: MỚI (không chờ)" else "Chụp ảnh: CŨ (chờ xử lý)",
+                    subtitle = if (capture) "Xử lý ảnh chạy nền, chụp tiếp ngay; vị trí lấy theo phiên và gắn bù cho ảnh trước" else "Khóa nút chụp đến khi xử lý xong; vị trí lấy riêng từng ảnh, hết 12 s thì bỏ",
+                    checked = capture,
+                ) {
+                    capture = it
+                    PerfFlags.setCaptureOptimized(this@PerfControlActivity, it)
                 }
                 SwitchRow("Hiện thời gian bằng toast", "Mỗi lần tải danh sách hiện \"page(): … ms\"", toasts) {
                     toasts = it
@@ -178,6 +188,7 @@ class PerfControlActivity : ComponentActivity() {
         const val EXTRA_AGGREGATION = "aggregation"
         const val EXTRA_PAGING = "paging"
         const val EXTRA_DEFERRED_STARTUP = "deferredStartup"
+        const val EXTRA_CAPTURE = "capture"
     }
 }
 
