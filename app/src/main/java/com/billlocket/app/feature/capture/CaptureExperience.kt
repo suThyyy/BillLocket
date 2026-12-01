@@ -835,20 +835,19 @@ internal class CameraOpenTracker(
 }
 
 private fun buildOptimizedCaptureResolutionSelector(): ResolutionSelector {
-    val targetLong = MediaCompressionPolicy.PRIMARY_LONG_EDGE
-    val targetShort = targetLong * 3 / 4
+    val targetEdge = MediaCompressionPolicy.PRIMARY_LONG_EDGE
     return ResolutionSelector.Builder()
         .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
         .setResolutionStrategy(
             ResolutionStrategy(
-                Size(targetLong, targetShort),
+                Size(targetEdge, targetEdge),
                 ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
             ),
         )
         .setResolutionFilter { supportedSizes, _ ->
             val ordered = DecodeSizing.prioritizeCaptureSizes(
                 supportedSizes.map { PixelSize(it.width, it.height) },
-                targetLong,
+                targetEdge,
             )
             ordered.map { Size(it.width, it.height) }
         }

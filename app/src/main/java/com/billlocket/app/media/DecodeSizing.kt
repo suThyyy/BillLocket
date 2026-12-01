@@ -37,28 +37,22 @@ internal object DecodeSizing {
     }
 
     /**
-     * Orders supported capture sizes so the smallest standard-ratio size reaching [minLongEdge]
-     * comes first, falling back to non-standard ratios meeting [minLongEdge] and then the largest
-     * available size when the camera cannot reach [minLongEdge].
+     * Orders supported capture sizes for the 1:1 square capture viewport so the post-crop edge
+     * (`minOf(width, height)`) reaches [minSquareEdge], picking the smallest total pixel area first
+     * (preferring 1:1 over wider ratios to avoid discarded pixels). Falls back to the largest
+     * post-crop square edge when no size reaches [minSquareEdge].
      */
-    fun prioritizeCaptureSizes(supported: List<PixelSize>, minLongEdge: Int): List<PixelSize> {
-        if (supported.size <= 1 || minLongEdge <= 0) return supported
-        fun isPreferredPhotoRatio(size: PixelSize): Boolean {
-            val longEdge = maxOf(size.width, size.height)
-            val shortEdge = minOf(size.width, size.height)
-            if (shortEdge <= 0) return false
-            val ratio = longEdge.toDouble() / shortEdge
-            return ratio in 1.2..1.55
-        }
-        val (meeting, below) = supported.partition { maxOf(it.width, it.height) >= minLongEdge }
+    fun prioritizeCaptureSizes(supported: List<PixelSize>, minSquareEdge: Int): List<PixelSize> {
+        if (supported.size <= 1 || minSquareEdge <= 0) return supported
+        val (meeting, below) = supported.partition { minOf(it.width, it.height) >= minSquareEdge }
         val sortedMeeting = meeting.sortedWith(
-            compareBy<PixelSize> { if (isPreferredPhotoRatio(it)) 0 else 1 }
+            compareBy<PixelSize> { it.width.toLong() * it.height }
                 .thenBy { maxOf(it.width, it.height) }
-                .thenBy { it.width.toLong() * it.height },
+                .thenBy { minOf(it.width, it.height) },
         )
         val sortedBelow = below.sortedWith(
-            compareByDescending<PixelSize> { maxOf(it.width, it.height) }
-                .thenByDescending { it.width.toLong() * it.height },
+            compareByDescending<PixelSize> { minOf(it.width, it.height) }
+                .thenBy { it.width.toLong() * it.height },
         )
         return sortedMeeting + sortedBelow
     }
