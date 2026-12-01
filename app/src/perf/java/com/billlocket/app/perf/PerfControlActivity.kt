@@ -133,8 +133,8 @@ class PerfControlActivity : ComponentActivity() {
                     PerfFlags.setPagingSearch(this@PerfControlActivity, it)
                 }
                 SwitchRow(
-                    title = if (deferredStartup) "Khởi động: trì hoãn sao lưu" else "Khởi động: cách CŨ",
-                    subtitle = if (deferredStartup) "Chỉ tạo AndroidPortableBackup khi có import dở (buộc dừng app sau khi đổi)" else "Tạo AndroidPortableBackup + phục hồi trong Application.onCreate",
+                    title = if (deferredStartup) "Khởi động: MỚI" else "Khởi động: CŨ",
+                    subtitle = if (deferredStartup) "Bỏ 60 lệnh SQL lặp khi mở DB, lên lịch WorkManager sau khung hình đầu, trì hoãn sao lưu (buộc dừng app sau khi đổi)" else "Chạy lại 60 lệnh SQL mỗi lần mở DB, WorkManager + sao lưu trên luồng chính",
                     checked = deferredStartup,
                 ) {
                     deferredStartup = it
