@@ -35,4 +35,31 @@ internal object DecodeSizing {
         if (!swapsAxes(orientationDegrees)) return true
         return decodedWidth == rawHeight && decodedHeight == rawWidth
     }
+
+    /**
+     * Orders supported capture sizes so the smallest standard-ratio size reaching [minLongEdge]
+     * comes first, falling back to non-standard ratios meeting [minLongEdge] and then the largest
+     * available size when the camera cannot reach [minLongEdge].
+     */
+    fun prioritizeCaptureSizes(supported: List<PixelSize>, minLongEdge: Int): List<PixelSize> {
+        if (supported.size <= 1 || minLongEdge <= 0) return supported
+        fun isPreferredPhotoRatio(size: PixelSize): Boolean {
+            val longEdge = maxOf(size.width, size.height)
+            val shortEdge = minOf(size.width, size.height)
+            if (shortEdge <= 0) return false
+            val ratio = longEdge.toDouble() / shortEdge
+            return ratio in 1.2..1.55
+        }
+        val (meeting, below) = supported.partition { maxOf(it.width, it.height) >= minLongEdge }
+        val sortedMeeting = meeting.sortedWith(
+            compareBy<PixelSize> { if (isPreferredPhotoRatio(it)) 0 else 1 }
+                .thenBy { maxOf(it.width, it.height) }
+                .thenBy { it.width.toLong() * it.height },
+        )
+        val sortedBelow = below.sortedWith(
+            compareByDescending<PixelSize> { maxOf(it.width, it.height) }
+                .thenByDescending { it.width.toLong() * it.height },
+        )
+        return sortedMeeting + sortedBelow
+    }
 }

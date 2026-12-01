@@ -1,6 +1,10 @@
 package com.billlocket.app.media
 
 import com.billlocket.app.domain.model.MediaCompressionPolicy.PRIMARY_LONG_EDGE
+import com.billlocket.app.domain.result.DomainFailure
+import com.billlocket.app.domain.result.Outcome
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -65,5 +69,68 @@ class DecodeSizingTest {
         assertTrue(DecodeSizing.decoderAppliedOrientation(4608, 3456, 270, 3456, 4608))
         assertTrue(DecodeSizing.decoderAppliedOrientation(4608, 3456, 0, 4608, 3456))
         assertTrue(DecodeSizing.decoderAppliedOrientation(4608, 3456, 180, 4608, 3456))
+    }
+
+    @Test
+    fun prioritizeCaptureSizesPicksSmallestStandardRatioReachingTarget() {
+        val supported = listOf(
+            PixelSize(4608, 3456),
+            PixelSize(4000, 3000),
+            PixelSize(3264, 2448),
+            PixelSize(2592, 1944),
+            PixelSize(2560, 1440),
+            PixelSize(1920, 1440),
+            PixelSize(1280, 960),
+        )
+        val ordered = DecodeSizing.prioritizeCaptureSizes(supported, PRIMARY_LONG_EDGE)
+        assertEquals(PixelSize(2592, 1944), ordered.first())
+        assertEquals(supported.size, ordered.size)
+        assertEquals(
+            listOf(
+                PixelSize(2592, 1944),
+                PixelSize(3264, 2448),
+                PixelSize(4000, 3000),
+                PixelSize(4608, 3456),
+                PixelSize(2560, 1440),
+                PixelSize(1920, 1440),
+                PixelSize(1280, 960),
+            ),
+            ordered,
+        )
+    }
+
+    @Test
+    fun prioritizeCaptureSizesHandlesPortraitAndNonStandardAndLowResFallbacks() {
+        val portrait = DecodeSizing.prioritizeCaptureSizes(
+            listOf(PixelSize(3456, 4608), PixelSize(1944, 2592), PixelSize(1200, 1600)),
+            PRIMARY_LONG_EDGE,
+        )
+        assertEquals(PixelSize(1944, 2592), portrait.first())
+
+        val widescreenOnly = DecodeSizing.prioritizeCaptureSizes(
+            listOf(PixelSize(3840, 2160), PixelSize(2560, 1440), PixelSize(1600, 1200)),
+            PRIMARY_LONG_EDGE,
+        )
+        assertEquals(PixelSize(2560, 1440), widescreenOnly.first())
+
+        val lowRes = DecodeSizing.prioritizeCaptureSizes(
+            listOf(PixelSize(640, 480), PixelSize(1600, 1200), PixelSize(1280, 960)),
+            PRIMARY_LONG_EDGE,
+        )
+        assertEquals(PixelSize(1600, 1200), lowRes.first())
+    }
+
+    @Test
+    fun runMediaOutcomeCatchesOutOfMemoryErrorAsFailure() = runTest {
+        val result = runMediaOutcome<Unit>("normalize_media") { throw OutOfMemoryError("simulated OOM") }
+        assertEquals(
+            Outcome.Failure(DomainFailure.StorageUnavailable("normalize_media:out_of_memory")),
+            result,
+        )
+    }
+
+    @Test(expected = CancellationException::class)
+    fun runMediaOutcomeRethrowsCancellationException() = runTest {
+        runMediaOutcome<Unit>("normalize_media") { throw CancellationException("cancelled") }
     }
 }

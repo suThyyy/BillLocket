@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.util.Size
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -12,16 +13,23 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,13 +55,18 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.compose.AsyncImage
 import com.billlocket.app.R
 import com.billlocket.app.domain.model.DraftId
+import com.billlocket.app.domain.model.MediaCompressionPolicy
 import com.billlocket.app.domain.model.ThemeMode
 import com.billlocket.app.feature.transaction.draft.DraftImage
 import com.billlocket.app.feature.transaction.draft.DraftImageKind
+import com.billlocket.app.media.DecodeSizing
+import com.billlocket.app.media.PixelSize
+import com.billlocket.app.perf.PerfStats
 import com.billlocket.app.ui.common.CollectEffects
 import com.billlocket.app.ui.common.collectUiState
 import com.billlocket.app.ui.theme.AppTheme
@@ -70,7 +83,17 @@ fun CaptureScreen(
     val state by viewModel.state.collectUiState()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val controller = remember { LifecycleCameraController(context) }
+    val enteredAtNanos = remember { System.nanoTime() }
+    val controller = remember(context) {
+        LifecycleCameraController(context).apply {
+            if (state.captureOptimized) {
+                setEnabledUseCases(CameraController.IMAGE_CAPTURE)
+                imageCaptureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+                imageCaptureResolutionSelector = buildOptimizedCaptureResolutionSelector()
+            }
+        }
+    }
+    var previewView by remember { mutableStateOf<PreviewView?>(null) }
     var isShutterFlashing by remember { mutableStateOf(false) }
     var selectedImageId by remember { mutableStateOf<String?>(null) }
     var previousImageIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -86,6 +109,13 @@ fun CaptureScreen(
 
     val isInitiallyGranted = remember(context) {
         ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    }
+    val cameraOpenTracker = remember {
+        CameraOpenTracker(
+            modeLabel = if (state.captureOptimized) "MỚI" else "CŨ",
+            enteredAtNanos = enteredAtNanos,
+            initiallyGranted = isInitiallyGranted,
+        )
     }
 
     LaunchedEffect(Unit) {
@@ -147,15 +177,32 @@ fun CaptureScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    DisposableEffect(controller, lifecycleOwner, state.permission, isInitiallyGranted) {
-        val hasPermission = state.permission == CameraPermissionState.GRANTED || (state.permission == CameraPermissionState.UNKNOWN && isInitiallyGranted)
-        if (hasPermission) runCatching { controller.bindToLifecycle(lifecycleOwner) }
+    val hasCameraPermission = state.permission == CameraPermissionState.GRANTED ||
+        (state.permission == CameraPermissionState.UNKNOWN && isInitiallyGranted)
+    val cameraBindKey = captureCameraBindKey(state.captureOptimized, state.permission, hasCameraPermission)
+    DisposableEffect(controller, lifecycleOwner, cameraBindKey, isInitiallyGranted) {
+        if (hasCameraPermission) {
+            cameraOpenTracker.onBind()
+            runCatching { controller.bindToLifecycle(lifecycleOwner) }
+        }
         onDispose { runCatching { controller.unbind() } }
+    }
+    DisposableEffect(previewView, lifecycleOwner) {
+        val view = previewView ?: return@DisposableEffect onDispose {}
+        val observer = Observer<PreviewView.StreamState> { streamState ->
+            if (streamState == PreviewView.StreamState.STREAMING) {
+                cameraOpenTracker.onStreaming()
+            }
+        }
+        view.previewStreamState.observe(lifecycleOwner, observer)
+        onDispose { view.previewStreamState.removeObserver(observer) }
     }
     LaunchedEffect(state.lens) {
         runCatching { controller.cameraSelector = if (state.lens == CameraLens.BACK) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA }
     }
-    LaunchedEffect(state.flashEnabled) { runCatching { controller.enableTorch(state.flashEnabled) } }
+    LaunchedEffect(state.flashEnabled, state.lens) {
+        runCatching { controller.enableTorch(state.flashEnabled && state.lens == CameraLens.BACK) }
+    }
     LaunchedEffect(state.zoomLinear) { runCatching { controller.setLinearZoom(state.zoomLinear) } }
 
     CollectEffects(viewModel.effects) { effect ->
@@ -213,6 +260,7 @@ fun CaptureScreen(
                     controller = controller,
                     isInitiallyGranted = isInitiallyGranted,
                     isShutterFlashing = isShutterFlashing,
+                    onPreviewViewReady = { previewView = it },
                     onAction = viewModel::onAction,
                 )
                 if (state.images.isNotEmpty() || state.pendingImageCount > 0) {
@@ -226,6 +274,7 @@ fun CaptureScreen(
                             onSelect = { selectedImageId = it },
                             onRemove = { viewModel.onAction(CaptureAction.RemoveImage(it)) },
                             onMove = { from, to -> viewModel.onAction(CaptureAction.MoveImage(from, to)) },
+                            optimizedOrderAndScroll = state.captureOptimized,
                         )
                     }
                     val activeImage = state.images.find { it.id == selectedImageId } ?: state.images.lastOrNull()
@@ -274,6 +323,7 @@ fun CaptureScreen(
                     isShutterFlashing = true
                     viewModel.onAction(CaptureAction.TakePhoto)
                 },
+                onLockedCapture = { viewModel.onAction(CaptureAction.ShutterTapIgnored) },
                 onContinue = { viewModel.onAction(CaptureAction.Continue) },
             )
         }
@@ -370,6 +420,7 @@ private fun CameraStage(
     controller: LifecycleCameraController,
     isInitiallyGranted: Boolean,
     isShutterFlashing: Boolean,
+    onPreviewViewReady: (PreviewView) -> Unit,
     onAction: (CaptureAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -385,7 +436,12 @@ private fun CameraStage(
         val hasPermission = state.permission == CameraPermissionState.GRANTED || (state.permission == CameraPermissionState.UNKNOWN && isInitiallyGranted)
         if (hasPermission && state.cameraAvailable) {
             AndroidView(
-                factory = { PreviewView(it).apply { this.controller = controller } },
+                factory = {
+                    PreviewView(it).apply {
+                        this.controller = controller
+                        onPreviewViewReady(this)
+                    }
+                },
                 modifier = Modifier.fillMaxSize(),
             )
             if (isShutterFlashing) {
@@ -397,6 +453,7 @@ private fun CameraStage(
                         icon = if (state.flashEnabled) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
                         description = stringResource(R.string.capture_flash_desc),
                         active = state.flashEnabled,
+                        enabled = state.canSwitchCamera,
                     ) { onAction(CaptureAction.ToggleFlash) }
                 }
             }
@@ -405,6 +462,7 @@ private fun CameraStage(
                     CameraAction(
                         icon = Icons.Filled.Cameraswitch,
                         description = stringResource(R.string.capture_switch_camera_desc),
+                        enabled = state.canSwitchCamera,
                     ) { onAction(CaptureAction.ToggleLens) }
                 }
             }
@@ -472,13 +530,15 @@ private fun CameraAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
     active: Boolean = false,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Surface(
         onClick = onClick,
+        enabled = enabled,
         shape = CircleShape,
         color = if (active) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.58f),
-        contentColor = if (active) Color(0xFF1E1400) else Color.White,
+        contentColor = (if (active) Color(0xFF1E1400) else Color.White).copy(alpha = if (enabled) 1f else 0.4f),
     ) {
         Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) { Icon(icon, description, Modifier.size(20.dp)) }
     }
@@ -489,6 +549,7 @@ private fun CaptureBottomControls(
     state: CaptureState,
     onPick: () -> Unit,
     onCapture: () -> Unit,
+    onLockedCapture: () -> Unit,
     onContinue: () -> Unit,
 ) {
     Column(
@@ -502,6 +563,7 @@ private fun CaptureBottomControls(
         val totalImages = state.images.size + state.pendingImageCount
         val canAddImages = totalImages < MAX_CAPTURE_IMAGES
         val canCapture = state.permission == CameraPermissionState.GRANTED && state.cameraAvailable && canAddImages
+        val shutterInteraction = remember { MutableInteractionSource() }
         Box(
             Modifier
                 .size(84.dp)
@@ -513,7 +575,12 @@ private fun CaptureBottomControls(
                 .padding(5.dp)
                 .clip(CircleShape)
                 .background(if (canCapture) Color.White else Color.White.copy(alpha = 0.3f))
-                .clickable(enabled = canCapture && !state.isProcessing, onClick = onCapture),
+                .clickable(
+                    enabled = canCapture,
+                    interactionSource = shutterInteraction,
+                    indication = if (state.isProcessing) null else LocalIndication.current,
+                    onClick = { if (state.isProcessing) onLockedCapture() else onCapture() },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             if (state.isProcessing) {
@@ -550,11 +617,15 @@ private fun CaptureBottomControls(
                 )
             }
         } else {
+            val showContinuingSpinner = state.captureOptimized && state.isContinuing
             Button(
                 onClick = onContinue,
                 enabled = !state.isProcessing && !state.isContinuing,
                 shape = RoundedCornerShape(22.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    disabledContainerColor = if (showContinuingSpinner) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else Color.Unspecified,
+                ),
                 modifier = Modifier.height(44.dp),
             ) {
                 Row(
@@ -568,7 +639,15 @@ private fun CaptureBottomControls(
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF1E1400),
                     )
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp), tint = Color(0xFF1E1400))
+                    if (showContinuingSpinner) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = Color(0xFF1E1400),
+                        )
+                    } else {
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp), tint = Color(0xFF1E1400))
+                    }
                 }
             }
         }
@@ -585,25 +664,27 @@ fun LocketDraftStrip(
     selectedImageId: String? = null,
     onSelect: ((String) -> Unit)? = null,
     pendingCount: Int = 0,
+    optimizedOrderAndScroll: Boolean = false,
 ) {
+    val listState = rememberLazyListState()
+    val totalCount = images.size + pendingCount
+    if (optimizedOrderAndScroll) {
+        var previousCount by remember { mutableIntStateOf(totalCount) }
+        LaunchedEffect(totalCount) {
+            if (totalCount > previousCount && totalCount > 0) {
+                listState.animateScrollToItem(totalCount - 1)
+            }
+            previousCount = totalCount
+        }
+    }
     LazyRow(
+        state = listState,
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(vertical = 2.dp),
     ) {
-        items(pendingCount) {
-            val processing = stringResource(R.string.capture_processing_photo)
-            Box(
-                Modifier
-                    .size(76.dp)
-                    .clip(RoundedCornerShape(19.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(19.dp))
-                    .semantics { contentDescription = processing },
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp, color = MaterialTheme.colorScheme.primary)
-            }
+        if (!optimizedOrderAndScroll) {
+            items(pendingCount) { PendingDraftTile() }
         }
         itemsIndexed(images, key = { _, image -> image.id }) { index, image ->
             val isSelected = selectedImageId == image.id
@@ -680,7 +761,78 @@ fun LocketDraftStrip(
                 }
             }
         }
+        if (optimizedOrderAndScroll) {
+            items(pendingCount) { PendingDraftTile() }
+        }
     }
+}
+
+@Composable
+private fun PendingDraftTile() {
+    val processing = stringResource(R.string.capture_processing_photo)
+    Box(
+        Modifier
+            .size(76.dp)
+            .clip(RoundedCornerShape(19.dp))
+            .background(Color.White.copy(alpha = 0.08f))
+            .border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(19.dp))
+            .semantics { contentDescription = processing },
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+internal fun captureCameraBindKey(
+    captureOptimized: Boolean,
+    permission: CameraPermissionState,
+    hasPermission: Boolean,
+): Any = if (captureOptimized) hasPermission else permission
+
+internal class CameraOpenTracker(
+    private val modeLabel: String,
+    enteredAtNanos: Long = System.nanoTime(),
+    initiallyGranted: Boolean = true,
+) {
+    private var startedAtNanos: Long? = if (initiallyGranted) enteredAtNanos else null
+    var bindCount: Int = 0
+        private set
+    private var recorded = false
+
+    fun onBind(nowNanos: Long = System.nanoTime()) {
+        if (startedAtNanos == null) startedAtNanos = nowNanos
+        bindCount++
+    }
+
+    fun onStreaming(nowNanos: Long = System.nanoTime()): Boolean {
+        if (recorded) return false
+        recorded = true
+        val start = startedAtNanos ?: nowNanos
+        val elapsedMs = ((nowNanos - start) / 1_000_000).coerceAtLeast(0)
+        PerfStats.record("mở camera→khung ngắm", modeLabel, elapsedMs, bindCount)
+        return true
+    }
+}
+
+private fun buildOptimizedCaptureResolutionSelector(): ResolutionSelector {
+    val targetLong = MediaCompressionPolicy.PRIMARY_LONG_EDGE
+    val targetShort = targetLong * 3 / 4
+    return ResolutionSelector.Builder()
+        .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+        .setResolutionStrategy(
+            ResolutionStrategy(
+                Size(targetLong, targetShort),
+                ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+            ),
+        )
+        .setResolutionFilter { supportedSizes, _ ->
+            val ordered = DecodeSizing.prioritizeCaptureSizes(
+                supportedSizes.map { PixelSize(it.width, it.height) },
+                targetLong,
+            )
+            ordered.map { Size(it.width, it.height) }
+        }
+        .build()
 }
 
 fun resolveSelectedImageId(
