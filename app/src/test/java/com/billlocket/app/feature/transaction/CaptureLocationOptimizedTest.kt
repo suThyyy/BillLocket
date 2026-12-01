@@ -20,6 +20,9 @@ import com.billlocket.app.feature.capture.formatAccuracyRadius
 import com.billlocket.app.feature.location.AndroidDeviceLocationPort
 import com.billlocket.app.feature.location.DeviceFix
 import com.billlocket.app.feature.location.DeviceLocationPort
+import com.billlocket.app.feature.location.correctionThresholdMeters
+import com.billlocket.app.feature.location.distanceMeters
+import com.billlocket.app.feature.location.isCorrectionFixAcceptable
 import com.billlocket.app.perf.PerfFlags
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -186,6 +189,58 @@ class CaptureLocationOptimizedTest {
         advanceUntilIdle()
         assertEquals(hoGuom, viewModel.pointOf(second))
         assertTrue(viewModel.state.value.locationUpdatedImageIds.isEmpty())
+    }
+
+    // Review TB2: đứng yên trong nhà, fix network ±400 m lệch 300 m không được dời ảnh GPS ±10 m.
+    @Test
+    fun `move - standing still a rough network fix does not move a precise photo`() = runTest {
+        mode(true)
+        var next = DeviceFix(hoGuom, accuracyMeters = 10.0, provider = "gps")
+        val location = ScriptedLocation { Outcome.Success(next) }
+        val viewModel = viewModel(location)
+        viewModel.onAction(CaptureAction.WarmAutomaticLocation)
+        advanceUntilIdle()
+        shoot(viewModel)
+        advanceUntilIdle()
+        now += 20_000
+        next = DeviceFix(GeoPoint(hoGuom.latitude + 0.0027, hoGuom.longitude), accuracyMeters = 400.0, provider = "network")
+        val second = shoot(viewModel)
+        advanceUntilIdle()
+        assertTrue(location.requests.contains(CaptureViewModel.LOCATION_VERIFY_MAX_CACHE_AGE_MILLIS))
+        assertEquals(hoGuom, viewModel.pointOf(second))
+        assertTrue(viewModel.state.value.locationUpdatedImageIds.isEmpty())
+    }
+
+    @Test
+    fun `move - correction acceptance rules`() {
+        assertFalse(isCorrectionFixAcceptable(10.0, 400.0))
+        assertTrue(isCorrectionFixAcceptable(10.0, 35.0))
+        assertTrue(isCorrectionFixAcceptable(2_000.0, 2_000.0))
+        assertEquals(410.0, correctionThresholdMeters(10.0, 400.0), 0.0)
+        assertEquals(100.0, correctionThresholdMeters(8.0, 8.0), 0.0)
+        assertTrue(distanceMeters(hoGuom, myDinh) > correctionThresholdMeters(8.0, 8.0))
+    }
+
+    // Review T3: cả loạt ảnh dùng chung một lần lấy fix kiểm chứng.
+    @Test
+    fun `move - a burst of photos shares one verification request`() = runTest {
+        for (optimized in listOf(true, false)) {
+            mode(optimized)
+            var here = hoGuom
+            val location = ScriptedLocation { Outcome.Success(DeviceFix(here, accuracyMeters = 8.0)) }
+            val viewModel = viewModel(location)
+            viewModel.onAction(CaptureAction.WarmAutomaticLocation)
+            advanceUntilIdle()
+            shoot(viewModel)
+            advanceUntilIdle()
+            now += 20_000
+            here = myDinh
+            val burst = List(3) { shoot(viewModel) }
+            advanceUntilIdle()
+            val verifyCalls = location.requests.count { it == CaptureViewModel.LOCATION_VERIFY_MAX_CACHE_AGE_MILLIS }
+            assertEquals(if (optimized) 1 else 0, verifyCalls)
+            burst.forEach { assertEquals(if (optimized) myDinh else hoGuom, viewModel.pointOf(it)) }
+        }
     }
 
     // Case 4: chỉ có quyền vị trí gần đúng.

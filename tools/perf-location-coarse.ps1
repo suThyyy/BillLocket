@@ -1,4 +1,5 @@
 ﻿# Case 4 — chỉ cấp quyền "Vị trí gần đúng" (ACCESS_COARSE_LOCATION, Android 12+).
+# Cuối script trả lại quyền FINE/COARSE và dịch vụ vị trí như trước khi chạy.
 # CŨ: port vẫn hỏi GPS_PROVIDER -> SecurityException -> PermissionDenied (và loại fix > 500 m) -> 0/3 ảnh có vị trí.
 # MỚI: bỏ GPS khi thiếu FINE, nhận fix tới 3 000 m, lưu accuracy, nhãn "Vị trí ước tính (±2 km)" -> 3/3.
 # Mặc định đẩy fix network giả (test provider) cho kết quả lặp lại được; -RealProviders để dùng Wi-Fi/BTS thật.
@@ -16,16 +17,16 @@ $ErrorActionPreference = 'Continue'
 . "$PSScriptRoot\perf-location-common.ps1"
 $out = Join-Path $root "docs\assets\perf\$OutRoot\location-coarse-$Mode.csv"
 $raw = Join-Path $root "docs\assets\perf\$OutRoot\location-coarse-$Mode.log"
-$fine = 'android.permission.ACCESS_FINE_LOCATION'
-$coarse = 'android.permission.ACCESS_COARSE_LOCATION'
 $providers = @()
 $pusher = $null
 try {
+    Save-DeviceState
     Set-LocationFlag $Mode
     & $adb shell cmd location set-location-enabled true
     & $adb shell am force-stop $pkg
-    & $adb shell pm grant $pkg $coarse
-    & $adb shell pm revoke $pkg $fine
+    Set-AppPermission $coarseLocation $true
+    Set-AppPermission $fineLocation $false
+    Ensure-AutoLocation
     if (-not $RealProviders) {
         Enable-MockLocation
         Remove-TestProviders @('gps', 'network', 'fused')
@@ -55,8 +56,8 @@ try {
         Remove-TestProviders @('gps', 'network', 'fused')
         Restore-MockLocation
     }
-    & $adb shell pm grant $pkg $fine
-    & $adb shell pm grant $pkg $coarse
+    Restore-AutoLocation
+    Restore-DeviceState
     & $adb shell am force-stop $pkg
     Restore-LocationFlag
 }

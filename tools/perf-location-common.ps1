@@ -24,13 +24,82 @@ function Get-LocationLabels {
         ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ } | Select-Object -Unique
 }
 
+# Ghim capture=MỚI để chỉ cờ vị trí thay đổi giữa hai lượt đo.
 function Set-LocationFlag([string]$Mode) {
     $flag = if ($Mode -eq 'new') { 'true' } else { 'false' }
-    & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez location $flag | Out-Null
+    & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez capture true --ez location $flag | Out-Null
 }
 
 function Restore-LocationFlag {
-    & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez location true | Out-Null
+    & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez capture true --ez location true | Out-Null
+}
+
+$fineLocation = 'android.permission.ACCESS_FINE_LOCATION'
+$coarseLocation = 'android.permission.ACCESS_COARSE_LOCATION'
+
+function Test-PermissionGranted([string]$Permission) {
+    $dump = (& $adb shell dumpsys package $pkg) -join "`n"
+    $dump -match ([regex]::Escape($Permission) + ': granted=true')
+}
+
+# Ghi lại trạng thái máy (dịch vụ vị trí, quyền FINE/COARSE) để Restore-DeviceState trả đúng như cũ.
+function Save-DeviceState {
+    $script:deviceState = @{
+        LocationEnabled = ((& $adb shell cmd location is-location-enabled) -join '') -match 'true'
+        Fine = Test-PermissionGranted $fineLocation
+        Coarse = Test-PermissionGranted $coarseLocation
+    }
+    "trạng thái ban đầu: vị trí bật=$($script:deviceState.LocationEnabled) FINE=$($script:deviceState.Fine) COARSE=$($script:deviceState.Coarse)" | Write-Host
+}
+
+function Set-AppPermission([string]$Permission, [bool]$Granted) {
+    if ((Test-PermissionGranted $Permission) -eq $Granted) { return }
+    $verb = if ($Granted) { 'grant' } else { 'revoke' }
+    & $adb shell pm $verb $pkg $Permission
+}
+
+function Restore-DeviceState {
+    if ($null -eq $script:deviceState) { return }
+    $enabled = if ($script:deviceState.LocationEnabled) { 'true' } else { 'false' }
+    & $adb shell cmd location set-location-enabled $enabled
+    Set-AppPermission $coarseLocation $script:deviceState.Coarse
+    Set-AppPermission $fineLocation $script:deviceState.Fine
+}
+
+$chipOn = @('Vị trí bật', 'Location on')
+$chipOff = @('Vị trí tắt', 'Location off')
+
+function Find-AnyText([string[]]$Texts) {
+    foreach ($t in $Texts) { $n = Find-Node 'text' $t; if ($n) { return $n } }
+    $null
+}
+
+# Lựa chọn "tự gắn vị trí" (CaptureLocationPreference) phải BẬT, nếu không mọi ảnh ra "không có".
+# Bật qua chip trên màn chụp (cần quyền vị trí đã cấp); Restore-AutoLocation trả lại nếu đã đổi.
+function Ensure-AutoLocation {
+    Open-Capture
+    Start-Sleep -Seconds 3
+    $off = Find-AnyText $chipOff
+    if ($off) {
+        & $adb shell input tap $off[0] $off[1]
+        Start-Sleep -Seconds 2
+        if (-not (Find-AnyText $chipOn)) { throw 'không bật được "Vị trí bật" trên màn chụp (thiếu quyền vị trí?)' }
+        $script:autoLocationChanged = $true
+    } elseif (-not (Find-AnyText $chipOn)) {
+        'không thấy chip vị trí trên màn chụp, giả định đang bật' | Write-Host
+    }
+    Close-CaptureDiscard
+}
+
+function Restore-AutoLocation {
+    if (-not $script:autoLocationChanged) { return }
+    try {
+        Open-Capture
+        Start-Sleep -Seconds 3
+        $on = Find-AnyText $chipOn
+        if ($on) { & $adb shell input tap $on[0] $on[1]; Start-Sleep -Seconds 1 }
+        Close-CaptureDiscard
+    } catch { "không trả lại được chip vị trí: $_" | Write-Host }
 }
 
 # force-stop xóa lastAccurateLocation (@Singleton trong tiến trình) trước mỗi lượt.

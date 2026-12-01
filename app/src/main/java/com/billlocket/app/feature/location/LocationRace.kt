@@ -128,6 +128,22 @@ internal fun <T> pickFreshestFix(candidates: List<T>, describe: (T) -> CachedFix
     return best
 }
 
+internal const val CORRECTION_MIN_METERS = 100.0
+
+/**
+ * A background fix may replace an attached one only if it is not clearly worse: indoors a ±400 m
+ * network fix must not pull a ±10 m GPS fix 300 m away.
+ */
+internal fun isCorrectionFixAcceptable(attachedAccuracyMeters: Double?, freshAccuracyMeters: Double?): Boolean {
+    val fresh = freshAccuracyMeters ?: return attachedAccuracyMeters == null
+    val attached = attachedAccuracyMeters ?: return fresh <= CORRECTION_MIN_METERS
+    return fresh <= maxOf(attached * 2, CORRECTION_MIN_METERS)
+}
+
+/** Moves smaller than both error circles combined are noise, not a change of place. */
+internal fun correctionThresholdMeters(attachedAccuracyMeters: Double?, freshAccuracyMeters: Double?): Double =
+    maxOf(CORRECTION_MIN_METERS, (attachedAccuracyMeters ?: 0.0) + (freshAccuracyMeters ?: 0.0))
+
 internal fun distanceMeters(a: GeoPoint, b: GeoPoint): Double {
     val r = 6_371_000.0
     val lat1 = Math.toRadians(a.latitude)

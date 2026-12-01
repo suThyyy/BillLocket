@@ -20,8 +20,12 @@ $raw = Join-Path $root "docs\assets\perf\$OutRoot\location-indoor-$Mode.log"
 $providers = @()
 $pusher = $null
 try {
+    Save-DeviceState
     Set-LocationFlag $Mode
     & $adb shell cmd location set-location-enabled true
+    Set-AppPermission $coarseLocation $true
+    Set-AppPermission $fineLocation $true
+    Ensure-AutoLocation
     Enable-MockLocation
     $providers = Add-TestProviders @('gps', 'network', 'fused')
     'mode,round,taps,fix_ms,attached,attached_ms,missing' | Set-Content -Encoding utf8 $out
@@ -56,6 +60,8 @@ try {
     Stop-LocationPusher $pusher
     Remove-TestProviders @('gps', 'network', 'fused')
     Restore-MockLocation
+    Restore-AutoLocation
+    Restore-DeviceState
     & $adb shell am force-stop $pkg
     Restore-LocationFlag
 }
