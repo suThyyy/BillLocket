@@ -80,49 +80,83 @@ class AndroidMediaStore @Inject constructor(
         val safe = validated(staged.operationId, staged.imageId)
         val source = paths.stagingFile(safe)
         val inspection = inspect(source)
-        check(source.length() in 1..MAX_SOURCE_BYTES)
-        var outputBitmap = if (PerfFlags.captureOptimized) {
-            val decoded = decodeNearTarget(source, inspection)
-            val scaled = scaleLongEdge(decoded.bitmap, MediaCompressionPolicy.PRIMARY_LONG_EDGE)
-            if (scaled !== decoded.bitmap) decoded.bitmap.recycle()
-            val oriented =
-                if (decoded.oriented) scaled
-                else orient(scaled, inspection.orientationDegrees, inspection.mirrored)
-            if (oriented !== scaled) scaled.recycle()
-            oriented
-        } else {
-            val decoded = decodeLegacy(source, inspection.widthPx, inspection.heightPx)
-            val oriented = orient(decoded, inspection.orientationDegrees, inspection.mirrored)
-            if (oriented !== decoded) decoded.recycle()
-            val scaled = scaleLongEdge(oriented, MediaCompressionPolicy.PRIMARY_LONG_EDGE)
-            if (scaled !== oriented) oriented.recycle()
-            scaled
-        }
+        val stagedBytes = source.length()
+        check(stagedBytes in 1..MAX_SOURCE_BYTES)
         val output = File(source.parentFile, "${safe.imageId.value}.normalized")
-        compress(outputBitmap, output, MediaCompressionPolicy.PRIMARY_QUALITY)
-        if (output.length() > MediaCompressionPolicy.MAX_OUTPUT_BYTES) {
-            compress(outputBitmap, output, MediaCompressionPolicy.FALLBACK_QUALITY)
-        }
-        if (output.length() > MediaCompressionPolicy.MAX_OUTPUT_BYTES) {
-            val reduced = scaleLongEdge(outputBitmap, MediaCompressionPolicy.FALLBACK_LONG_EDGE)
-            compress(reduced, output, MediaCompressionPolicy.FALLBACK_QUALITY)
-            if (reduced !== outputBitmap) {
-                outputBitmap.recycle()
-                outputBitmap = reduced
+        var outputBitmap: Bitmap? = null
+        val width: Int
+        val height: Int
+        try {
+            outputBitmap = if (PerfFlags.captureOptimized) {
+                val decoded = decodeNearTarget(source, inspection)
+                val scaled = try {
+                    scaleLongEdge(decoded.bitmap, MediaCompressionPolicy.PRIMARY_LONG_EDGE)
+                } catch (t: Throwable) {
+                    decoded.bitmap.recycle()
+                    throw t
+                }
+                if (scaled !== decoded.bitmap) decoded.bitmap.recycle()
+                val oriented = if (decoded.oriented) scaled else {
+                    try {
+                        orient(scaled, inspection.orientationDegrees, inspection.mirrored)
+                    } catch (t: Throwable) {
+                        scaled.recycle()
+                        throw t
+                    }
+                }
+                if (oriented !== scaled) scaled.recycle()
+                oriented
+            } else {
+                val decoded = decodeLegacy(source, inspection.widthPx, inspection.heightPx)
+                val oriented = try {
+                    orient(decoded, inspection.orientationDegrees, inspection.mirrored)
+                } catch (t: Throwable) {
+                    decoded.recycle()
+                    throw t
+                }
+                if (oriented !== decoded) decoded.recycle()
+                val scaled = try {
+                    scaleLongEdge(oriented, MediaCompressionPolicy.PRIMARY_LONG_EDGE)
+                } catch (t: Throwable) {
+                    oriented.recycle()
+                    throw t
+                }
+                if (scaled !== oriented) oriented.recycle()
+                scaled
             }
+            compress(outputBitmap, output, MediaCompressionPolicy.PRIMARY_QUALITY)
+            if (output.length() > MediaCompressionPolicy.MAX_OUTPUT_BYTES) {
+                compress(outputBitmap, output, MediaCompressionPolicy.FALLBACK_QUALITY)
+            }
+            if (output.length() > MediaCompressionPolicy.MAX_OUTPUT_BYTES) {
+                val reduced = scaleLongEdge(outputBitmap, MediaCompressionPolicy.FALLBACK_LONG_EDGE)
+                if (reduced !== outputBitmap) {
+                    outputBitmap.recycle()
+                    outputBitmap = reduced
+                }
+                compress(outputBitmap, output, MediaCompressionPolicy.FALLBACK_QUALITY)
+            }
+            width = outputBitmap.width
+            height = outputBitmap.height
+        } finally {
+            if (outputBitmap != null && !outputBitmap.isRecycled) outputBitmap.recycle()
         }
-        val width = outputBitmap.width
-        val height = outputBitmap.height
-        outputBitmap.recycle()
         check(output.length() in 1..MediaCompressionPolicy.MAX_OUTPUT_BYTES)
         moveReplacing(output, source)
+        val normalizedBytes = source.length()
+        runCatching {
+            android.util.Log.i(
+                "PerfCapture",
+                "capture.staged mode=${PerfFlags.captureLabel} bytes=$stagedBytes kb=${stagedBytes / 1024} src=${inspection.widthPx}x${inspection.heightPx} out=${width}x${height} outKb=${normalizedBytes / 1024}",
+            )
+        }
         NormalizedMedia(
             staged = safe,
             canonicalUri = OwnedMediaReference.uri(safe.imageId.value),
             widthPx = width,
             heightPx = height,
             mimeType = JPEG_MIME,
-            sizeBytes = source.length(),
+            sizeBytes = normalizedBytes,
             checksumSha256 = sha256(source),
             capturedAtEpochMillis = inspection.capturedAtEpochMillis,
             locationCandidate = inspection.locationCandidate,
@@ -310,7 +344,9 @@ class AndroidMediaStore @Inject constructor(
     private class DecodedBitmap(val bitmap: Bitmap, val oriented: Boolean)
 
     private fun decodeNearTarget(file: File, inspection: DraftInspection): DecodedBitmap {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && inspection.mimeType.equals(JPEG_MIME, ignoreCase = true)) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            inspection.mimeType.lowercase(Locale.ROOT) in SUPPORTED_MIME_TYPES
+        ) {
             try {
                 return decodeWithImageDecoder(file, inspection)
             } catch (_: IOException) {
@@ -330,6 +366,7 @@ class AndroidMediaStore @Inject constructor(
         var oriented = true
         val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.memorySizePolicy = ImageDecoder.MEMORY_POLICY_LOW_RAM
             val size = info.size
             oriented = DecodeSizing.decoderAppliedOrientation(
                 inspection.widthPx,
@@ -402,21 +439,8 @@ class AndroidMediaStore @Inject constructor(
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private suspend fun <T> mediaOutcome(operation: String, block: suspend () -> T): Outcome<T> = withContext(Dispatchers.IO) {
-        try {
-            Outcome.Success(block())
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: IllegalArgumentException) {
-            Outcome.Failure(DomainFailure.StorageUnavailable("$operation:invalid_input"))
-        } catch (_: IllegalStateException) {
-            Outcome.Failure(DomainFailure.StorageUnavailable(operation))
-        } catch (_: IOException) {
-            Outcome.Failure(DomainFailure.StorageUnavailable(operation))
-        } catch (_: SecurityException) {
-            Outcome.Failure(DomainFailure.StorageUnavailable(operation))
-        }
-    }
+    private suspend fun <T> mediaOutcome(operation: String, block: suspend () -> T): Outcome<T> =
+        runMediaOutcome(operation, block)
 
     private companion object {
         const val JPEG_MIME = "image/jpeg"
@@ -428,6 +452,25 @@ class AndroidMediaStore @Inject constructor(
         val SUPPORTED_MIME_TYPES = setOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif")
     }
 }
+
+internal suspend fun <T> runMediaOutcome(operation: String, block: suspend () -> T): Outcome<T> =
+    withContext(Dispatchers.IO) {
+        try {
+            Outcome.Success(block())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: OutOfMemoryError) {
+            Outcome.Failure(DomainFailure.StorageUnavailable("$operation:out_of_memory"))
+        } catch (_: IllegalArgumentException) {
+            Outcome.Failure(DomainFailure.StorageUnavailable("$operation:invalid_input"))
+        } catch (_: IllegalStateException) {
+            Outcome.Failure(DomainFailure.StorageUnavailable(operation))
+        } catch (_: IOException) {
+            Outcome.Failure(DomainFailure.StorageUnavailable(operation))
+        } catch (_: SecurityException) {
+            Outcome.Failure(DomainFailure.StorageUnavailable(operation))
+        }
+    }
 
 private class MediaPaths(context: Context) {
     val finalRoot = File(context.filesDir, "media/images")

@@ -73,6 +73,8 @@ data class CaptureState(
     val isProcessing: Boolean = false,
     val pendingImageCount: Int = 0,
     val isContinuing: Boolean = false,
+    val canSwitchCamera: Boolean = true,
+    val captureOptimized: Boolean = true,
     val errorMessage: String? = null,
     val showDiscardConfirmation: Boolean = false,
     val showLocationConsent: Boolean = false,
@@ -94,6 +96,7 @@ sealed interface CaptureAction {
     data object PickImages : CaptureAction
     data class ImagesPicked(val uris: List<String>) : CaptureAction
     data object TakePhoto : CaptureAction
+    data object ShutterTapIgnored : CaptureAction
     data object EnableAutomaticLocation : CaptureAction
     data object DisableAutomaticLocation : CaptureAction
     data object WarmAutomaticLocation : CaptureAction
@@ -143,7 +146,7 @@ class CaptureViewModel @Inject constructor(
     private val modeLabel = if (optimized) "MỚI" else "CŨ"
     private val locationOptimized = PerfFlags.locationOptimized
     private val locationMode = if (locationOptimized) "MỚI" else "CŨ"
-    private val _state = MutableStateFlow(CaptureState(draftId, canRetryLocation = locationOptimized))
+    private val _state = MutableStateFlow(CaptureState(draftId, canRetryLocation = locationOptimized, captureOptimized = optimized))
     val state = _state.asStateFlow()
     private val effectChannel = Channel<CaptureEffect>(Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
@@ -210,6 +213,7 @@ class CaptureViewModel @Inject constructor(
                     CaptureLocationChoice.DISABLED -> prepareCapture()
                 }
             }
+            CaptureAction.ShutterTapIgnored -> recordIgnoredShutterTap()
             CaptureAction.DismissLocationConsent -> {
                 captureAfterLocationPermission = false
                 _state.update { it.copy(showLocationConsent = false) }
@@ -269,6 +273,7 @@ class CaptureViewModel @Inject constructor(
             is CaptureAction.ShutterReleased -> if (optimized && !discarding) releaseShutter(action.staged)
             is CaptureAction.PhotoCaptured -> {
                 inFlightCaptures.remove(action.staged.imageId.value)
+                syncCanSwitchCamera()
                 val attach = locationEnabled()
                 if (discarding) {
                     viewModelScope.launch { mediaStore.discardStaged(action.staged) }
@@ -282,21 +287,28 @@ class CaptureViewModel @Inject constructor(
             }
             is CaptureAction.CaptureFailed -> viewModelScope.launch {
                 inFlightCaptures.remove(action.staged.imageId.value)
+                syncCanSwitchCamera()
                 capturedAtNanos.remove(action.staged.imageId.value)
                 val released = releasedShutters.remove(action.staged.imageId.value)
                 removeSnapshot(action.staged.imageId.value, cancelJob = true)
                 mediaStore.discardStaged(action.staged)
                 if (released) {
+                    val remainingPending = (_state.value.pendingImageCount - 1).coerceAtLeast(0)
+                    onPostShutterCaptureFailed(remainingPending)
                     _state.update { it.copy(pendingImageCount = (it.pendingImageCount - 1).coerceAtLeast(0), errorMessage = "Không thể chụp ảnh") }
                 } else {
                     shotStartedAtNanos = null
+                    flushIgnoredShutterTaps()
+                    if (burstReadyCount == 0 && _state.value.images.isEmpty() && _state.value.pendingImageCount == 0 && !isCaptureInFlight()) {
+                        resetBurstTracking()
+                    }
                     _state.update { it.copy(isProcessing = false, errorMessage = "Không thể chụp ảnh") }
                 }
             }
-            CaptureAction.ToggleLens -> if (_state.value.frontCameraAvailable) _state.update {
+            CaptureAction.ToggleLens -> if (_state.value.frontCameraAvailable && !isCaptureInFlight()) _state.update {
                 it.copy(lens = if (it.lens == CameraLens.BACK) CameraLens.FRONT else CameraLens.BACK)
             }
-            CaptureAction.ToggleFlash -> if (_state.value.flashAvailable) _state.update {
+            CaptureAction.ToggleFlash -> if (_state.value.flashAvailable && !isCaptureInFlight()) _state.update {
                 it.copy(flashEnabled = !it.flashEnabled)
             }
             is CaptureAction.ZoomChanged -> _state.update { it.copy(zoomLinear = action.value.coerceIn(0f, 1f)) }
@@ -331,8 +343,13 @@ class CaptureViewModel @Inject constructor(
     private var discarding = false
     private var continueJob: Job? = null
     private val inFlightCaptures = mutableMapOf<String, StagedMedia>()
+    private var preparingCaptureCount = 0
     private val draftMutex = Mutex()
     private var shotStartedAtNanos: Long? = null
+    private var burstStartedAtNanos: Long? = null
+    private var burstReadyCount = 0
+    private var ignoredShutterTaps = 0
+    private var unreportedIgnoredTaps = 0
     private val capturedAtNanos = mutableMapOf<String, Long>()
     private val normalizeMutex = Mutex()
     private val releasedShutters = mutableSetOf<String>()
@@ -421,22 +438,42 @@ class CaptureViewModel @Inject constructor(
 
     private fun prepareCapture() = viewModelScope.launch {
         if (!canAddImages()) return@launch
-        shotStartedAtNanos = System.nanoTime()
-        _state.update { it.copy(isProcessing = true, errorMessage = null) }
+        val now = System.nanoTime()
+        if (burstStartedAtNanos == null && _state.value.images.isEmpty() && _state.value.pendingImageCount == 0 && !isCaptureInFlight()) {
+            burstStartedAtNanos = now
+            burstReadyCount = 0
+            ignoredShutterTaps = 0
+            unreportedIgnoredTaps = 0
+        }
+        shotStartedAtNanos = now
+        _state.update { it.copy(isProcessing = true, canSwitchCamera = false, errorMessage = null) }
         if (locationPreference.get() == CaptureLocationChoice.ENABLED && freshSessionFix(clock.nowEpochMillis()) == null) {
             warmAutomaticLocation()
         }
         val snapshot = createLocationWarmSnapshot()
-        val staged = when (val result = mediaStore.stageCapture(newOperationId(), MediaImageId(UUID.randomUUID().toString()))) {
-            is Outcome.Failure -> {
-                snapshot.job?.cancel()
-                _state.update { it.copy(isProcessing = false, errorMessage = "Không thể chuẩn bị ảnh") }
-                return@launch
+        preparingCaptureCount++
+        val staged = try {
+            when (val result = mediaStore.stageCapture(newOperationId(), MediaImageId(UUID.randomUUID().toString()))) {
+                is Outcome.Failure -> {
+                    snapshot.job?.cancel()
+                    shotStartedAtNanos = null
+                    flushIgnoredShutterTaps()
+                    if (burstReadyCount == 0 && _state.value.images.isEmpty() && _state.value.pendingImageCount == 0 && inFlightCaptures.isEmpty()) {
+                        resetBurstTracking()
+                    }
+                    _state.update { it.copy(isProcessing = false, errorMessage = "Không thể chuẩn bị ảnh") }
+                    return@launch
+                }
+                is Outcome.Success -> {
+                    inFlightCaptures[result.value.imageId.value] = result.value
+                    result.value
+                }
             }
-            is Outcome.Success -> result.value
+        } finally {
+            preparingCaptureCount = (preparingCaptureCount - 1).coerceAtLeast(0)
+            syncCanSwitchCamera()
         }
         stagedLocationSnapshots[staged.imageId.value] = snapshot
-        inFlightCaptures[staged.imageId.value] = staged
         effectChannel.send(CaptureEffect.CapturePhoto(staged, captureTarget.outputFile(staged)))
     }
 
@@ -454,6 +491,7 @@ class CaptureViewModel @Inject constructor(
             }
             normalizeMutex.withLock { normalizeAndAddNow(staged, attachCurrentLocation = false, isImport = true) }
         }
+        flushIgnoredShutterTaps()
         _state.update { it.copy(isProcessing = false) }
     }
 
@@ -472,10 +510,23 @@ class CaptureViewModel @Inject constructor(
         val snapshot = removeSnapshot(imageId, cancelJob = false)
         val attach = attachCurrentLocation && !isImport && locationEnabled()
 
-        when (val result = PerfMemory.measureNative("capture.normalize") { mediaStore.normalize(staged) }) {
+        val succeeded = when (val result = PerfMemory.measureNative("capture.normalize") { mediaStore.normalize(staged) }) {
             is Outcome.Failure -> {
                 mediaStore.discardStaged(staged)
+                if (!isImport) {
+                    if (optimized) {
+                        val remainingPending = (_state.value.pendingImageCount - 1).coerceAtLeast(0)
+                        onPostShutterCaptureFailed(remainingPending)
+                    } else {
+                        shotStartedAtNanos = null
+                        flushIgnoredShutterTaps()
+                        if (burstReadyCount == 0 && _state.value.images.isEmpty() && _state.value.pendingImageCount == 0 && !isCaptureInFlight()) {
+                            resetBurstTracking()
+                        }
+                    }
+                }
                 _state.update { it.copy(isProcessing = keepProcessing(it.isProcessing), errorMessage = "Ảnh không hợp lệ hoặc quá lớn") }
+                false
             }
             is Outcome.Success -> {
                 val now = clock.nowEpochMillis()
@@ -554,9 +605,10 @@ class CaptureViewModel @Inject constructor(
                         }
                     }
                 }
+                true
             }
         }
-        if (!isImport && !optimized) recordShot()
+        if (succeeded && !isImport && !optimized) recordShot()
     }
 
     private fun attachWarmedLocation(
@@ -649,10 +701,62 @@ class CaptureViewModel @Inject constructor(
         if (job.isActive) pendingNormalizations[imageId] = staged to job
     }
 
+    private fun isCaptureInFlight(): Boolean = preparingCaptureCount > 0 || inFlightCaptures.isNotEmpty()
+
+    private fun syncCanSwitchCamera() {
+        val allowed = !isCaptureInFlight()
+        if (_state.value.canSwitchCamera != allowed) {
+            _state.update { it.copy(canSwitchCamera = allowed) }
+        }
+    }
+
+    private fun recordIgnoredShutterTap() {
+        if (!_state.value.isProcessing || !canAddImages()) return
+        ignoredShutterTaps++
+        unreportedIgnoredTaps++
+    }
+
+    private fun flushIgnoredShutterTaps(nowNanos: Long = System.nanoTime()) {
+        if (unreportedIgnoredTaps == 0) return
+        val elapsedMs = burstStartedAtNanos?.let { ((nowNanos - it) / 1_000_000).coerceAtLeast(0) } ?: 0L
+        PerfStats.record("bấm bị bỏ qua", modeLabel, elapsedMs, ignoredShutterTaps)
+        unreportedIgnoredTaps = 0
+    }
+
+    private fun onPostShutterCaptureFailed(remainingPending: Int) {
+        if (burstStartedAtNanos == null) return
+        burstReadyCount = (burstReadyCount - 1).coerceAtLeast(0)
+        if (burstReadyCount == 0 && _state.value.images.isEmpty() && remainingPending == 0 && !isCaptureInFlight()) {
+            resetBurstTracking()
+        }
+    }
+
+    private fun resetBurstTracking() {
+        burstStartedAtNanos = null
+        burstReadyCount = 0
+        ignoredShutterTaps = 0
+        unreportedIgnoredTaps = 0
+    }
+
     private fun recordShot() {
         val started = shotStartedAtNanos ?: return
         shotStartedAtNanos = null
-        PerfStats.record("chụp→sẵn sàng", modeLabel, (System.nanoTime() - started) / 1_000_000, 1)
+        val now = System.nanoTime()
+        PerfStats.record("chụp→sẵn sàng", modeLabel, (now - started) / 1_000_000, 1)
+        val burstStart = burstStartedAtNanos
+        if (burstStart != null) {
+            burstReadyCount++
+            if (burstReadyCount >= MAX_CAPTURE_IMAGES) {
+                val burstMs = ((now - burstStart) / 1_000_000).coerceAtLeast(0)
+                PerfStats.record("bấm bị bỏ qua", modeLabel, burstMs, ignoredShutterTaps)
+                PerfStats.record("chụp 10 ảnh: tổng", modeLabel, burstMs, MAX_CAPTURE_IMAGES)
+                resetBurstTracking()
+            } else {
+                flushIgnoredShutterTaps(now)
+            }
+        } else {
+            flushIgnoredShutterTaps(now)
+        }
     }
 
     private fun recordLocation(imageId: String, attached: Boolean) {
@@ -873,6 +977,9 @@ class CaptureViewModel @Inject constructor(
         stopSettingsWatchIfIdle()
         capturedAtNanos.remove(id)
         val remaining = _state.value.images.filterNot { it.id == id }
+        if (remaining.isEmpty() && _state.value.pendingImageCount == 0 && !isCaptureInFlight()) {
+            resetBurstTracking()
+        }
         _state.update { current ->
             current.copy(
                 images = remaining,
@@ -911,6 +1018,8 @@ class CaptureViewModel @Inject constructor(
 
     private fun discardAndNavigateBack() = viewModelScope.launch {
         discarding = true
+        flushIgnoredShutterTaps()
+        resetBurstTracking()
         continueJob?.cancel()
         stopLocationWork()
         pendingNormalizations.values.toList().forEach { (staged, job) ->
