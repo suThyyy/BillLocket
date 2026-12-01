@@ -3,7 +3,9 @@
 # (Giao dịch mới nhất, Hôm nay, Tuần này). Nếu có 0 widget, updateAll gần như bằng 0 ms.
 #
 # Luồng mỗi lượt: Home -> nút "Ghi lại" -> "Bỏ qua ảnh" -> Editor -> nhập số tiền -> bấm Lưu ->
-# trích logcat "bấm Lưu→chi tiết" và "làm mới widget" -> quay lại Home.
+# trích logcat "bấm Lưu→chi tiết" và "làm mới widget" -> xóa vĩnh viễn giao dịch vừa tạo
+# (màn Chi tiết -> Xóa -> Xác nhận -> chờ snackbar Undo hết hạn để hard-delete và tự về Home)
+# để đảm bảo CŨ và MỚI luôn đo trên cùng một tập dữ liệu và trạng thái ngân sách.
 # Nếu màn hình bị khóa, đặt biến môi trường $env:PHONE_PIN trước khi chạy (không ghi PIN ra log).
 # Nếu máy không phải RMX3370 (1080x2400) và uiautomator không tìm thấy nút, chỉnh tọa độ dự phòng.
 #
@@ -16,6 +18,7 @@ param(
     [string]$Amount = '50000',
     [int]$SettleSeconds = 4,
     [string]$OutRoot = 'real-rmx3370',
+    [switch]$KeepDummy,
     [int]$RecordX = 540,
     [int]$RecordY = 2240,
     [int]$SkipX = 540,
@@ -23,7 +26,9 @@ param(
     [int]$AmountX = 540,
     [int]$AmountY = 700,
     [int]$SaveX = 940,
-    [int]$SaveY = 2180
+    [int]$SaveY = 2180,
+    [int]$DeleteX = 1005,
+    [int]$DeleteY = 165
 )
 
 $ErrorActionPreference = 'Continue'
@@ -34,6 +39,19 @@ $outDir = Join-Path $root "docs\assets\perf\$OutRoot"
 New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 $out = Join-Path $outDir "save-$Mode.csv"
 $raw = Join-Path $outDir "save-$Mode.log"
+
+function Read-PerfFlagsXml {
+    $xmlText = (& $adb shell run-as $pkg cat shared_prefs/perf_flags.xml 2>$null) -join "`n"
+    if ($xmlText -and $xmlText -match '<map') { return $xmlText }
+    return $null
+}
+
+function Get-PrefBool([string]$xmlText, [string]$key, [string]$defaultValue = 'true') {
+    if (-not $xmlText) { return $defaultValue }
+    $m = [regex]::Match($xmlText, "name=`"$([regex]::Escape($key))`"\s+value=`"(true|false)`"")
+    if ($m.Success) { return $m.Groups[1].Value }
+    return $defaultValue
+}
 
 function Unlock-DeviceIfNeeded {
     & $adb shell input keyevent KEYCODE_WAKEUP | Out-Null
@@ -80,6 +98,40 @@ function Tap-OrFallback($point, [int]$fx, [int]$fy, [string]$label) {
     }
 }
 
+function Remove-CurrentTransactionFromDetail {
+    $delBtn = Find-NodeAny 'content-desc' @('Xóa giao dịch?', 'Delete transaction?')
+    Tap-OrFallback $delBtn $DeleteX $DeleteY 'Xóa giao dịch?'
+    Start-Sleep -Milliseconds 700
+
+    $confirm = Find-NodeAny 'text' @('Xóa', 'Delete')
+    if (-not $confirm) {
+        Write-Host "  [cảnh báo] không thấy nút xác nhận Xóa, quay lại Home bằng Back"
+        & $adb shell input keyevent KEYCODE_BACK | Out-Null
+        Start-Sleep -Milliseconds 1200
+        return $false
+    }
+    & $adb shell input tap $confirm[0] $confirm[1] | Out-Null
+
+    # Chờ snackbar Undo (~4 s) tự hết để TransactionDetailViewModel chạy finalizeDeletion (hard-delete) và tự về Home.
+    $deadline = (Get-Date).AddSeconds(9)
+    $backOnHome = $false
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Milliseconds 900
+        if (Find-NodeAny 'content-desc' @('Ghi lại', 'Record')) {
+            $backOnHome = $true
+            break
+        }
+    }
+    if (-not $backOnHome) {
+        Write-Host "  [cảnh báo] chưa thấy màn Home sau khi xóa, nhấn Back"
+        & $adb shell input keyevent KEYCODE_BACK | Out-Null
+        Start-Sleep -Milliseconds 1000
+    }
+    # Cho đợt làm mới widget nền từ thao tác xóa lắng xong trước lượt kế tiếp.
+    Start-Sleep -Milliseconds 800
+    return $backOnHome
+}
+
 function Get-Percentile([double[]]$values, [double]$p) {
     if (-not $values -or $values.Count -eq 0) { return '' }
     $sorted = $values | Sort-Object
@@ -88,6 +140,8 @@ function Get-Percentile([double[]]$values, [double]$p) {
     return [math]::Round($sorted[$idx], 1)
 }
 
+$priorXml = Read-PerfFlagsXml
+$origSave = Get-PrefBool $priorXml 'save_optimized' 'true'
 $flag = if ($Mode -eq 'new') { 'true' } else { 'false' }
 
 try {
@@ -95,7 +149,7 @@ try {
     & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez save $flag | Out-Null
     Start-Sleep -Milliseconds 800
 
-    'mode,round,save_ms,images,widget_ms,widgets' | Set-Content -Encoding utf8 $out
+    'mode,round,save_ms,images,widget_ms,widgets,cleaned' | Set-Content -Encoding utf8 $out
     '' | Set-Content -Encoding utf8 $raw
 
     & $adb shell am force-stop $pkg | Out-Null
@@ -153,14 +207,19 @@ try {
             }
         } while (((-not $saveMs) -or (-not $widgetMs)) -and ((Get-Date) -lt $deadline))
 
+        # 6. Xóa vĩnh viễn giao dịch vừa tạo (hoặc quay lại Home nếu -KeepDummy)
+        $cleaned = $false
+        if ($KeepDummy) {
+            & $adb shell input keyevent KEYCODE_BACK | Out-Null
+            Start-Sleep -Milliseconds 1200
+        } else {
+            $cleaned = Remove-CurrentTransactionFromDetail
+        }
+
         "## round $r" | Add-Content -Encoding utf8 $raw
         $log | Add-Content -Encoding utf8 $raw
-        "$Mode,$r,$saveMs,$images,$widgetMs,$widgets" | Add-Content -Encoding utf8 $out
-        Write-Host ("$Mode round $r  save=${saveMs}ms (ảnh=$images)  widget=${widgetMs}ms (widgets=$widgets)")
-
-        # 6. Quay lại Home (Detail -> Home)
-        & $adb shell input keyevent KEYCODE_BACK | Out-Null
-        Start-Sleep -Milliseconds 1200
+        "$Mode,$r,$saveMs,$images,$widgetMs,$widgets,$cleaned" | Add-Content -Encoding utf8 $out
+        Write-Host ("$Mode round $r  save=${saveMs}ms (ảnh=$images)  widget=${widgetMs}ms (widgets=$widgets)  cleaned=$cleaned")
     }
 
     $rows = Import-Csv $out
@@ -186,6 +245,6 @@ try {
 } finally {
     & $adb shell rm -f /sdcard/ui.xml | Out-Null
     & $adb shell am force-stop $pkg | Out-Null
-    & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez save true | Out-Null
+    & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez save $origSave | Out-Null
     & $adb shell input keyevent KEYCODE_HOME | Out-Null
 }
