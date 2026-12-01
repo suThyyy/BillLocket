@@ -1,0 +1,11 @@
+﻿--------- beginning of main
+12-01 13:58:27.864 25371 25371 I PerfStats: vị trí: lấy fix mode=MỚI ms=1 rows=0
+12-01 13:58:30.864 25371 25371 I PerfStats: vị trí: lấy fix mode=MỚI ms=1 rows=0
+12-01 13:58:32.823 25371 25371 I PerfStats: vị trí: lấy fix mode=MỚI ms=1870 rows=95
+12-01 13:58:32.840 25371 25371 I PerfStats: vị trí: đã gắn mode=MỚI ms=11666 rows=1
+12-01 13:58:32.841 25371 25371 I PerfLocation: gắn bù mode=MỚI imageId=36ef8a59-4e6a-49af-af3a-b9b62c96caef lat=21.044230 lng=105.815895 accuracy=95.0 ageMs=29219 source=backfill/network
+12-01 13:58:32.858 25371 25371 I PerfStats: vị trí: đã gắn mode=MỚI ms=9550 rows=1
+12-01 13:58:32.858 25371 25371 I PerfLocation: gắn bù mode=MỚI imageId=ac3e4d58-6c2f-4390-9409-9bc50c18de92 lat=21.044230 lng=105.815895 accuracy=95.0 ageMs=29237 source=backfill/network
+--- nhãn trên ảnh ---
+Vị trí bật
+Đã thêm vị trí

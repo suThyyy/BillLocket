@@ -1,0 +1,51 @@
+﻿
+## run 1 (TTID=216 TTFD=364)
+--------- beginning of main
+12-01 14:06:55.497  5120  5120 I PerfStats: khởi động: lên lịch WorkManager mode=CŨ/main ms=4 rows=1
+12-01 14:06:55.657  5120  5478 I PerfStats: khởi động: db.onOpen mode=CŨ ms=26 rows=60
+12-01 14:06:55.782  5120  5120 I PerfStats: page mode=SQL+FTS ms=40 rows=3
+## run 2 (TTID=222 TTFD=367)
+--------- beginning of main
+12-01 14:06:58.748  5307  5307 I PerfStats: khởi động: lên lịch WorkManager mode=CŨ/main ms=3 rows=1
+12-01 14:06:58.910  5307  5575 I PerfStats: khởi động: db.onOpen mode=CŨ ms=23 rows=60
+12-01 14:06:59.029  5307  5307 I PerfStats: page mode=SQL+FTS ms=35 rows=3
+## run 3 (TTID=204 TTFD=348)
+--------- beginning of main
+12-01 14:07:02.013  5513  5513 I PerfStats: khởi động: lên lịch WorkManager mode=CŨ/main ms=3 rows=1
+12-01 14:07:02.164  5513  5753 I PerfStats: khởi động: db.onOpen mode=CŨ ms=22 rows=60
+12-01 14:07:02.284  5513  5513 I PerfStats: page mode=SQL+FTS ms=36 rows=3
+## run 4 (TTID=207 TTFD=365)
+--------- beginning of main
+12-01 14:07:05.226  5605  5605 I PerfStats: khởi động: lên lịch WorkManager mode=CŨ/main ms=3 rows=1
+12-01 14:07:05.381  5605  5865 I PerfStats: khởi động: db.onOpen mode=CŨ ms=25 rows=60
+12-01 14:07:05.508  5605  5605 I PerfStats: page mode=SQL+FTS ms=23 rows=3
+## run 5 (TTID=202 TTFD=357)
+--------- beginning of main
+12-01 14:07:08.438  5804  5804 I PerfStats: khởi động: lên lịch WorkManager mode=CŨ/main ms=3 rows=1
+12-01 14:07:08.600  5804  5960 I PerfStats: khởi động: db.onOpen mode=CŨ ms=30 rows=60
+12-01 14:07:08.716  5804  5804 I PerfStats: page mode=SQL+FTS ms=42 rows=3
+## run 6 (TTID=191 TTFD=332)
+--------- beginning of main
+12-01 14:07:11.625  5897  5897 I PerfStats: khởi động: lên lịch WorkManager mode=CŨ/main ms=3 rows=1
+12-01 14:07:11.769  5897  6072 I PerfStats: khởi động: db.onOpen mode=CŨ ms=26 rows=60
+12-01 14:07:11.893  5897  5897 I PerfStats: page mode=SQL+FTS ms=37 rows=3
+## run 7 (TTID=212 TTFD=364)
+--------- beginning of main
+12-01 14:07:14.829  6014  6014 I PerfStats: khởi động: lên lịch WorkManager mode=CŨ/main ms=3 rows=1
+12-01 14:07:14.991  6014  6167 I PerfStats: khởi động: db.onOpen mode=CŨ ms=24 rows=60
+12-01 14:07:15.112  6014  6014 I PerfStats: page mode=SQL+FTS ms=22 rows=3
+## run 8 (TTID=206 TTFD=363)
+--------- beginning of main
+12-01 14:07:18.025  6106  6106 I PerfStats: khởi động: lên lịch WorkManager mode=CŨ/main ms=3 rows=1
+12-01 14:07:18.180  6106  6291 I PerfStats: khởi động: db.onOpen mode=CŨ ms=22 rows=60
+12-01 14:07:18.311  6106  6106 I PerfStats: page mode=SQL+FTS ms=38 rows=3
+## run 9 (TTID=201 TTFD=350)
+--------- beginning of main
+12-01 14:07:21.243  6215  6215 I PerfStats: khởi động: lên lịch WorkManager mode=CŨ/main ms=3 rows=1
+12-01 14:07:21.402  6215  6466 I PerfStats: khởi động: db.onOpen mode=CŨ ms=28 rows=60
+12-01 14:07:21.524  6215  6215 I PerfStats: page mode=SQL+FTS ms=35 rows=3
+## run 10 (TTID=208 TTFD=372)
+--------- beginning of main
+12-01 14:07:24.548  6356  6356 I PerfStats: khởi động: lên lịch WorkManager mode=CŨ/main ms=3 rows=1
+12-01 14:07:24.705  6356  6592 I PerfStats: khởi động: db.onOpen mode=CŨ ms=24 rows=60
+12-01 14:07:24.836  6356  6356 I PerfStats: page mode=SQL+FTS ms=22 rows=3
