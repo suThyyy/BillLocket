@@ -438,73 +438,65 @@ $$\text{Cải thiện (\%)} = \frac{\text{Giá trị trước} - \text{Giá tr�
 
 ## 11. Đợt tối ưu 2: chụp ảnh, vị trí, bấm Lưu, khởi động
 
-Cơ chế từng case: [GHI-CHU-DOT-2.md](GHI-CHU-DOT-2.md). Mọi phép đo chạy trên bản `benchmark`, cùng APK, chỉ đổi cờ của case. Kết quả điền vào Bảng 4.9 của báo cáo bằng cách thay `{{SO:…}}`.
+Cơ chế từng case: mục 3.3.5–3.4.6 của [BAO-CAO.md](../01-bao-cao/BAO-CAO.md). Số đã đo và ghi chú: [KET-QUA.md](../assets/perf/rmx3370-dot2/KET-QUA.md). Mọi phép đo chạy trên bản `benchmark`, cùng APK, chỉ đổi cờ của case. Logcat: `PerfStats` (số đo), `PerfLocation` (tọa độ từng ảnh), `PerfCapture` (bộ nhớ, kích thước ảnh).
 
 ### 11.1. Chuẩn bị
 
 1. Cài `app-benchmark.apk`, nạp D2b (§3). Cấp quyền camera và vị trí chính xác.
-2. Màn hình luôn mở, máy không khóa (hoặc đặt `$env:PHONE_PIN` cho `perf-capture-ux`, `perf-camera-open`, `perf-save`, `perf-startup-amstart`).
-3. **Trước `perf-save.ps1`:** đặt 3–4 widget BillLocket lên màn hình chính.
-4. Script vị trí cần `appops` mock location cho shell (script tự bật và trả lại). Toạ độ bấm mặc định cho RMX3370 (1080 × 2400).
-5. Lưu số đợt 2 vào **thư mục riêng** để không ghi đè log đợt 1 (`capture-ux-*`, `capture-late-location-*` trong `real-rmx3370/` đang là minh chứng của Bảng 4.8). Script vị trí không tự tạo thư mục:
+2. Màn hình luôn mở, máy không khóa (hoặc đặt `$env:PHONE_PIN` cho `perf-capture-ux`, `perf-camera-open`, `perf-startup-amstart`).
+3. **Trước khi đo bấm Lưu:** đặt 2 widget BillLocket ("Giao dịch mới nhất", "Tuần này"), giao diện tiếng Việt.
+4. Script vị trí tự bật và trả lại `appops` mock location. Toạ độ bấm mặc định cho RMX3370 (1080 × 2400).
+5. Script đợt 2 ghi vào `-OutRoot rmx3370-dot2` (số đã công bố). **Chạy lại sẽ ghi đè**, nên đo lại thì đặt tên khác. Không để mặc định `real-rmx3370` vì đó là log đợt 1. Script vị trí không tự tạo thư mục:
 
 ```powershell
-$o = 'real-rmx3370-dot2'
-foreach ($d in $o, "$o\taps", "$o\late25") { New-Item -ItemType Directory -Force "docs\assets\perf\$d" }
+$o = 'rmx3370-dot2-lan2'          # lần đo đã công bố dùng 'rmx3370-dot2'
+New-Item -ItemType Directory -Force "docs\assets\perf\$o"
 ```
 
 ### 11.2. Lệnh đo (mỗi dòng chạy lại với `-Mode new`)
 
 ```powershell
-# Case 1: chụp liền 10 ảnh. Hai kiểu chạy ghi cùng tên file nên tách thư mục
+# Case 1: chụp liền tới đủ 10 ảnh, bấm cách 300 ms
 .\tools\perf-capture-ux.ps1 -Mode old -Rounds 3 -TargetPhotos 10 -GapMs 300 -OutRoot $o
-.\tools\perf-capture-ux.ps1 -Mode old -Rounds 3 -Taps 10 -GapMs 300 -OutRoot "$o\taps"
 # Case 6: mở màn chụp
 .\tools\perf-camera-open.ps1 -Mode old -Rounds 10 -OutRoot $o
-# Case 2, 3, 4: vị trí giả (test provider)
-.\tools\perf-location-indoor.ps1 -Mode old -Rounds 3 -OutRoot $o
-.\tools\perf-location-move.ps1 -Mode old -OutRoot $o
+# Case 2: GPS im lặng, mạng ±150 m (mặc định 35 m không tái hiện được đúng điều kiện đã đo)
+.\tools\perf-location-indoor.ps1 -Mode old -Rounds 3 -NetworkAccuracy 150 -OutRoot $o
+# Case 3, 4: vị trí giả (test provider)
+.\tools\perf-location-move.ps1 -Mode old -Rounds 2 -OutRoot $o
 .\tools\perf-location-coarse.ps1 -Mode old -OutRoot $o          # thêm -RealProviders để dùng Wi-Fi/BTS thật
-# Case 5: tắt rồi bật định vị, hai độ trễ
+# Case 5: tắt rồi bật định vị sau 8 s (đo -DelaySeconds khác thì đổi -OutRoot, tên file trùng nhau)
 .\tools\perf-capture-late-location.ps1 -Mode old -OutRoot $o
-.\tools\perf-capture-late-location.ps1 -Mode old -DelaySeconds 25 -OutRoot "$o\late25"
-# Bấm Lưu khi có widget (script tự xóa giao dịch đo sau mỗi lượt)
-.\tools\perf-save.ps1 -Mode old -Rounds 7 -OutRoot $o
 # Khởi động lạnh (lấy trung vị lượt 2..10)
 .\tools\perf-startup-amstart.ps1 -Mode old -SkipSeed -Runs 10 -OutRoot $o
 ```
 
-`perf-location-common.ps1` là hàm dùng chung (ghim cờ, lưu và khôi phục quyền, dịch vụ vị trí, chip "Vị trí bật"), không chạy trực tiếp.
+Bấm Lưu dùng **`tools/perf-save-adb.sh`** (Git Bash; tự đặt cờ, xóa giao dịch đo sau mỗi lượt, cần thư mục có sẵn):
 
-### 11.3. Lấy số cho từng chỗ trống
+```bash
+bash tools/perf-save-adb.sh old 7 docs/assets/perf/rmx3370-dot2-lan2/save-old.csv
+bash tools/perf-save-adb.sh new 7 docs/assets/perf/rmx3370-dot2-lan2/save-new.csv
+```
 
-| Tên trong `{{SO:…}}` | File kết quả | Cột / dòng |
+`tools/perf-save.ps1` còn chập chờn (không tìm được nút ở một số lượt), không dùng cho số công bố. `perf-location-common.ps1` là hàm dùng chung, không chạy trực tiếp.
+
+### 11.3. File kết quả
+
+| Chỉ số ở Bảng 4.9 | File | Cột / dòng |
 | --- | --- | --- |
-| `chụp 10 ảnh: tổng` | `capture-ux-<mode>.csv` (TargetPhotos) | `burst_10_ms` |
-| `chụp 10 ảnh: xử lý xong` | như trên | `burst_10_done_ms` |
-| `bấm bị bỏ qua` | như trên | `ignored_taps` |
-| `chụp→sẵn sàng đợt 2` | như trên | `shot_ms` |
-| `capture.normalize: thời gian` / `: đỉnh native heap` | như trên | `normalize_ms` / `normalize_mb` |
-| `capture.staged: độ phân giải` / `: kích thước tệp tạm` | như trên | `staged_src` / `staged_kb` |
-| `vị trí trong nhà: lấy fix` / `: đã gắn` / `: ảnh có vị trí` | `location-indoor-<mode>.csv` | `fix_ms` / `attached_ms` / `attached` trên `taps` |
-| `đổi chỗ: ảnh 2 đúng nơi` / `: ảnh 2 cách điểm B` | `location-move-<mode>.csv`, dòng `photo = 2` | `correct_place` / `dist_to_B_m` |
-| `đổi chỗ: đã sửa vị trí` | màn hình console / `.log` | `vị trí: đã sửa … ms` (CŨ không có) |
-| `vị trí gần đúng: ảnh có vị trí` / `: đã gắn` | `location-coarse-<mode>.csv` | `attached` trên `taps` / `attached_ms` |
-| `bật lại định vị sau 8 s: ảnh có vị trí` / `: đã gắn` | `capture-late-location-<mode>.log` | dòng `vị trí: đã gắn` trên 2 ảnh |
-| `bật lại định vị sau 25 s: ảnh có vị trí` | `late25/…log` | như trên |
-| `mở camera→khung ngắm` / `mở camera: số lần bind` | `camera-open-<mode>.csv` | `open_ms` / `binds` |
-| `bấm Lưu→chi tiết` / `làm mới widget` / `bấm Lưu: số widget` | `save-<mode>.csv` | `save_ms` / `widget_ms` / `widgets` |
-| `khởi động: db.onOpen` / `: số lệnh SQL` / `: lên lịch WorkManager` | `startup-deferred-<mode>.csv`, lượt 2..10 | `db_open_ms` / `db_open_sql` / `work_ms` |
-| `khởi động lạnh: TTID` / `: TTFD` | như trên | `ttid_ms` / `ttfd_ms` |
-| `đợt 2: ngày đo` | — | ngày chạy script |
-| `thay đổi % <tên>` | tính từ hai số trên | (MỚI − CŨ) / CŨ × 100% như mục 4.3 của báo cáo (âm là giảm) |
-
-Giá trị thay vào là **số hoặc tỷ số** (đơn vị đã ghi sẵn trong tài liệu). Riêng `thay đổi % …` ghi kèm dấu và `%`. Chỉ số không đo được thì ghi "không có", không để trống.
+| Chụp liền 10 ảnh | `capture-ux-<mode>.csv` | `burst_10_ms`, `burst_10_done_ms`, `ignored_taps`, `shot_ms`, `normalize_ms`, `normalize_mb`, `staged_kb`, `staged_src` |
+| GPS yếu | `location-indoor-<mode>.csv` | `fix_ms`, `attached_ms` |
+| Đổi chỗ | `location-move-<mode>.csv` (dòng `photo = 2`) và `.log` | `correct_place`, `dist_to_B_m`; `vị trí: đã sửa` |
+| Vị trí gần đúng | `location-coarse-<mode>.csv` | `attached`, `attached_ms` |
+| Tắt rồi bật định vị | `capture-late-location-<mode>.log` | `vị trí: đã gắn` |
+| Mở màn chụp | `camera-open-<mode>.csv` | `open_ms`, `binds` |
+| Bấm Lưu | `save-<mode>.csv` | `save_ms`, `widget_ms`, `widgets` |
+| Khởi động | `startup-deferred-<mode>.csv`, lượt 2..10 | `ttid_ms`, `ttfd_ms`, `db_open_ms`, `db_open_sql`, `work_ms`, `work_mode` |
 
 ### 11.4. Lưu ý khi đọc
 
 - `chụp 10 ảnh: tổng` kết thúc lúc bấm xong tấm 10; `xử lý xong` mới là mốc không còn ảnh chờ.
-- Khởi động: lượt đầu ở MỚI có thể chạy đủ lệnh để đóng dấu. Số `lên lịch WorkManager` CŨ gồm cả khởi tạo WorkManager.
+- Case 2 cần cache không có fix tốt (≤ 100 m, dưới 10 phút); lượt dính cache (lấy fix vài ms) phải loại và ghi lại.
+- Khởi động: lượt đầu ở MỚI chạy đủ lệnh để đóng dấu. Số `lên lịch WorkManager` CŨ gồm cả khởi tạo WorkManager.
 - Case 2–4 dùng vị trí giả: kết quả nói về logic chọn vị trí, không phải chất lượng sóng thật.
 - Script bị ngắt giữa chừng: chạy khối dọn máy ở [KICH-BAN-DEMO.md](../02-thuyet-trinh/KICH-BAN-DEMO.md) §3.
-

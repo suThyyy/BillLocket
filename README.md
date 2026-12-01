@@ -395,9 +395,6 @@ BillLocket/
 | [Google Maps](docs/06-ky-thuat/07-MAP-PROVIDER.md) | Quyết định nhà cung cấp và cách bảo vệ API key |
 | [Media và backup](docs/06-ky-thuat/08-MEDIA-STORAGE-BACKUP.md) | Lưu ảnh, cleanup, export và restore |
 | [Đặc tả hiện tại](docs/06-ky-thuat/15-CURRENT-PRODUCT-SPEC-AND-ROADMAP.md) | Trạng thái sản phẩm và roadmap |
-| [Voice, localization và AI](docs/06-ky-thuat/16-VOICE-LOCALIZATION-AI-PLAN.md) | Thiết kế các tiện ích hỗ trợ thông minh |
-| [Kế hoạch ổn định demo](docs/06-ky-thuat/17-DEMO-STABILIZATION-PLAN.md) | Tiêu chí ổn định và kiểm thử thiết bị |
-| [Sổ tay bảo vệ đồ án](docs/06-ky-thuat/BILLOCKET-DEFENSE-HANDBOOK.md) | Tra cứu nhanh kiến trúc, tính năng và câu hỏi vấn đáp |
 | [Architecture Decisions](docs/06-ky-thuat/DECISIONS.md) | Các ADR quan trọng của dự án |
 | [Tính năng tương lai](docs/06-ky-thuat/FUTURE_FEATURES.md) | Ý tưởng chưa thuộc phạm vi V1 |
 

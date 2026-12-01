@@ -30,8 +30,7 @@
   - [1. Tính cấp thiết của đề tài](#1-tính-cấp-thiết-của-đề-tài)
   - [2. Đặt vấn đề tại ứng dụng BillLocket](#2-đặt-vấn-đề-tại-ứng-dụng-billlocket)
   - [3. Mục tiêu và nhiệm vụ](#3-mục-tiêu-và-nhiệm-vụ)
-  - [4. Đối tượng và phạm vi](#4-đối-tượng-và-phạm-vi)
-  - [5. Phương pháp và bố cục](#5-phương-pháp-và-bố-cục)
+  - [4. Phạm vi và phương pháp](#4-phạm-vi-và-phương-pháp)
 - [CHƯƠNG 1: TỔNG QUAN VÀ BỐI CẢNH](#chương-1-tổng-quan-và-bối-cảnh)
   - [1.1. Bức tranh tổng thể và phạm vi đề tài](#11-bức-tranh-tổng-thể-và-phạm-vi-đề-tài)
   - [1.2. Bài toán ngoài thực tế](#12-bài-toán-ngoài-thực-tế)
@@ -127,11 +126,11 @@
 
 ### 1. Tính cấp thiết của đề tài
 
-Ứng dụng quản lý chi tiêu *offline-first* lưu toàn bộ lịch sử giao dịch và ảnh hóa đơn ngay trên điện thoại. Không có máy chủ lọc và tổng hợp hộ, mọi chi phí CPU, RAM và bộ nhớ trong dồn lên máy người dùng. Cách làm đơn giản như nạp cả bảng rồi lọc bằng Kotlin chạy ổn ở dữ liệu nhỏ, nhưng khi lịch sử lên 10.000–50.000 giao dịch sẽ vượt ngân sách khung hình, làm phình heap và kéo dài thời gian thao tác.
+Ứng dụng quản lý chi tiêu *offline-first* lưu toàn bộ giao dịch và ảnh hóa đơn trên điện thoại, nên mọi chi phí CPU, RAM, bộ nhớ trong dồn lên máy người dùng. Cách nạp cả bảng rồi lọc bằng Kotlin chạy ổn khi dữ liệu nhỏ, nhưng ở 10.000–50.000 giao dịch sẽ vượt ngân sách khung hình và phình heap.
 
 ### 2. Đặt vấn đề tại ứng dụng BillLocket
 
-**BillLocket** là nhật ký chi tiêu *offline-first*, *photo-first* trên Android (Kotlin, Jetpack Compose, Room/SQLite) gồm ghi thu chi kèm ảnh, lịch theo tháng, thống kê, bản đồ ảnh và widget. Khảo sát sơ bộ (chi tiết ở Bảng 1.4 và mục 4.4) cho thấy bốn điểm nghẽn chính: nạp toàn bộ bảng kèm ảnh vào RAM khi mở lịch sử hoặc widget; tìm kiếm duyệt chuỗi bằng Kotlin và bỏ qua FTS4; Room phát lại `Flow` và tính tổng lịch trong Kotlin sau mỗi lần ghi; bản phát hành chưa bật R8, chưa có Baseline Profile và chạy I/O sao lưu trên luồng chính. Ngoài ra, độ trễ bấm "Lưu" chưa được đo theo quy mô (lỗi Cashew #1090), còn luồng chụp hóa đơn khóa nút chụp suốt lúc ghi tệp và giải mã ảnh 16 MP, đồng thời dễ mất vị trí do lỗi hộp thoại đồng ý và bỏ cuộc ngay khi tín hiệu đến trễ. Đợt rà soát thứ hai tìm thêm các điểm chờ trong định vị khi chụp, bấm Lưu khi có widget và khởi động lạnh.
+**BillLocket** là nhật ký chi tiêu *offline-first*, *photo-first* trên Android (Kotlin, Jetpack Compose, Room/SQLite). Rà soát mã nguồn (Bảng 1.4) cho thấy: lịch sử, tìm kiếm và widget nạp cả bảng; Room phát lại `Flow` sau mỗi lần ghi; bản phát hành chưa bật R8; luồng chụp hóa đơn khóa nút và dễ mất vị trí. Đợt rà soát thứ hai tìm thêm các điểm chờ khi định vị, bấm Lưu có widget và khởi động lạnh.
 
 ### 3. Mục tiêu và nhiệm vụ
 
@@ -141,13 +140,9 @@
 2. **Mở app và bấm Lưu không phải chờ:** bật R8, đo độ trễ lưu theo quy mô, không để widget chặn nút Lưu, bỏ việc lặp lại lúc mở app; ghi nhận trung thực khởi tạo trì hoãn và Baseline Profile.
 3. **Tối ưu trải nghiệm chụp hóa đơn:** mở khóa nút chụp sớm, chuẩn hóa ảnh ở nền, rồi xử lý sáu tình huống thật (chụp liền 10 ảnh, GPS yếu, đổi chỗ, vị trí gần đúng, tắt/bật định vị, mở màn chụp).
 
-### 4. Đối tượng và phạm vi
+### 4. Phạm vi và phương pháp
 
-Đối tượng nghiên cứu là tầng dữ liệu Room/SQLite, luồng `Flow`, tái cấu trúc Compose, khởi động và luồng chụp hóa đơn của BillLocket (kịch bản S1–S15: khởi động, Home, tìm kiếm, cuộn, thống kê, bản đồ, widget, DAO, APK, lưu giao dịch, chụp ảnh và gắn vị trí). Ngoài phạm vi gồm bảo mật, pin, AI/OCR, đồng bộ đám mây, GPU overdraw, bản đồ nền offline và nâng cấp Compose BOM; dung lượng ảnh lưu trữ chỉ ước tính.
-
-### 5. Phương pháp và bố cục
-
-Đề tài kết hợp phân tích độ phức tạp với đo định lượng lặp lại trên cùng thiết bị, cùng dữ liệu nhờ cơ chế công tắc `PerfFlags`, báo trung vị và % thay đổi theo ngưỡng Android vitals, Nielsen và Doherty. Báo cáo gồm năm chương: (1) Tổng quan và bối cảnh; (2) Cơ sở lý thuyết; (3) Giải pháp tối ưu theo việc người dùng làm; (4) Thực nghiệm và đánh giá; (5) Kết luận và hướng phát triển.
+Đối tượng: Room/SQLite, `Flow`, Compose, khởi động và chụp hóa đơn (S1–S15); không xét bảo mật, pin, AI/OCR, đồng bộ đám mây, GPU overdraw; dung lượng ảnh chỉ ước tính. Phương pháp: phân tích độ phức tạp, đo lặp trên cùng thiết bị và dữ liệu bằng `PerfFlags`, báo trung vị và % thay đổi.
 
 ---
 
@@ -235,7 +230,7 @@ Một số phần đã tốt sẵn và là điểm đối chứng: Thống kê �
 | H9 | `save()` | Mỗi lần lưu, mọi `Flow` theo dõi bảng chạy lại; chưa đo theo $N$ | Mẫu lỗi Cashew #1090 |
 | H10 | `CaptureViewModel`, `AndroidMediaStore.normalize()` | Khóa nút chụp suốt lúc ghi file và giải mã nguyên ảnh 16 MP; chạm ra ngoài hộp thoại vị trí làm tắt vĩnh viễn và bỏ cuộc ngay khi vị trí đến trễ | Chụp→sẵn sàng ~1,3 s, đỉnh +96 MB, dễ mất vị trí |
 | H11 | `AndroidDeviceLocationPort`, `CaptureViewModel` | `awaitAll` chờ GPS 12 s; ưu tiên fix cũ; hỏng khi chỉ có vị trí gần đúng; không gắn bù | Ảnh thiếu hoặc sai vị trí |
-| H12 | `CaptureExperience` | CameraX bind 2 lần khi mở màn chụp | Khung ngắm hiện chậm |
+| H12 | `CaptureExperience` | CameraX bind 2 lần khi mở màn chụp | Khởi tạo phiên camera thừa |
 | H13 | Use case giao dịch | Bấm Lưu chờ 4 widget và kiểm tra ngân sách | Đặt widget thì lưu chậm |
 | H14 | `DatabaseInitializer.onOpen`, `MainApplication` | 60 lệnh SQL mỗi lần mở; WorkManager trên luồng chính | Việc thừa lúc khởi động |
 
@@ -465,7 +460,7 @@ Nhóm tích hợp `profileinstaller` và plugin Baseline Profile `1.4.1` (bản 
 
 - **Vấn đề (CŨ):** có widget trên màn hình chính thì bấm Lưu xong vẫn phải đợi mới sang màn chi tiết. Sáu use case giao dịch `await widget.requestRefresh()`: bốn widget Glance `updateAll` tuần tự (truy vấn, giải mã ảnh). `EvaluateBudgetThresholds` chạy `budgetProgress` hai lần và ba lần `COUNT` cả khi tháng không có ngân sách; `promote()` băm SHA-256 ảnh lần thứ hai. S10 (Bảng 4.6) chỉ đo ở Repository nên không thấy phần chờ này.
 - **Cách xử lý:** `WidgetRefreshScheduler` và `BudgetThresholdScheduler` chạy trên scope cấp ứng dụng (`SupervisorJob`, `CoroutineExceptionHandler` ghi log) [43], gộp yêu cầu trong 300 ms mà không mất lần cập nhật cuối, vẫn chạy khi đã rời màn [42], [44]. Tháng không có ngân sách thì thoát sớm; `promote()` chỉ so kích thước tệp.
-- **Demo:** công tắc **"Bấm Lưu"**, đặt sẵn 3–4 widget BillLocket (không có widget thì CŨ cũng nhanh).
+- **Demo:** công tắc **"Bấm Lưu"**, đặt sẵn ít nhất hai widget BillLocket (không có widget thì CŨ cũng nhanh).
 
 #### 3.3.6. Khởi động lạnh: bỏ việc lặp lại mỗi lần mở (đợt 2)
 
@@ -473,11 +468,12 @@ Nhóm tích hợp `profileinstaller` và plugin Baseline Profile `1.4.1` (bản 
 - **Vấn đề (CŨ):** `DatabaseInitializer.onOpen` chạy lại 14 `CREATE TRIGGER IF NOT EXISTS` và 46 `INSERT OR IGNORE` (60 lệnh, ngoài transaction); WorkManager khởi tạo và lên lịch đồng bộ trên luồng chính trong `Application.onCreate`.
 - **Cách xử lý:** đánh dấu đã khởi tạo bằng `PRAGMA application_id` [46] theo (phiên bản khởi tạo, phiên bản DB), kèm kiểm tra nhẹ trigger, tài khoản và 45 danh mục. Thiếu dữ liệu, sau migration hoặc sau nhập backup thì chạy lại trong **một transaction** [47]; các lần mở khác chạy 0 lệnh. WorkManager khởi tạo theo yêu cầu (`Configuration.Provider`, gỡ `WorkManagerInitializer`) [45] và lên lịch trên `Dispatchers.IO` sau khung hình đầu (`onActivityResumed` + `Choreographer.postFrameCallback`, dự phòng 2 s) [1].
 - **Lưu ý khi đọc số:** để một APK đo được cả hai chế độ, việc gỡ `WorkManagerInitializer` áp dụng cho cả hai. Ở CŨ, WorkManager được khởi tạo trên luồng chính trong `onCreate`, nên số `lên lịch WorkManager` CŨ gồm cả khởi tạo; tổng thời gian chặn luồng chính tương đương bản trước.
-- **Demo:** công tắc **"Khởi động"**, buộc dừng app rồi mở lại. Lần mở đầu ở MỚI có thể còn chạy đủ lệnh để đóng dấu, đọc số từ lần thứ hai.
+- **Demo:** công tắc **"Khởi động"**, buộc dừng app rồi mở lại. Lần mở đầu ở MỚI còn chạy đủ lệnh để đóng dấu, đọc số từ lần thứ hai.
+- **Kết quả (Bảng 4.9):** `db.onOpen` bỏ hết 60 lệnh và WorkManager rời luồng chính; TTID không đổi, TTFD chỉ giảm nhẹ.
 
 ### 3.4. Tối ưu trải nghiệm người dùng khi chụp hóa đơn
 
-Từ phát hiện ban đầu về chuẩn hóa ảnh 16 MP (nhánh `perf/tt-capture`), nhóm đã **gộp toàn bộ bản sửa vào nhánh chính** cùng pipeline chụp không chặn, sửa lỗi mất vị trí và gắn bù vị trí theo phiên, điều khiển bằng công tắc **"Chụp ảnh: CŨ/MỚI"** (`PerfFlags.captureOptimized`) trên cùng APK `benchmark`. Nhóm tách rõ một **lỗi chức năng** (3.4.1) khỏi ba **tối ưu trải nghiệm và hiệu năng** (3.4.2–3.4.4); số đo đợt 1 nằm ở Bảng 4.8. Mục 3.4.5–3.4.12 là đợt 2; từ đợt này phần vị trí tách sang công tắc riêng **"Vị trí khi chụp"**.
+Từ phát hiện ban đầu về chuẩn hóa ảnh 16 MP (nhánh `perf/tt-capture`), nhóm đã **gộp toàn bộ bản sửa vào nhánh chính** cùng pipeline chụp không chặn, sửa lỗi mất vị trí và gắn bù vị trí theo phiên, điều khiển bằng công tắc **"Chụp ảnh: CŨ/MỚI"** (`PerfFlags.captureOptimized`) trên cùng APK `benchmark`. Nhóm tách rõ một **lỗi chức năng** (3.4.1) khỏi ba **tối ưu trải nghiệm và hiệu năng** (3.4.2–3.4.4); số đo đợt 1 nằm ở Bảng 4.8. Mục 3.4.5–3.4.6 là đợt 2; từ đợt này phần vị trí tách sang công tắc riêng **"Vị trí khi chụp"**.
 
 #### 3.4.1. Sửa lỗi hộp thoại hỏi vị trí và thêm chip "Vị trí bật/tắt"
 
@@ -500,7 +496,7 @@ private fun normalizeInBackground(staged: StagedMedia, attach: Boolean) = viewMo
 }
 ```
 
-- **Công cụ đo và kết quả:** `perf-capture-ux.ps1` (5 lượt × 5 lần bấm cách 300 ms): `chụp→sẵn sàng` giảm **≈ 65%** (đạt KPI ≤ 1 s), lưu được nhiều tấm hơn ở cả 5/5 lượt (Bảng 4.8). Đợt 1 chưa thử `CAPTURE_MODE_ZERO_SHUTTER_LAG` [26] (quyết định ở 3.4.6).
+- **Công cụ đo và kết quả:** `perf-capture-ux.ps1` (5 lượt × 5 lần bấm cách 300 ms): `chụp→sẵn sàng` giảm **≈ 65%** (đạt KPI ≤ 1 s), lưu được nhiều tấm hơn ở cả 5/5 lượt (Bảng 4.8). Đợt 1 chưa thử `CAPTURE_MODE_ZERO_SHUTTER_LAG` [26] (quyết định ở case 1, mục 3.4.5).
 
 #### 3.4.3. Chuẩn hóa ảnh 16 MP: giải mã gần kích thước đích và xoay sau thu nhỏ (B2 + B3)
 
@@ -509,45 +505,46 @@ private fun normalizeInBackground(staged: StagedMedia, attach: Boolean) = viewMo
 
 #### 3.4.4. Gắn vị trí theo phiên chụp, thử lại và gắn bù khi vị trí đến muộn
 
-- **Vấn đề & Giải pháp:** Khi dịch vụ vị trí tạm tắt hoặc tín hiệu trong nhà đến trễ, chế độ cũ bỏ cuộc ngay và nhớ lỗi 30 s. Chế độ mới lưu tọa độ hợp lệ của phiên chụp trong **5 phút** để tái dùng cho các hóa đơn cùng cửa hàng (không lấy vị trí cũ nhiều ngày); ảnh chưa có tọa độ được coroutine nền thử lại tối đa **8 lần × 3 s** và tự động gắn bù ngay khi có tín hiệu mà không chặn chụp tiếp. Đợt 2 rút thời gian giữ còn **45 s** và thêm bước kiểm chứng (3.4.8).
+- **Vấn đề & Giải pháp:** Khi dịch vụ vị trí tạm tắt hoặc tín hiệu trong nhà đến trễ, chế độ cũ bỏ cuộc ngay và nhớ lỗi 30 s. Chế độ mới lưu tọa độ hợp lệ của phiên chụp trong **5 phút** để tái dùng cho các hóa đơn cùng cửa hàng (không lấy vị trí cũ nhiều ngày); ảnh chưa có tọa độ được coroutine nền thử lại tối đa **8 lần × 3 s** và tự động gắn bù ngay khi có tín hiệu mà không chặn chụp tiếp. Đợt 2 rút thời gian giữ còn **45 s** và thêm bước kiểm chứng (case 3, mục 3.4.5).
 - **Công cụ đo và kết quả:** `perf-capture-late-location.ps1` (tắt vị trí, chụp 2 tấm, bật lại sau 8 s): CŨ **0/2**, MỚI **2/2 ảnh** (Bảng 4.8).
 
 #### 3.4.5. Đợt 2: từ "chụp 2 tấm" đến sáu tình huống thật
 
 Rà soát các tình huống biên của luồng chụp chọn ra sáu tình huống người dùng gặp thật. Case 1 và 6 dùng công tắc **"Chụp ảnh"**; case 2–5 dùng **"Vị trí khi chụp"**. Khi đo một công tắc, công tắc còn lại được ghim ở MỚI. Lưu ý: **"CŨ" của "Vị trí khi chụp" là hành vi trước cả đợt chụp 1** (chưa có vị trí theo phiên, chưa gắn bù, nhớ lỗi 30 s), không phải bản đợt 1. Số trước/sau của cả sáu case nằm ở Bảng 4.9.
 
-#### 3.4.6. Case 1: chụp liền 10 hóa đơn
+**Case 1: chụp liền 10 hóa đơn**
 
-- **Vấn đề (CŨ):** bấm nhanh bị nuốt, dải ảnh không tự cuộn. Nút khóa suốt lúc ghi tệp và chuẩn hóa từng ảnh; camera chụp 4608 × 3456 dù ảnh lưu chỉ cần cạnh dài 2560 px.
-- **Cách xử lý:** mở nút ở `onCaptureStarted` [48], chuẩn hóa tuần tự ở nền; ô chờ đặt cuối dải và tự cuộn, nút "Tiếp tục" có vòng xoay khi còn chờ. `ResolutionSelector` chọn kích thước 4:3 nhỏ nhất có cạnh dài ≥ 2560 px và tắt use case `IMAGE_ANALYSIS` thừa [36]; `ImageDecoder.setTargetSize` cho mọi định dạng [35]. **Không** bật Zero Shutter Lag: đổi capture mode làm CameraX bind lại (ngược với case 6) và API còn thử nghiệm [26].
+- **Vấn đề (CŨ):** bấm nhanh bị nuốt, dải ảnh không tự cuộn. Nút khóa suốt lúc ghi tệp và chuẩn hóa từng ảnh; ảnh vuông tạm 3456 × 3456 lớn hơn ảnh lưu 2560 × 2560.
+- **Cách xử lý:** mở nút ở `onCaptureStarted` [26], chuẩn hóa tuần tự ở nền; ô chờ đặt cuối dải và tự cuộn, nút "Tiếp tục" có vòng xoay khi còn chờ. `ResolutionSelector` chọn kích thước ít điểm ảnh nhất có **cạnh ngắn** ≥ 2560 px (khung chụp 1:1) nên ảnh lưu vẫn 2560 × 2560, và tắt use case `IMAGE_ANALYSIS` thừa [36]; `ImageDecoder.setTargetSize` cho mọi định dạng [35]. **Không** bật Zero Shutter Lag: đổi capture mode làm CameraX bind lại (ngược với case 6) và API còn thử nghiệm [26].
 - **Cách đo:** `chụp 10 ảnh: tổng` là lúc bấm xong tấm thứ 10; `xử lý xong` là lúc không còn ảnh chờ (cùng mốc ở hai chế độ).
 
-#### 3.4.7. Case 2: trong nhà, GPS yếu
+**Case 2: trong nhà, GPS yếu**
 
 - **Vấn đề (CŨ):** ảnh rất lâu mới có vị trí hoặc "Chưa có vị trí". App hỏi fused, GPS, network cùng lúc nhưng `awaitAll` nên luôn đợi GPS hết 12 s dù nguồn mạng đã trả; ViewModel cũng hết hạn ở 12 s nên hay mất kết quả.
 - **Cách xử lý:** đua nguồn (`raceForFix`): fix sai số ≤ 50 m trả ngay; fix kém hơn mở cửa sổ 1,5 s chờ fix tốt hơn; trả xong gỡ mọi listener để tắt GPS [38]. Hạn lấy fix 10 s, ngắn hơn hạn 15 s của ViewModel; chưa nguồn nào trả thì thử tiếp ở nền.
+- **Khi nào gặp:** máy không có fix đủ tốt (≤ 100 m, dưới 10 phút) trong cache, ví dụ vừa vào nhà hoặc vừa bật định vị. Có fix như vậy thì cả hai chế độ dùng ngay.
 
-#### 3.4.8. Case 3: đổi chỗ đột ngột
+**Case 3: đổi chỗ đột ngột**
 
 - **Vấn đề (CŨ):** chụp ở quán B nhưng ảnh ghim tọa độ quán A. Cache chọn fix **chính xác nhất** bất kể cũ mới (tới 10 phút) và dùng lại fix làm nóng trong 30 s.
-- **Cách xử lý:** chọn theo **độ mới** (theo heuristic `isBetterLocation` [37], cửa sổ 15 s), tính tuổi theo lúc máy đo thật; giữ fix theo phiên 45 s. Ảnh gắn tạm fix cũ hơn 5 s được kiểm chứng nền (một yêu cầu chung cho cả loạt). Chỉ sửa khi lệch hơn max(100 m, tổng sai số) **và** fix mới không kém rõ rệt (≤ max(2 × sai số cũ, 100 m)), để người đứng yên không bị kéo sang fix mạng kém. Ảnh được sửa hiện "Đã cập nhật vị trí".
+- **Cách xử lý:** chọn theo **độ mới** (theo heuristic `isBetterLocation` [37], cửa sổ 15 s), tính tuổi theo lúc máy đo thật; giữ fix theo phiên 45 s. Ảnh gắn tạm fix cũ hơn 5 s được kiểm chứng bằng fix lấy từ lúc bấm chụp (cache tối đa 3 s); các ảnh chụp trước khi yêu cầu bắt đầu dùng chung yêu cầu đó, ảnh chụp sau thì lấy lại. Chỉ sửa khi lệch hơn max(100 m, tổng sai số) **và** fix mới không kém rõ rệt (≤ max(2 × sai số cũ, 100 m)), để người đứng yên không bị kéo sang fix mạng kém. Ảnh được sửa hiện "Đã cập nhật vị trí". Lần đo đầu trên máy thật cho thấy ảnh chụp sau khi đổi chỗ còn nhận kết quả kiểm chứng cũ; lỗi đã sửa trước lần đo ở Bảng 4.9.
 
-#### 3.4.9. Case 4: chỉ cấp "vị trí gần đúng"
+**Case 4: chỉ cấp "vị trí gần đúng"**
 
 - **Vấn đề (CŨ):** không ảnh nào có vị trí. App vẫn gọi `GPS_PROVIDER` khi thiếu quyền chính xác, `SecurityException` hủy luôn fused và network; ngưỡng 500 m loại fix gần đúng (~2 km).
 - **Cách xử lý:** thiếu `ACCESS_FINE_LOCATION` thì bỏ GPS, nhận fix tới 3.000 m, lưu sai số vào cột `accuracy_meters`, hiện "Vị trí ước tính (±2 km)" khi sai số > 500 m, không thử lại khi lỗi quyền [39].
 
-#### 3.4.10. Case 5: tắt định vị, chụp, rồi bật lại
+**Case 5: tắt định vị, chụp, rồi bật lại**
 
 - **Vấn đề (CŨ):** bật lại định vị, ảnh vẫn không có vị trí vì lỗi đầu tiên bị nhớ 30 s và không có gắn bù.
 - **Cách xử lý:** khi còn ảnh chờ, nghe `PROVIDERS_CHANGED_ACTION` / `MODE_CHANGED_ACTION`, bật định vị là lấy fix và gắn bù. Sau 8 lần thử nhanh, ảnh chuyển "Chưa có vị trí · Chạm để thử lại" nhưng vẫn chờ (30 s/lần, tối đa 10 phút khi còn ở màn chụp); quay lại app thì kiểm tra lại quyền.
 
-#### 3.4.11. Case 6: mở màn chụp
+**Case 6: mở màn chụp, bỏ lần bind camera thừa**
 
-- **Vấn đề (CŨ):** khung ngắm hiện chậm. `DisposableEffect` dùng `state.permission` làm key; trạng thái đổi `UNKNOWN → GRANTED` ở khung hình thứ hai nên CameraX unbind rồi bind lần hai.
-- **Cách xử lý:** key theo Boolean `hasCameraPermission` nên chỉ bind một lần [40]. Đo từ lúc mở màn tới `PreviewView.StreamState.STREAMING` đầu tiên [41], kèm số lần bind.
+- **Vấn đề (CŨ):** mỗi lần mở màn chụp, CameraX bị bind rồi unbind rồi bind lại. `DisposableEffect` dùng `state.permission` làm key; trạng thái đổi `UNKNOWN → GRANTED` ở khung hình thứ hai.
+- **Cách xử lý:** key theo Boolean `hasCameraPermission` nên chỉ bind một lần [40]. Đo từ lúc mở màn tới `PreviewView.StreamState.STREAMING` đầu tiên [41], kèm số lần bind. Lợi ích là bớt một phiên camera thừa, không phải mở nhanh hơn rõ rệt (Bảng 4.9).
 
-#### 3.4.12. Sửa lỗi đi kèm (không có công tắc)
+#### 3.4.6. Sửa lỗi đi kèm (không có công tắc)
 
 Áp dụng cho cả CŨ và MỚI nên không tính vào số cải thiện: khóa đổi camera/flash khi còn ảnh đang chụp (trước đây mất ảnh); `OutOfMemoryError` khi xử lý ảnh trả lỗi "Ảnh không hợp lệ hoặc quá lớn" thay vì crash; không còn rò số đo khi chuẩn hóa lỗi.
 
@@ -618,7 +615,7 @@ Không có số liệu công khai cho Việt Nam về số khoản chi mỗi ng�
 | Kế hoạch truy vấn, số lần phát lại `Flow` | — | `EXPLAIN QUERY PLAN`, `PerfCounters` | `debug` |
 | Chụp liền 10 ảnh, mở màn chụp | S12 | `perf-capture-ux.ps1`, `perf-camera-open.ps1` | `benchmark` |
 | Vị trí: GPS yếu, đổi chỗ, gần đúng, tắt/bật | S13 | `perf-location-indoor/move/coarse.ps1`, `perf-capture-late-location.ps1` | `benchmark` |
-| Bấm Lưu khi có widget | S14 | `perf-save.ps1` | `benchmark` |
+| Bấm Lưu khi có widget | S14 | `perf-save-adb.sh` (Git Bash) | `benchmark` |
 | `db.onOpen`, WorkManager, TTID/TTFD (đợt 2) | S15 | `perf-startup-amstart.ps1` | `benchmark` |
 
 *Bảng 4.3. Công cụ đo cho từng chỉ số*
@@ -644,19 +641,19 @@ Quy trình đo: trên máy thật giữ pin > 50%, đóng app nền, cài sạch
 R0 là bản gốc, R1 bật cả ba nhóm tối ưu dữ liệu. Số khởi động trên emulator chỉ có 2–5 lần hợp lệ và khoảng min–max chồng lấn, nên kết luận về khởi động lấy từ máy thật (mục 4.5.3). Frame time trên emulator đi qua GPU giả lập nên chỉ để tham khảo.
 
 <div align="center">
-<img src="hinh/do-thi-page-theo-n.png" width="600" alt="Thời gian page theo số giao dịch" />
+<img src="hinh/do-thi-page-theo-n.png" width="470" alt="Thời gian page theo số giao dịch" />
 </div>
 
 *Hình 4.1. Thời gian `repo.page(all, 50)` theo số giao dịch: bản cũ tăng theo N, bản mới gần như phẳng (emulator)*
 
 <div align="center">
-<img src="hinh/do-thi-paging-theo-trang.png" width="600" alt="Thời gian tải mỗi trang theo độ sâu trang" />
+<img src="hinh/do-thi-paging-theo-trang.png" width="470" alt="Thời gian tải mỗi trang theo độ sâu trang" />
 </div>
 
 *Hình 4.2. Thời gian tải mỗi trang của Tìm kiếm với keyset theo độ sâu trang (emulator)*
 
 <div align="center">
-<img src="hinh/do-thi-bang-b-tim-kiem.png" width="620" alt="Thời gian tìm kiếm và heap qua các bước tối ưu" />
+<img src="hinh/do-thi-bang-b-tim-kiem.png" width="470" alt="Thời gian tìm kiếm và heap qua các bước tối ưu" />
 </div>
 
 *Hình 4.3. Thời gian tìm kiếm và heap đỉnh qua các bước tối ưu R0–R4 (emulator, D1)*
@@ -739,41 +736,45 @@ Khoảng min–max `chụp→sẵn sàng` của CŨ và MỚI tách biệt hoàn
 
 #### 4.5.5. Kết quả đợt tối ưu 2
 
-Đo ngày {{SO:đợt 2: ngày đo:MỚI}} trên RMX3370, bản `benchmark`, cùng APK, chỉ gạt công tắc của case. Thao tác chạy bằng script ở Bảng 4.3 (mặc định: chụp 3 lượt × 10 ảnh cách 300 ms, mở camera 10 lượt, bấm Lưu 7 lượt, khởi động 10 lượt bỏ lượt đầu); thời gian lấy trung vị. Cột "Thay đổi" tính theo công thức ở mục 4.3.
+Đo ngày 01/12/2026 trên RMX3370, bản `benchmark`, cùng một APK cho hai chế độ, chỉ gạt công tắc của case. Ô thời gian là trung vị, trong ngoặc là min–max. Số lượt: chụp liền 10 ảnh 3; GPS yếu 2 (CŨ) và 3 (MỚI); đổi chỗ 2; vị trí gần đúng 3 ảnh; tắt rồi bật 2 ảnh; mở màn chụp 10; bấm Lưu 7, có 2 widget; khởi động 10, lấy lượt 2–10.
 
 | Case | Chỉ số | CŨ | MỚI | Thay đổi |
 | --- | --- | --- | --- | --- |
-| 1. Chụp liền 10 ảnh | Bấm xong 10 ảnh (ms) | {{SO:chụp 10 ảnh: tổng:CŨ}} | {{SO:chụp 10 ảnh: tổng:MỚI}} | {{SO:thay đổi % chụp 10 ảnh: tổng:MỚI}} |
-|  | Xử lý xong 10 ảnh (ms) | {{SO:chụp 10 ảnh: xử lý xong:CŨ}} | {{SO:chụp 10 ảnh: xử lý xong:MỚI}} | {{SO:thay đổi % chụp 10 ảnh: xử lý xong:MỚI}} |
-|  | Lần chạm bị bỏ qua | {{SO:bấm bị bỏ qua:CŨ}} | {{SO:bấm bị bỏ qua:MỚI}} | — |
-|  | Chụp→sẵn sàng (ms) | {{SO:chụp→sẵn sàng đợt 2:CŨ}} | {{SO:chụp→sẵn sàng đợt 2:MỚI}} | {{SO:thay đổi % chụp→sẵn sàng đợt 2:MỚI}} |
-|  | Chuẩn hóa một ảnh (ms) | {{SO:capture.normalize: thời gian:CŨ}} | {{SO:capture.normalize: thời gian:MỚI}} | {{SO:thay đổi % capture.normalize: thời gian:MỚI}} |
-|  | Đỉnh native heap tăng (MB) | {{SO:capture.normalize: đỉnh native heap:CŨ}} | {{SO:capture.normalize: đỉnh native heap:MỚI}} | — |
-|  | Độ phân giải chụp | {{SO:capture.staged: độ phân giải:CŨ}} | {{SO:capture.staged: độ phân giải:MỚI}} | — |
-|  | Tệp tạm (KB) | {{SO:capture.staged: kích thước tệp tạm:CŨ}} | {{SO:capture.staged: kích thước tệp tạm:MỚI}} | — |
-| 2. GPS yếu | Lấy fix (ms) | {{SO:vị trí trong nhà: lấy fix:CŨ}} | {{SO:vị trí trong nhà: lấy fix:MỚI}} | {{SO:thay đổi % vị trí trong nhà: lấy fix:MỚI}} |
-|  | Chụp→gắn vị trí (ms) | {{SO:vị trí trong nhà: đã gắn:CŨ}} | {{SO:vị trí trong nhà: đã gắn:MỚI}} | — |
-|  | Ảnh có vị trí | {{SO:vị trí trong nhà: ảnh có vị trí:CŨ}} | {{SO:vị trí trong nhà: ảnh có vị trí:MỚI}} | — |
-| 3. Đổi chỗ | Ảnh 2 đúng nơi mới | {{SO:đổi chỗ: ảnh 2 đúng nơi:CŨ}} | {{SO:đổi chỗ: ảnh 2 đúng nơi:MỚI}} | — |
-|  | Ảnh 2 cách điểm mới (m) | {{SO:đổi chỗ: ảnh 2 cách điểm B:CŨ}} | {{SO:đổi chỗ: ảnh 2 cách điểm B:MỚI}} | — |
-|  | Chụp→sửa vị trí (ms) | {{SO:đổi chỗ: đã sửa vị trí:CŨ}} | {{SO:đổi chỗ: đã sửa vị trí:MỚI}} | — |
-| 4. Vị trí gần đúng | Ảnh có vị trí | {{SO:vị trí gần đúng: ảnh có vị trí:CŨ}} | {{SO:vị trí gần đúng: ảnh có vị trí:MỚI}} | — |
-|  | Chụp→gắn vị trí (ms) | {{SO:vị trí gần đúng: đã gắn:CŨ}} | {{SO:vị trí gần đúng: đã gắn:MỚI}} | — |
-| 5. Tắt rồi bật định vị | Ảnh có vị trí (bật sau 8 s) | {{SO:bật lại định vị sau 8 s: ảnh có vị trí:CŨ}} | {{SO:bật lại định vị sau 8 s: ảnh có vị trí:MỚI}} | — |
-|  | Chụp→gắn vị trí (ms) | {{SO:bật lại định vị sau 8 s: đã gắn:CŨ}} | {{SO:bật lại định vị sau 8 s: đã gắn:MỚI}} | — |
-|  | Ảnh có vị trí (bật sau 25 s) | {{SO:bật lại định vị sau 25 s: ảnh có vị trí:CŨ}} | {{SO:bật lại định vị sau 25 s: ảnh có vị trí:MỚI}} | — |
-| 6. Mở màn chụp | Mở camera→khung ngắm (ms) | {{SO:mở camera→khung ngắm:CŨ}} | {{SO:mở camera→khung ngắm:MỚI}} | {{SO:thay đổi % mở camera→khung ngắm:MỚI}} |
-|  | Số lần bind | {{SO:mở camera: số lần bind:CŨ}} | {{SO:mở camera: số lần bind:MỚI}} | — |
-| Bấm Lưu | Bấm Lưu→chi tiết (ms) | {{SO:bấm Lưu→chi tiết:CŨ}} | {{SO:bấm Lưu→chi tiết:MỚI}} | {{SO:thay đổi % bấm Lưu→chi tiết:MỚI}} |
-|  | Làm mới widget (ms) | {{SO:làm mới widget:CŨ}} | {{SO:làm mới widget:MỚI}} | — |
-|  | Số widget đang đặt | {{SO:bấm Lưu: số widget:CŨ}} | {{SO:bấm Lưu: số widget:MỚI}} | — |
-| Khởi động | `db.onOpen` (ms) | {{SO:khởi động: db.onOpen:CŨ}} | {{SO:khởi động: db.onOpen:MỚI}} | {{SO:thay đổi % khởi động: db.onOpen:MỚI}} |
-|  | Số lệnh SQL khi mở DB | {{SO:khởi động: số lệnh SQL:CŨ}} | {{SO:khởi động: số lệnh SQL:MỚI}} | — |
-|  | Lên lịch WorkManager (ms) | {{SO:khởi động: lên lịch WorkManager:CŨ}} | {{SO:khởi động: lên lịch WorkManager:MỚI}} | — |
-|  | TTID lạnh (ms) | {{SO:khởi động lạnh: TTID:CŨ}} | {{SO:khởi động lạnh: TTID:MỚI}} | {{SO:thay đổi % khởi động lạnh: TTID:MỚI}} |
-|  | TTFD lạnh (ms) | {{SO:khởi động lạnh: TTFD:CŨ}} | {{SO:khởi động lạnh: TTFD:MỚI}} | {{SO:thay đổi % khởi động lạnh: TTFD:MỚI}} |
+| 1. Chụp liền 10 ảnh | Bấm xong 10 ảnh (ms) | 15.572 (15.487–15.765) | 6.094 (6.082–6.125) | −61% |
+|  | 10 ảnh xử lý xong (ms) | 15.572 | 6.692 (6.683–6.741) | −57% |
+|  | Lần bấm bị bỏ qua | 40 | 10 | −75% |
+|  | Chụp→sẵn sàng tấm tiếp (ms) | 1.431 | 477 | −67% |
+|  | Xử lý một ảnh (ms) | 455 | 248 | −45% |
+|  | Đỉnh native heap tăng (MB) | +96 | +56 | −42% |
+|  | Tệp chụp tạm (KB); cạnh ảnh vuông (px) | 2.345; 3456 | 1.316; 2592 | — |
+|  | Ảnh lưu (px) | 2560 × 2560 | 2560 × 2560 | Giữ nguyên |
+| 2. GPS yếu, mạng ±150 m | Lấy được fix (ms) | 12.015 (12.009–12.022) | 2.125 (1.527–2.133) | −82% |
+|  | Chụp→ảnh có vị trí (ms) | 11.546 (9.033–11.582) | 650 (594–697) | −94% |
+| 3. Đổi chỗ A → B (7,9 km) | Ảnh 2 gắn đúng B | 0/2 (lệch 7.909 m) | 2/2 (lệch 0 m) | — |
+|  | Thời gian tự sửa (ms) | — | 670–692 | — |
+| 4. Chỉ quyền gần đúng | Ảnh có vị trí | 0/3 (chờ ~12 s rồi bỏ) | 3/3, nhãn "±2 km" | — |
+|  | Chụp→ảnh có vị trí (ms) | — | 634–674 | — |
+| 5. Tắt định vị, bật sau 8 s | Ảnh có vị trí | 0/2 | 2/2 | — |
+|  | Chụp→gắn bù (s) | — | 9,6–11,7 (~1,9 s sau khi bật) | — |
+| 6. Mở màn chụp | Mở màn→khung ngắm (ms) | 695 (678–756) | 668 (646–700) | −4% |
+|  | Số lần bind camera | 2 | 1 | Bớt 1 |
+| Bấm Lưu (2 widget) | Bấm Lưu→chi tiết (ms) | 265 (227–312) | 32 (24–46) | −88% |
+|  | Làm mới widget (ms) | 123, trong đường Lưu | 48, chạy nền sau khi chuyển màn | — |
+| Khởi động lạnh | TTID (ms) | 206 | 205 | ≈ 0 |
+|  | TTFD (ms) | 363 | 342 | −6% |
+|  | `db.onOpen` (ms) | 24 | 1 | −96% |
+|  | Lệnh SQL khi mở DB | 60 | 0 | — |
+|  | Lên lịch WorkManager (ms) | 3, luồng chính | 9, nền sau khung hình đầu | Rời luồng chính |
 
 *Bảng 4.9. Kết quả đợt tối ưu 2 trên thiết bị thật (RMX3370)*
+
+Đọc bảng cho đúng:
+
+- **Case 1:** MỚI vẫn bỏ qua 10 lần bấm vì nút còn khóa ~477 ms, dài hơn nhịp bấm 300 ms. CŨ chậm hơn số đợt 1 (1.300 → 1.431 ms) vì cảnh chụp sáng hơn; chỉ so hai chế độ đo liên tiếp.
+- **Case 2:** lượt 1 của CŨ lấy được fix thật còn trong cache nên bị loại. 2,1 s của MỚI gồm 0,5 s chờ script đẩy fix mạng, khoảng 1 s khởi động tiến trình đẩy và 1,5 s chờ fix tốt hơn (fix đầu kém hơn 50 m).
+- **Case 6:** thời gian gần như không đổi (hai khoảng min–max chồng nhau); kết quả cần nói là bớt một lần khởi tạo phiên Camera2 rồi hủy.
+- **Bấm Lưu:** đặt thêm widget thì CŨ còn chậm hơn.
+- **Khởi động:** TTID không đổi vì phần bỏ đi chạy sau khung hình đầu hoặc lúc Home mở DB. Bằng chứng chắc là `db.onOpen`; TTFD chỉ giảm 21 ms và các lượt của hai chế độ chồng nhau, nên không coi là cải thiện lớn. WorkManager vốn chỉ tốn 3 ms; được lợi là không còn trên luồng chính. Không so số tuyệt đối với Bảng 4.7 (khác lần đo và bản build).
 
 ### 4.6. Đối chiếu với 6 kỹ thuật của Nhóm 2
 
@@ -796,7 +797,8 @@ Mọi kỹ thuật đều dùng API chính thức của AndroidX, Kotlin và SQL
 - **Dữ liệu & đo truy vấn:** S8 trên máy thật đo ở bản debug với DB trong bộ nhớ (chỉ so tương đối); dữ liệu emulator theo tháng dùng D3 cũ (60 tháng, mật độ gấp ~3 lần); FTS4 chỉ khớp tiền tố từ; dung lượng ảnh bị che bởi hard link (ước tính ~1 MB/ảnh, D2b cần ~12 GB, D3 ~30 GB nên bộ nhớ trong có thể cạn trước khi truy vấn chậm).
 - **Thiết bị & ROM ColorOS CN:** máy đo là máy tầm cao (chưa kiểm chứng trên máy yếu); `OplusHansManager` đóng băng instrumentation nên Macrobenchmark không chạy (frame/jank và heap giao diện chỉ có số emulator) và ROM không áp dụng Baseline Profile (cộng thêm profile mới thu trên DB rỗng). Sau R8, APK còn ~47 MiB chủ yếu do thư viện native ML Kit/CameraX; bản đồ nền cần mạng và nghi vấn recompose marker khi kéo chưa đo.
 - **Phép đo chụp hóa đơn:** thao tác bấm chạy qua `adb`, máy đặt úp bàn (ảnh tối nên lấy nét/đo sáng lâu hơn ngoài sáng), mới đo trên một máy với cỡ mẫu nhỏ (`n = 10/15`, vị trí đến muộn `n = 2`) và không đo được frame/jank trên ColorOS.
-- **Đợt 2:** một máy, `adb` bấm thay người, cỡ mẫu nhỏ, không đo năng lượng. Case 2–4 dùng vị trí giả (test provider, mock location) nên đo **logic chọn và sửa vị trí**, không đo chất lượng sóng thật. Widget phải đặt tay trước khi đo Lưu. CŨ của vị trí là bản trước đợt chụp 1. Các sửa lỗi ở 3.4.12 và việc gỡ `WorkManagerInitializer` tác động cả hai chế độ. `promote()` bỏ băm lại nên không phát hiện tệp hỏng mà giữ nguyên kích thước.
+- **Đợt 2:** một máy, số lượt ít, `adb` bấm thay người, không đo năng lượng. Case 2–4 dùng vị trí giả (test provider; case 4 thu hồi quyền chính xác bằng `adb`) nên đo **logic chọn và sửa vị trí**, không đo chất lượng sóng thật. Case 2 chỉ đúng khi cache không có fix tốt và đã loại một lượt. Case 1 đặt máy cố định, kích thước tệp tạm phụ thuộc cảnh. Bấm Lưu đo với 2 widget, trong dữ liệu còn 3 giao dịch thử ở cả hai chế độ.
+- **Phạm vi so sánh đợt 2:** CŨ của vị trí là bản trước đợt chụp 1. Các sửa lỗi ở 3.4.6 và việc gỡ `WorkManagerInitializer` tác động cả hai chế độ. `promote()` bỏ băm lại nên không phát hiện tệp hỏng mà giữ nguyên kích thước.
 
 ---
 
@@ -804,11 +806,11 @@ Mọi kỹ thuật đều dùng API chính thức của AndroidX, Kotlin và SQL
 
 ### 5.1. Kết quả đạt được
 
-- **Phương pháp & hạ tầng:** đặt đề tài trong bức tranh hiệu năng di động theo ngưỡng Android vitals, Nielsen và Doherty, đối chiếu app thực tế (Cashew, Simplifi, Expensify, Google Camera), xây dựng `PerfFlags` (8 cờ), bộ dữ liệu tất định, test S8/Macrobenchmark, các script đo trên máy thật và demo bật/tắt CŨ/MỚI trên một bản cài.
+- **Phương pháp & hạ tầng:** bức tranh hiệu năng di động theo ngưỡng công khai, 8 cờ `PerfFlags`, bộ dữ liệu tất định, script đo trên máy thật và demo CŨ/MỚI trên một bản cài.
 - **Dùng app nhiều năm vẫn nhanh:** trên máy thật ở 50k giao dịch, mở lịch sử giảm **−99,3%** (4.981,05 → 33,81 ms), tìm từ không có giảm **−99,5%** (6.539,57 → 31,02 ms), widget giảm **−99,98%**, giữ gần như phẳng từ 1k đến 50k (Bảng 4.5); N7 và N4 được đo rồi bỏ có căn cứ.
 - **Mở app và bấm Lưu:** lưu rồi tính lại ở 50k giảm **−99,2%** (12.228,57 → 93,67 ms, Bảng 4.6); **R8 giảm TTFD lạnh 26%** (606 → 448 ms, Bảng 4.7); khởi tạo trì hoãn và Baseline Profile không đổi đo được.
 - **Chụp hóa đơn (đợt 1):** `chụp→sẵn sàng` **≈ −65%** (1.300 → 455 ms, bấm 5 lần tăng 2/5 → 3/5 tấm); chuẩn hóa nền **≈ −31%** thời gian và **≈ −21%** native heap; điều kiện thường gắn vị trí **100%**, vị trí đến muộn **0/2 → 2/2 ảnh** (Bảng 4.8).
-- **Đợt 2 (Bảng 4.9):** bấm xong 10 ảnh {{SO:chụp 10 ảnh: tổng:CŨ}} → {{SO:chụp 10 ảnh: tổng:MỚI}} ms; lấy vị trí khi GPS yếu {{SO:vị trí trong nhà: lấy fix:CŨ}} → {{SO:vị trí trong nhà: lấy fix:MỚI}} ms; vị trí gần đúng {{SO:vị trí gần đúng: ảnh có vị trí:CŨ}} → {{SO:vị trí gần đúng: ảnh có vị trí:MỚI}} ảnh; mở camera {{SO:mở camera→khung ngắm:CŨ}} → {{SO:mở camera→khung ngắm:MỚI}} ms; bấm Lưu {{SO:bấm Lưu→chi tiết:CŨ}} → {{SO:bấm Lưu→chi tiết:MỚI}} ms; TTFD {{SO:khởi động lạnh: TTFD:CŨ}} → {{SO:khởi động lạnh: TTFD:MỚI}} ms.
+- **Đợt 2 (Bảng 4.9):** bấm xong 10 ảnh **−61%** (15.572 → 6.094 ms), xử lý xong cả 10 ảnh **−57%**; GPS yếu: ảnh có vị trí sau 11.546 → 650 ms; đổi chỗ 0/2 → 2/2, vị trí gần đúng 0/3 → 3/3, bật lại định vị 0/2 → 2/2; bấm Lưu với 2 widget **−88%** (265 → 32 ms). Hai kết quả khiêm tốn được ghi đúng: mở màn chụp chỉ −4% (lợi ích là bind một lần), khởi động TTID không đổi, TTFD 363 → 342 ms, `db.onOpen` 24 → 1 ms.
 
 ### 5.2. Hướng phát triển
 
@@ -829,13 +831,13 @@ Mọi kỹ thuật đều dùng API chính thức của AndroidX, Kotlin và SQL
 
 ### 5.3. Bài học áp dụng cho developer
 
-- [ ] **Dùng keyset + `LIMIT` thay `OFFSET`** cho danh sách dài và kiểm chứng `ORDER BY` khớp index bằng `EXPLAIN QUERY PLAN` (dùng `+cột` hoặc `CROSS JOIN` khi SQLite chọn nhầm index).
-- [ ] **Dùng FTS4 chuẩn hóa không dấu** cả khi ghi lẫn khi tìm thay vì `LIKE '%x%'`; đẩy tổng hợp (`SUM`, `GROUP BY`) xuống SQL.
-- [ ] **Đặt `distinctUntilChanged()` sau `Flow` của Room** và thu hẹp truy vấn để tránh tính lại khi ghi vào bảng liên quan.
-- [ ] **Tách chụp ảnh khỏi xử lý nặng và GPS:** mở khóa nút ở `onCaptureStarted`, chuẩn hóa nền có `Mutex`, giải mã gần kích thước đích rồi mới xoay, gắn bù vị trí ở nền và phân biệt sửa lỗi UX với tối ưu.
-- [ ] **Không để việc phụ chặn thao tác** (widget, ngân sách) và đánh dấu việc khởi tạo chỉ cần làm một lần.
-- [ ] **Vị trí:** đua nguồn rồi tắt sớm, ưu tiên fix mới, xử lý quyền gần đúng và lúc người dùng bật lại định vị.
-- [ ] **Đo lặp theo quy mô dữ liệu** bằng ngưỡng công khai, báo trung vị và % thay đổi; ghi nhận trung thực cả kết quả âm.
+- [ ] **Keyset + `LIMIT` thay `OFFSET`**; kiểm `ORDER BY` khớp index bằng `EXPLAIN QUERY PLAN`.
+- [ ] **FTS4 chuẩn hóa không dấu** cả khi ghi lẫn khi tìm; đẩy `SUM`, `GROUP BY` xuống SQL.
+- [ ] **`distinctUntilChanged()`** sau `Flow` của Room và truy vấn hẹp.
+- [ ] **Tách chụp ảnh khỏi xử lý nặng và GPS;** phân biệt sửa lỗi với tối ưu.
+- [ ] **Việc phụ không chặn thao tác;** khởi tạo một lần thì đánh dấu.
+- [ ] **Vị trí:** đua nguồn rồi tắt sớm, ưu tiên fix mới, xử lý quyền gần đúng.
+- [ ] **Đo lặp,** báo trung vị và % thay đổi, ghi cả kết quả âm.
 
 ### 5.4. Lời kết
 
@@ -892,4 +894,3 @@ Tối ưu hiệu năng cần dựa trên bằng chứng: đo đúng điểm ngh�
 - [45] Google, "Custom WorkManager configuration and initialization," Android Developers. [Online]. Available: https://developer.android.com/develop/background-work/background-tasks/persistent/configuration/custom-configuration
 - [46] SQLite Consortium, "PRAGMA Statements (`application_id`)," SQLite Documentation. [Online]. Available: https://www.sqlite.org/pragma.html
 - [47] SQLite Consortium, "Transaction," SQLite Documentation. [Online]. Available: https://www.sqlite.org/lang_transaction.html
-- [48] Google, "`ImageCapture.OnImageSavedCallback` (`onCaptureStarted`)," Android API Reference. [Online]. Available: https://developer.android.com/reference/androidx/camera/core/ImageCapture.OnImageSavedCallback

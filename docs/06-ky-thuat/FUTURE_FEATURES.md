@@ -2,7 +2,7 @@
 
 This document preserves promising ideas without expanding the V1 commitment. Items may move into requirements only after V1 is stable, measured, and explicitly reprioritized.
 
-The report-ready V1 baseline is now preserved at `baseline/report-ready-2026-10-09`. Vietnamese/English localization, bounded voice dictation for the note field, and on-device image category suggestions are approved post-baseline work in [the active delivery plan](16-VOICE-LOCALIZATION-AI-PLAN.md). Broader voice parsing and receipt OCR remain deferred.
+The report-ready V1 baseline is now preserved at `baseline/report-ready-2026-10-09`. Vietnamese/English localization, bounded voice dictation for the note field, and on-device image category suggestions were approved as post-baseline work. Broader voice parsing and receipt OCR remain deferred.
 
 ## Selection gate
 

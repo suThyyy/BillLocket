@@ -12,17 +12,15 @@
   1. **Dùng app nhiều năm vẫn nhanh**: keyset + Paging 3, index, FTS4 tiếng Việt không dấu, `EXPLAIN QUERY PLAN`, đẩy tổng hợp xuống SQL, `distinctUntilChanged`.
   2. **Mở app và bấm Lưu không phải chờ**: R8 (kỹ thuật chính có số), khởi tạo trì hoãn, đo độ trễ khi lưu.
   3. **Tối ưu trải nghiệm chụp hóa đơn (đã gộp)**: mở khóa nút chụp ở `onCaptureStarted`, chuẩn hóa ảnh 16 MP chạy nền kèm giải mã gần kích thước đích và xoay sau (B2+B3), sửa lỗi hộp thoại mất vị trí + chip "Vị trí bật/tắt", gắn vị trí theo phiên chụp có thử lại và gắn bù.
-- **Đợt tối ưu 2 (§2.5):** code xong, đã review chéo: sáu case chụp, bấm Lưu khi có widget, khởi động lạnh. **Số đo máy thật chưa có**, tài liệu đang để `{{SO:…}}`.
+- **Đợt tối ưu 2 (§2.5):** code xong, đã review chéo và **đã đo trên RMX3370** (01/12/2026): sáu case chụp, bấm Lưu khi có widget, khởi động lạnh.
 - **Số đo máy thật đợt 1 đã có đủ:** realme RMX3370, Snapdragon 870, 8 GB, Android 13, ColorOS bản Trung Quốc.
-- **Tài liệu đã cập nhật cho đợt 2 (chờ số):**
-  - `BAO-CAO.md` (mục 3.3.5–3.3.6, 3.4.5–3.4.12, Bảng 4.9, 5.1);
-  - slide: `tools/slides` đã có 3 slide đợt 2 (tổng 17), **chưa sinh lại .pptx**;
+- **Tài liệu và sản phẩm đã cập nhật số đợt 2:**
+  - `BAO-CAO.md` / `.docx` / `.pdf` (45 trang; mục 3.3.5–3.3.6, 3.4.5–3.4.6, Bảng 4.9, 5.1);
+  - slide `BillLocket-TUPMDD.pptx` (17 trang, 3 slide đợt 2);
   - kịch bản demo theo cách một app, công tắc CŨ/MỚI;
   - 64 câu hỏi vấn đáp.
 - **Còn thiếu:**
-  - đo đợt 2 và thay `{{SO:…}}`;
-  - sinh lại Word/PDF/slide;
-  - số nhóm, họ tên và MSSV;
+  - số nhóm, họ tên và MSSV (rồi sinh lại Word/PDF/slide);
   - cài app demo, đặt widget, tập dượt (xem §7).
 
 ## 1. Nhánh Git
@@ -92,7 +90,7 @@ Khởi động lạnh ở 20k giao dịch, đo bằng `am start -W` và log "Ful
 - **Tách lỗi thật khỏi tối ưu:** chạm ra ngoài hộp thoại hỏi vị trí (hoặc chọn "Không, vẫn chụp") trước đây lưu TẮT vĩnh viễn và màn chụp không có chỗ bật lại → mọi ảnh "Chưa có vị trí". Đã sửa (`DismissLocationConsent` + chip **"Vị trí bật/tắt"** trên màn chụp). Sau sửa, ở điều kiện thường (trong nhà, Wi-Fi), cả CŨ và MỚI gắn vị trí **100%**.
 - **Chế độ MỚI:** mở khóa nút chụp ở `onCaptureStarted`, ghi file và chuẩn hóa ảnh chạy nền tuần tự qua `normalizeMutex` (ô chờ trên dải ảnh), nút "Tiếp tục" đợi xử lý xong; gộp B2+B3 (`ImageDecoder.setTargetSize` + xoay sau thu nhỏ); giữ vị trí phiên 5 phút (đợt 2 rút còn 45 s), thử lại nền 8×3 s và gắn bù cho ảnh chờ.
 - Phần còn lại **~455 ms** là thời gian CameraX tới `onCaptureStarted` (lấy nét/đo sáng); đợt 2 không bật `CAPTURE_MODE_ZERO_SHUTTER_LAG` (hướng phát triển).
-- **Review chéo code chụp ảnh:** [REVIEW-capture-ux.md](../03-khao-sat/REVIEW-capture-ux.md) (agent Antigravity) nêu 10 lỗi biên (tắt vị trí khi đang lấy, vượt 10 ảnh khi chọn ảnh lúc đang xử lý, bấm "Tiếp tục" hai lần, hủy khi ảnh đang chụp, ghi đè bản nháp…). Đã sửa cả 10, thêm test hồi quy trong `CaptureOptimizedFlowTest`, rồi đo lại: các số ở bảng trên là số của bản đã sửa.
+- **Review chéo code chụp ảnh (đợt 1):** 10 lỗi biên (tắt vị trí khi đang lấy, vượt 10 ảnh khi chọn ảnh lúc đang xử lý, bấm "Tiếp tục" hai lần, hủy khi ảnh đang chụp, ghi đè bản nháp…). Đã sửa cả 10, thêm test hồi quy trong `CaptureOptimizedFlowTest`, rồi đo lại: các số ở bảng trên là số của bản đã sửa.
 
 ### 2.4. Kết quả emulator (đo trước đó)
 
@@ -100,22 +98,24 @@ Khởi động lạnh ở 20k giao dịch, đo bằng `am start -W` và log "Ful
 
 ### 2.5. Đợt tối ưu 2
 
-Mô tả kỹ thuật: [GHI-CHU-DOT-2.md](../04-do-luong/GHI-CHU-DOT-2.md). Review: [REVIEW-toi-uu-dot-2.md](../03-khao-sat/REVIEW-toi-uu-dot-2.md). Số trước/sau điền vào Bảng 4.9.
+Đo ngày 01/12/2026, RMX3370, bản `benchmark`, trung vị. Nguồn số duy nhất: [KET-QUA.md](../assets/perf/rmx3370-dot2/KET-QUA.md) (kèm "Ghi chú trung thực"). Review: [REVIEW-toi-uu-dot-2.md](../03-khao-sat/REVIEW-toi-uu-dot-2.md).
 
-| Case | Công tắc trên màn Perf (extra adb) | Script đo (`tools/`) | Trạng thái |
+| Case | Công tắc (extra adb) | Script đo (`tools/`) | CŨ → MỚI |
 |---|---|---|---|
-| 1. Chụp liền 10 ảnh | "Chụp ảnh" (`capture`) | `perf-capture-ux.ps1 -TargetPhotos 10` và `-Taps 10` | Code xong, chờ đo |
-| 2. GPS yếu | "Vị trí khi chụp" (`location`) | `perf-location-indoor.ps1` | Code xong, chờ đo |
-| 3. Đổi chỗ | "Vị trí khi chụp" | `perf-location-move.ps1` | Code xong, chờ đo |
-| 4. Vị trí gần đúng | "Vị trí khi chụp" | `perf-location-coarse.ps1` | Code xong, chờ đo |
-| 5. Tắt rồi bật định vị | "Vị trí khi chụp" | `perf-capture-late-location.ps1 [-DelaySeconds 25]` | Code xong, chờ đo |
-| 6. Mở màn chụp | "Chụp ảnh" | `perf-camera-open.ps1` | Code xong, chờ đo |
-| Bấm Lưu khi có widget | "Bấm Lưu" (`save`) | `perf-save.ps1` (đặt 3–4 widget trước) | Code xong, chờ đo |
-| Khởi động lạnh | "Khởi động" (`deferredStartup`) | `perf-startup-amstart.ps1 -SkipSeed` | Code xong, chờ đo |
+| 1. Chụp liền 10 ảnh | "Chụp ảnh" (`capture`) | `perf-capture-ux.ps1 -TargetPhotos 10` | Bấm xong 15.572 → 6.094 ms; xử lý xong → 6.692 ms |
+| 2. GPS yếu | "Vị trí khi chụp" (`location`) | `perf-location-indoor.ps1 -NetworkAccuracy 150` | Ảnh có vị trí sau 11.546 → 650 ms |
+| 3. Đổi chỗ | "Vị trí khi chụp" | `perf-location-move.ps1` | Đúng nơi 0/2 → 2/2 |
+| 4. Vị trí gần đúng | "Vị trí khi chụp" | `perf-location-coarse.ps1` | Có vị trí 0/3 → 3/3 |
+| 5. Tắt rồi bật định vị | "Vị trí khi chụp" | `perf-capture-late-location.ps1` | Có vị trí 0/2 → 2/2 |
+| 6. Mở màn chụp | "Chụp ảnh" | `perf-camera-open.ps1` | Bind 2 → 1; thời gian 695 → 668 ms (−4%) |
+| Bấm Lưu (2 widget) | "Bấm Lưu" (`save`) | `perf-save-adb.sh` (Git Bash) | 265 → 32 ms |
+| Khởi động lạnh | "Khởi động" (`deferredStartup`) | `perf-startup-amstart.ps1 -SkipSeed` | TTID 206 → 205; TTFD 363 → 342 ms; db.onOpen 24 → 1 ms |
 | Sửa lỗi (đổi camera khi đang chụp, OOM, rò số đo) | Không có | — | Áp dụng cả hai chế độ |
 
 - **"Vị trí khi chụp: CŨ"** là hành vi **trước cả đợt chụp 1**, không phải bản đợt 1.
+- Lần đo đầu phát hiện thêm hai chỗ, đã sửa trước khi đo số trên: ảnh sau khi đổi chỗ nhận kết quả kiểm chứng cũ (`0c118b0`) và chọn độ phân giải theo cạnh ngắn ≥ 2560 (`141271b`).
 - Review chéo ghi 4 mục trung bình, 8 mục thấp; các commit sửa nằm trước merge `8086a97`. Còn giới hạn đã biết: `promote()` chỉ so kích thước tệp (T5); gỡ `WorkManagerInitializer` đổi cả đường CŨ (T1).
+- `perf-save.ps1` **còn chập chờn**, dùng `perf-save-adb.sh`.
 
 ## 3. Thứ tự đọc
 
@@ -125,7 +125,7 @@ Mô tả kỹ thuật: [GHI-CHU-DOT-2.md](../04-do-luong/GHI-CHU-DOT-2.md). Revi
 3. `docs/01-bao-cao/BAO-CAO.pdf`: bản nộp (sinh lại từ `BAO-CAO.md`).
 4. `docs/02-thuyet-trinh/HOI-DAP-VAN-DAP.md`: **64 câu, ai cũng phải trả lời được hết**. Thầy hỏi bất kỳ ai và chấm chung cả nhóm.
 
-**Người trình bày:** `docs/02-thuyet-trinh/BillLocket-TUPMDD.pptx` (sinh lại để có 17 slide, xem phần notes) và `docs/02-thuyet-trinh/KICH-BAN-DEMO.md`.
+**Người trình bày:** `docs/02-thuyet-trinh/BillLocket-TUPMDD.pptx` (17 slide, xem phần notes) và `docs/02-thuyet-trinh/KICH-BAN-DEMO.md`.
 
 **Muốn hiểu sâu, hoặc agent review:**
 - `docs/03-khao-sat/KHAO-SAT-TONG-THE.md`: khảo sát thị trường, ngưỡng Android vitals, 12 hành trình người dùng.
@@ -160,7 +160,7 @@ docs/
     BAO-CAO.md / .docx / .pdf   báo cáo (md là nguồn; docx/pdf sinh từ md)
     hinh/                       hình/đồ thị dùng trong báo cáo/slide (sinh bằng tools/report-docx/charts.py)
   02-thuyet-trinh/
-    BillLocket-TUPMDD.pptx      slide (sinh từ tools/slides; chờ sinh lại)
+    BillLocket-TUPMDD.pptx      slide 17 trang (sinh từ tools/slides)
     KICH-BAN-DEMO.md            demo một app, công tắc CŨ/MỚI (bản 5 và 3 phút)
     HOI-DAP-VAN-DAP.md          64 câu vấn đáp + bảng tick
   03-khao-sat/                  khảo sát thị trường, UX, dữ liệu, edge cases & góp ý giảng viên
@@ -168,7 +168,8 @@ docs/
   05-ban-giao/BAN-GIAO.md       file này
   06-ky-thuat/                  tài liệu kiến trúc, đặc tả và ADR gốc của app
   assets/perf/
-    real-rmx3370/               số đo MÁY THẬT (S8 theo N, khởi động, chụp ảnh & vị trí) + README.txt
+    real-rmx3370/               số đo MÁY THẬT đợt 1 (S8 theo N, khởi động, chụp ảnh & vị trí) + README.txt
+    rmx3370-dot2/               số đo MÁY THẬT đợt 2 + KET-QUA.md
     final-emulator-api34/, o4-emulator-api37/ ...   số đo emulator
 tools/
   report-docx/   build.js (md → docx), finalize.ps1 (Word cập nhật mục lục + PDF), charts.py
@@ -179,7 +180,8 @@ tools/
   perf-camera-open.ps1      đo mở màn chụp tới khung ngắm
   perf-location-*.ps1       GPS yếu (indoor), đổi chỗ (move), gần đúng (coarse); common = hàm dùng chung
   perf-capture-late-location.ps1  đo tình huống tắt/bật định vị
-  perf-save.ps1             đo bấm Lưu khi có widget
+  perf-save-adb.sh          đo bấm Lưu khi có widget (Git Bash, script ổn định)
+  perf-save.ps1             bản PowerShell, còn chập chờn
   perf-run-macro.ps1, perf-run-real-short.ps1   Macrobenchmark (chạy được trên emulator/máy không phải ColorOS)
 ```
 
@@ -228,18 +230,19 @@ adb pull /sdcard/Download/s8
 .\tools\perf-startup-amstart.ps1 -Name A0-truoc -Apk <nominify.apk> -Flags off -Deferred false
 .\tools\perf-startup-amstart.ps1 -Name A2a-chi-r8 -Apk <app-benchmark.apk> -Flags on -Deferred false
 
-# Đợt 2: cùng APK benchmark, mỗi script chạy cả -Mode old và -Mode new
-.\tools\perf-capture-ux.ps1 -Mode old -Rounds 3 -TargetPhotos 10 -GapMs 300
-.\tools\perf-capture-ux.ps1 -Mode old -Rounds 3 -Taps 10 -GapMs 300
-.\tools\perf-camera-open.ps1 -Mode old -Rounds 10
-.\tools\perf-location-indoor.ps1 -Mode old -Rounds 3
-.\tools\perf-location-move.ps1 -Mode old
-.\tools\perf-location-coarse.ps1 -Mode old
-.\tools\perf-capture-late-location.ps1 -Mode old                  # thêm một lượt -DelaySeconds 25
-.\tools\perf-save.ps1 -Mode old -Rounds 7
-.\tools\perf-startup-amstart.ps1 -Mode old -SkipSeed -Runs 10
-# QUAN TRỌNG: mặc định script ghi vào real-rmx3370 và sẽ đè log đợt 1.
-# Thêm -OutRoot real-rmx3370-dot2 và tạo thư mục trước, xem HUONG-DAN-DO.md §11.
+# Đợt 2: cùng APK benchmark, mỗi lệnh chạy cả old và new.
+# Số đã đo nằm ở rmx3370-dot2; đo lại thì đặt thư mục khác để không ghi đè (xem HUONG-DAN-DO.md §11).
+$o = 'rmx3370-dot2-lan2'
+New-Item -ItemType Directory -Force "docs\assets\perf\$o"
+.\tools\perf-capture-ux.ps1 -Mode old -Rounds 3 -TargetPhotos 10 -GapMs 300 -OutRoot $o
+.\tools\perf-camera-open.ps1 -Mode old -Rounds 10 -OutRoot $o
+.\tools\perf-location-indoor.ps1 -Mode old -Rounds 3 -NetworkAccuracy 150 -OutRoot $o
+.\tools\perf-location-move.ps1 -Mode old -Rounds 2 -OutRoot $o
+.\tools\perf-location-coarse.ps1 -Mode old -OutRoot $o
+.\tools\perf-capture-late-location.ps1 -Mode old -OutRoot $o
+.\tools\perf-startup-amstart.ps1 -Mode old -SkipSeed -Runs 10 -OutRoot $o
+# Bấm Lưu: chạy trong Git Bash, đặt 2 widget trước
+#   bash tools/perf-save-adb.sh old 7 docs/assets/perf/rmx3370-dot2-lan2/save-old.csv
 ```
 
 **Lưu ý với máy realme/OPPO (ColorOS), học từ lần đo này:**
@@ -270,19 +273,18 @@ adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity --ez all t
 7. 50k giao dịch là **giới hạn trên** (~15 năm ghi kỹ), không phải người dùng điển hình.
 8. Bản đồ: có nghi vấn dựng lại giao diện mỗi khung hình khi kéo (`MapFeature.kt:408`), nhưng chưa đo. Bản đồ nền cần mạng.
 9. Phép đo chụp hóa đơn: bấm qua `adb`, máy úp mặt xuống bàn (ảnh tối nên lấy nét/đo sáng lâu hơn), chỉ 1 máy (RMX3370), cỡ mẫu nhỏ (`n = 10/15`, vị trí đến muộn `n = 2`), không đo được frame/jank vì Macrobenchmark không chạy trên ColorOS. Phần còn lại ~455 ms là thời gian CameraX tới `onCaptureStarted`; đợt 2 không bật `CAPTURE_MODE_ZERO_SHUTTER_LAG`.
-10. Đợt 2: vị trí giả cho case 2–4, `adb` bấm thay người, widget đặt tay, chưa đo năng lượng; log đợt 1 và đợt 2 có tên file trùng (`capture-ux-*`, `capture-late-location-*`).
+10. Đợt 2: một máy, ít lượt, `adb` bấm thay người; vị trí giả cho case 2–4; case 2 chỉ đúng khi cache không có fix tốt (đã loại một lượt); Lưu đo với 2 widget, còn 3 giao dịch thử trong dữ liệu; chưa đo năng lượng.
 11. Demo một app: "CŨ" vẫn có R8; R8 và Baseline Profile chỉ chiếu số.
+12. Hai kết quả khiêm tốn phải nói đúng: mở màn chụp chỉ −4% (lợi ích là bind một lần); khởi động TTID không đổi, TTFD giảm ít và các lượt chồng nhau.
 
 ## 7. Việc còn lại trước thứ 6
 
 | Việc | Ai |
 |---|---|
-| Đo đợt 2 trên RMX3370 (§5.3), lưu CSV/log, giữ riêng log đợt 1 | Lead / chủ máy |
-| Thay mọi `{{SO:…}}` trong `docs/**` và `tools/slides/data.json`; tìm lại bằng `git grep "{{SO:"` | Người giữ tài liệu |
-| Vẽ đồ thị đợt 2 sau khi có số (góp ý G2), thêm vào báo cáo/slide nếu còn chỗ | Người giữ tài liệu |
+| (Tùy chọn) Vẽ đồ thị đợt 2 từ `rmx3370-dot2` (góp ý G2) | Người giữ tài liệu |
 | Điền số nhóm, họ tên, MSSV vào `BAO-CAO.md` (bìa) và `data.json` | Người giữ tài liệu |
-| Sinh lại `BAO-CAO.docx`, `BAO-CAO.pdf`, `.pptx`; kiểm tra số trang (mục tiêu ≤ ~45) và slide tràn chữ | Người giữ Word/PowerPoint |
-| Cài app demo, nạp 20k, đặt 3–4 widget, quay video dự phòng | Người demo |
+| Sau khi điền tên: sinh lại `BAO-CAO.docx`, `BAO-CAO.pdf`, `.pptx` | Người giữ Word/PowerPoint |
+| Cài app demo, nạp 20k, đặt 2 widget, quay video dự phòng | Người demo |
 | Trên điện thoại đo: tắt lại "Tắt giám sát quyền", trả quyền và vị trí giả, đổi mã khóa màn hình | Chủ máy |
 | Mỗi người tự trả lời 64 câu; 2 buổi hỏi chéo | Cả nhóm |
 | Tổng duyệt có bấm giờ: slide ≤ 15 phút + demo ≤ 5 phút; **ai cũng chạy được demo** | Cả nhóm |
@@ -295,7 +297,7 @@ Mục tiêu: mỗi thành viên cho agent của mình review **một phần khá
 
 - **Không bịa số.** Mọi con số trong báo cáo/slide phải truy được về file trong `docs/assets/perf/`. Thấy số không khớp thì báo, kèm file:dòng.
 - **Không đổi số đo** trừ khi đã đo lại và commit file số liệu mới.
-- Giữ cách chia theo **việc người dùng làm**. Giữ báo cáo ≤ ~45 trang (`BAO-CAO.md` khoảng 75.000 ký tự sau khi điền số): thầy khen Nhóm 2 chỉ 33 trang.
+- Giữ cách chia theo **việc người dùng làm**. Giữ báo cáo ≤ ~45 trang (hiện 45): thầy khen Nhóm 2 chỉ 33 trang.
 - Giữ trung thực các kết quả âm (A0→A1 không đổi; khởi tạo trì hoãn; Baseline Profile; N7).
 - Không đụng điện thoại đo của người khác. Không push lên `main`. Làm trên nhánh riêng và mở PR vào `perf/ttpm-hoan-thien`.
 - Commit bằng git user của chính thành viên. **Không** thêm `Co-Authored-By` hay dòng "Generated with ..." nhắc tới AI.

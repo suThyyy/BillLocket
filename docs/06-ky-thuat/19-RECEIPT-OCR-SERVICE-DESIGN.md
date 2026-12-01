@@ -2,7 +2,7 @@
 
 **Trạng thái:** Đề xuất. Mới là bản thiết kế, chưa có phần nào được cài đặt.
 **Ngày:** 2026-10-15
-**Thay thế:** mục hoãn "Receipt OCR" trong [FUTURE_FEATURES.md](FUTURE_FEATURES.md) và §11 của [16-VOICE-LOCALIZATION-AI-PLAN.md](16-VOICE-LOCALIZATION-AI-PLAN.md), sau khi được chấp thuận thành ADR.
+**Thay thế:** mục hoãn "Receipt OCR" trong [FUTURE_FEATURES.md](FUTURE_FEATURES.md), sau khi được chấp thuận thành ADR.
 
 ## 1. Mục đích
 

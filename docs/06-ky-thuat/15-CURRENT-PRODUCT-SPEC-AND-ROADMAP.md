@@ -420,7 +420,7 @@ Acceptance:
 
 ## 12. Proposed new features
 
-The approved next delivery sequence is specified in [Voice, Localization and On-device AI Delivery Plan](16-VOICE-LOCALIZATION-AI-PLAN.md). It prioritizes complete Vietnamese/English localization, optional note dictation using Android speech recognition, and conservative on-device image category suggestions. These features remain optional enhancements above the report-ready baseline.
+The approved delivery sequence that followed prioritizes complete Vietnamese/English localization, optional note dictation using Android speech recognition, and conservative on-device image category suggestions. These features remain optional enhancements above the report-ready baseline.
 
 The ranking below balances user value, BillLocket identity, implementation effort and course-project risk.
 

@@ -415,7 +415,7 @@
 
 ## 2. Tổng hợp các Lỗi & Rủi ro trong bản MỚI hiện tại (`captureOptimized = true`)
 
-Các phát hiện dưới đây là **lỗi thật đã xác nhận trực tiếp trên mã nguồn hiện tại** (sau commit `a38ab70` và các bản vá của `REVIEW-capture-ux.md`):
+Các phát hiện dưới đây là **lỗi thật đã xác nhận trực tiếp trên mã nguồn hiện tại** (sau commit `a38ab70` và các bản vá sau đợt review chéo code chụp ảnh):
 
 | # | Mức độ | Lỗi / Rủi ro trong bản MỚI hiện tại | Vị trí (`file:line`) | Tác động thực tế |
 | :---: | --- | --- | --- | --- |

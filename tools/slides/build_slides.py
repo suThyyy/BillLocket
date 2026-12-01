@@ -706,77 +706,77 @@ shape_text(band, "**Hạn chế đo chụp hóa đơn:** thao tác bấm qua `ad
 
 # ---------------------------------------------------------------- 11
 s = new_slide("Đợt 2 (1/3): sáu tình huống chụp thật", """
-Đợt hai xét sáu tình huống người dùng gặp thật. Công tắc Chụp ảnh điều khiển chụp liền mười ảnh và mở màn chụp; công tắc Vị trí điều khiển bốn tình huống còn lại.
+Đợt hai xét sáu tình huống người dùng gặp thật. Chụp liền mười ảnh: camera chỉ chụp kích thước vừa đủ, thời gian bấm xong còn {dot2.burst_moi} mili giây, {dot2.burst_pct}; cả mười ảnh xử lý xong {dot2.burst_done_pct}. Ảnh lưu vẫn giữ nguyên kích thước.
 
-Chụp liền: camera chỉ chụp kích thước vừa đủ, dải ảnh tự cuộn; đo cả mốc bấm xong và xử lý xong. Mở màn chụp: sửa khóa của DisposableEffect nên camera chỉ gắn một lần. Số đo ở bảng dưới.
+Mở màn chụp: bỏ một lần gắn camera thừa, từ hai còn một. Thời gian mở gần như không đổi, nhóm không coi là tăng tốc.
 """, 11)
 table(s, 0.6, 1.2, [2.55, 4.25, 4.0, 1.35], [
     ["Tình huống", "Bản CŨ: thấy gì, vì sao", "Cách xử lý", "Công tắc"],
-    ["1. Chụp liền 10 ảnh", "Cú bấm bị nuốt: khóa nút, chụp 16 MP", "`ResolutionSelector`, xử lý nền, tự cuộn", "Chụp ảnh"],
+    ["1. Chụp liền 10 ảnh", "Cú bấm bị nuốt: nút khóa suốt lúc xử lý", "`ResolutionSelector`, xử lý nền, tự cuộn", "Chụp ảnh"],
     ["2. GPS yếu", "Chờ GPS đủ 12 s: `awaitAll`", "Đua nguồn, đủ tốt là dừng", "Vị trí"],
     ["3. Đổi chỗ", "Ghim quán cũ: ưu tiên fix cũ", "Ưu tiên độ mới, kiểm chứng rồi sửa", "Vị trí"],
     ["4. Vị trí gần đúng", "Không ảnh nào có: gọi GPS bị lỗi quyền", "Bỏ GPS, nhận ≤ 3 km, ghi “ước tính”", "Vị trí"],
     ["5. Tắt rồi bật định vị", "Không gắn lại: nhớ lỗi 30 s", "Nghe sự kiện bật định vị, gắn bù", "Vị trí"],
-    ["6. Mở màn chụp", "Khung ngắm chậm: bind 2 lần", "Key Boolean, bind 1 lần", "Chụp ảnh"],
+    ["6. Mở màn chụp", "Thừa một phiên camera: bind 2 lần", "Key Boolean, bind 1 lần", "Chụp ảnh"],
 ], size=SMALL_PT - 1, row_h=0.53, first_col_bold=True)
-table(s, 0.6, 5.12, [4.55, 3.8, 3.8], [
-    ["Số đo trên RMX3370 (ms)", "CŨ", "MỚI"],
-    ["1. Bấm xong 10 ảnh", "{dot2.burst_cu}", "{dot2.burst_moi}"],
-    ["1. Xử lý xong 10 ảnh", "{dot2.burst_done_cu}", "{dot2.burst_done_moi}"],
-    ["6. Mở camera → khung ngắm", "{dot2.camera_cu}", "{dot2.camera_moi}"],
+table(s, 0.6, 5.12, [5.15, 2.4, 2.4, 2.2], [
+    ["Số đo trên RMX3370", "CŨ", "MỚI", "Thay đổi"],
+    ["1. Bấm xong 10 ảnh (ms)", "{dot2.burst_cu}", "{dot2.burst_moi}", "**{dot2.burst_pct}**"],
+    ["1. Cả 10 ảnh xử lý xong (ms)", "{dot2.burst_done_cu}", "{dot2.burst_done_moi}", "**{dot2.burst_done_pct}**"],
+    ["6. Số lần bind camera (mở: {dot2.camera_cu} → {dot2.camera_moi} ms)", "{dot2.bind_cu}", "{dot2.bind_moi}", "bớt 1 lần"],
 ], size=SMALL_PT - 2, row_h=0.45, first_col_bold=True)
 
 # ---------------------------------------------------------------- 12
 s = new_slide("Đợt 2 (2/3): vị trí khi chụp", """
-Trong nhà, bản cũ chờ cả ba nguồn nên mất đủ mười hai giây; bản mới có vị trí đủ tốt là dùng và tắt GPS.
+Trong nhà, bản cũ chờ cả ba nguồn nên ảnh có vị trí sau {dot2.indoor_att_cu} mili giây; bản mới {dot2.indoor_att_moi}. Điều kiện là bộ nhớ đệm không có vị trí tốt, nếu có thì cả hai đều nhanh.
 
-Đổi chỗ, bản cũ chọn vị trí chính xác nhất dù đã cũ; bản mới ưu tiên vị trí mới, chỉ sửa khi lệch hơn sai số. Vị trí gần đúng: bỏ GPS, lưu sai số, ghi nhãn ước tính. Bật lại định vị: app nghe sự kiện và gắn bù.
+Đổi chỗ, bản cũ gắn sai, bản mới tự sửa đúng cả hai lần. Vị trí gần đúng và bật lại định vị: bản cũ không ảnh nào có vị trí, bản mới có đủ.
 
 Chữ CŨ ở đây là bản trước đợt chụp một. Ba tình huống đầu đo bằng vị trí giả.
 """, 12)
 table(s, 0.6, 1.25, [2.35, 3.7, 2.3, 1.9, 1.9], [
     ["Tình huống", "Cách xử lý", "Chỉ số", "CŨ", "MỚI"],
-    ["2. GPS yếu", "`raceForFix`: ≤ 50 m trả ngay, kém hơn chờ 1,5 s", "Lấy fix (ms)", "{dot2.indoor_fix_cu}", "{dot2.indoor_fix_moi}"],
-    ["3. Đổi chỗ", "Độ mới trước; phiên 45 s; sửa khi lệch > max(100 m, sai số)", "Ảnh 2 đúng nơi", "{dot2.move_ok_cu}", "{dot2.move_ok_moi}"],
-    ["4. Gần đúng", "Bỏ GPS khi thiếu FINE; ≤ 3.000 m; lưu sai số", "Ảnh có vị trí", "{dot2.coarse_ok_cu}", "{dot2.coarse_ok_moi}"],
-    ["5. Tắt rồi bật", "`PROVIDERS_CHANGED`: bật là gắn bù; chờ tối đa 10 phút", "Ảnh có vị trí (bật sau 8 s)", "{dot2.late_ok_cu}", "{dot2.late_ok_moi}"],
+    ["2. GPS yếu", "`raceForFix`: ≤ 50 m trả ngay, kém hơn chờ 1,5 s", "Chụp → có vị trí (ms), mạng ±150 m", "{dot2.indoor_att_cu} (lấy fix {dot2.indoor_fix_cu})", "**{dot2.indoor_att_moi}** (lấy fix {dot2.indoor_fix_moi})"],
+    ["3. Đổi chỗ", "Độ mới trước; phiên 45 s; sửa khi lệch > max(100 m, sai số)", "Ảnh 2 đúng nơi", "{dot2.move_ok_cu}", "**{dot2.move_ok_moi}** (sửa sau {dot2.move_fix_ms} ms)"],
+    ["4. Gần đúng", "Bỏ GPS khi thiếu FINE; ≤ 3.000 m; lưu sai số", "Ảnh có vị trí", "{dot2.coarse_ok_cu}", "**{dot2.coarse_ok_moi}** (nhãn ±2 km)"],
+    ["5. Tắt rồi bật", "`PROVIDERS_CHANGED`: bật là gắn bù; chờ tối đa 10 phút", "Ảnh có vị trí (bật sau 8 s)", "{dot2.late_ok_cu}", "**{dot2.late_ok_moi}**"],
 ], size=SMALL_PT - 1, row_h=0.85, first_col_bold=True)
-textbox(s, 0.6, 5.75, 12.1, 0.5, "**CŨ** = trước cả đợt tối ưu chụp ảnh lần 1, không phải bản đợt 1.", size=BODY_PT - 2)
+textbox(s, 0.6, 5.75, 12.1, 0.5, "**CŨ** = trước cả đợt chụp 1. Case 2: cache có fix tốt (≤ 100 m, < 10 phút) thì cả hai đều nhanh.", size=BODY_PT - 2)
 band = rect(s, 0.6, 6.3, 12.15, 0.65, fill=LIGHT, line=LINE)
 shape_text(band, "Case 2–4 dùng vị trí giả (test provider): đo logic chọn và sửa vị trí, không đo chất lượng sóng thật.",
            size=SMALL_PT - 1, color=INK, align=PP_ALIGN.LEFT)
 
 # ---------------------------------------------------------------- 13
 s = new_slide("Đợt 2 (3/3): bấm Lưu có widget và khởi động lạnh", """
-Bấm Lưu khi có widget: bản cũ chờ bốn widget vẽ lại và kiểm tra ngân sách xong mới chuyển màn. Bản mới chạy hai việc đó ở nền, không bỏ lần cập nhật cuối.
+Bấm Lưu khi có hai widget: bản cũ chờ widget vẽ lại rồi mới chuyển màn, mất {dot2.save_cu} mili giây; bản mới {dot2.save_moi}, việc vẽ lại chạy ở nền.
 
-Khởi động: lần trước không giảm vì chỉ hoãn một việc gần như rỗng. Hai việc thật là sáu mươi lệnh SQL mỗi lần mở và WorkManager trên luồng chính. Bản mới đánh dấu để chỉ khởi tạo khi cần, và lên lịch sau khung hình đầu. Mức giảm chỉ kết luận theo số trong bảng.
+Khởi động: nhóm bỏ sáu mươi lệnh SQL mỗi lần mở và đưa WorkManager ra khỏi luồng chính. Nói thẳng: TTID không đổi vì phần bỏ đi chạy sau khung hình đầu hoặc lúc mở cơ sở dữ liệu; TTFD chỉ giảm nhẹ, các lượt còn chồng nhau.
 """, 13)
 for x, head, bullets, rows in (
-    (0.6, "BẤM LƯU (cần 3–4 widget)", [
-        "**CŨ:** chờ 4 widget `updateAll` tuần tự + kiểm tra ngân sách",
+    (0.6, "BẤM LƯU (đo với 2 widget)", [
+        "**CŨ:** chờ từng widget `updateAll` + kiểm tra ngân sách",
         "**MỚI:** scope ứng dụng, debounce 300 ms, thoát sớm khi không có ngân sách",
     ], [
         ["Chỉ số", "CŨ", "MỚI"],
-        ["Lưu → chi tiết (ms)", "{dot2.save_cu}", "{dot2.save_moi}"],
-        ["Làm mới widget (ms)", "{dot2.widget_cu}", "{dot2.widget_moi}"],
-        ["Số widget đặt", "{dot2.widgets_cu}", "{dot2.widgets_moi}"],
+        ["Lưu → chi tiết (ms)", "{dot2.save_cu}", "**{dot2.save_moi}** ({dot2.save_pct})"],
+        ["Làm mới widget (ms)", "{dot2.widget_cu}, trong đường Lưu", "{dot2.widget_moi}, chạy nền"],
+        ["Số widget đặt", "{dot2.widgets}", "{dot2.widgets}"],
     ]),
     (6.85, "KHỞI ĐỘNG LẠNH", [
         "**CŨ:** 60 lệnh SQL mỗi lần mở DB; WorkManager trên luồng chính",
         "**MỚI:** `PRAGMA application_id`, 1 transaction; WorkManager sau khung hình đầu",
     ], [
         ["Chỉ số", "CŨ", "MỚI"],
-        ["`db.onOpen` (ms)", "{dot2.dbopen_cu}", "{dot2.dbopen_moi}"],
-        ["Lệnh SQL khi mở", "{dot2.sql_cu}", "{dot2.sql_moi}"],
-        ["TTFD lạnh (ms)", "{dot2.ttfd_cu}", "{dot2.ttfd_moi}"],
+        ["TTID / TTFD (ms)", "{dot2.ttid_cu} / {dot2.ttfd_cu}", "{dot2.ttid_moi} / {dot2.ttfd_moi}"],
+        ["`db.onOpen`: ms (lệnh SQL)", "{dot2.dbopen_cu} ({dot2.sql_cu})", "**{dot2.dbopen_moi} ({dot2.sql_moi})**"],
+        ["WorkManager (ms)", "{dot2.work_cu}, luồng chính", "{dot2.work_moi}, chạy nền"],
     ]),
 ):
     rect(s, x, 1.25, 5.9, 5.05, fill=LIGHT, line=LINE)
     section_label(s, x + 0.25, 1.4, head, w=5.4)
     textbox(s, x + 0.25, 1.9, 5.4, 1.9, [(b, {"bullet": True}) for b in bullets], size=SMALL_PT + 1, space=8)
-    table(s, x + 0.25, 3.45, [2.2, 1.6, 1.6], rows, size=SMALL_PT - 2, row_h=0.52, first_col_bold=True)
-textbox(s, 0.6, 6.4, 12.1, 0.55, "Lưu ý: gỡ `WorkManagerInitializer` áp dụng cả hai chế độ; số CŨ lên lịch gồm cả khởi tạo.", size=SMALL_PT, color=GRAY)
+    table(s, x + 0.25, 3.8, [2.4, 1.5, 1.5], rows, size=SMALL_PT - 2, row_h=0.56, first_col_bold=True)
+textbox(s, 0.6, 6.4, 12.1, 0.55, "TTID không đổi; TTFD {dot2.ttfd_pct}, các lượt chồng nhau. Gỡ `WorkManagerInitializer` áp dụng cả hai chế độ.", size=SMALL_PT, color=GRAY)
 
 # ---------------------------------------------------------------- 14
 s = new_slide("Điểm khác biệt: chiều sâu, không làm lại project cũ", """
@@ -819,7 +819,7 @@ demo = [
     ("1", "Tìm “tien dien” (0:45) — Tất cả CŨ / Tất cả MỚI",
      "Vấn đề: quét cả lịch sử, sai dấu · Toast `search` · MỚI ra ngay “Tiền điện”"),
     ("2", "Bấm Lưu khi có widget (1:00) — Bấm Lưu",
-     "Vấn đề: chờ widget vẽ lại · Toast `bấm Lưu→chi tiết`, `làm mới widget` · Cần đặt 3–4 widget"),
+     "Vấn đề: chờ widget vẽ lại · Toast `bấm Lưu→chi tiết`, `làm mới widget` · Cần đặt 2 widget"),
     ("3", "Chụp liền 10 hóa đơn (1:00) — Chụp ảnh",
      "Vấn đề: cú bấm bị nuốt · Toast `chụp 10 ảnh: tổng`, `xử lý xong`; màn Perf: số lần bỏ qua"),
     ("4", "Đổi chỗ đột ngột (1:30) — Vị trí khi chụp",
@@ -841,9 +841,9 @@ textbox(s, 0.6, 6.58, 12.1, 0.45, "Khi thiếu giờ (≤ 3:00): giữ 1–3 · 
 
 # ---------------------------------------------------------------- 17
 s = new_slide("Kết luận và hạn chế", """
-Kết luận. Nhiều năm vẫn nhanh: ở năm mươi nghìn giao dịch, mở lịch sử {s8f.pct_page}. Mở app và Lưu: R8 {kd.pct_r8_ttfd} thời gian khởi động; lưu rồi tính lại còn {s8f.refresh_new_50k} mili giây. Chụp hóa đơn: chờ nút {cp.pct_shot}, vị trí đến muộn được gắn bù. Đợt hai thêm sáu tình huống chụp, bấm Lưu và khởi động.
+Kết luận. Nhiều năm vẫn nhanh: ở năm mươi nghìn giao dịch, mở lịch sử {s8f.pct_page}. Mở app và Lưu: R8 {kd.pct_r8_ttfd} thời gian khởi động; lưu rồi tính lại còn {s8f.refresh_new_50k} mili giây. Chụp hóa đơn: chờ nút {cp.pct_shot}. Đợt hai: bấm xong mười ảnh {dot2.burst_pct}, bấm Lưu có widget {dot2.save_pct}, ba tình huống định vị từ không ảnh nào lên đủ ảnh.
 
-Hạn chế: một máy, S8 ở bản debug, ColorOS không chạy Macrobenchmark, vị trí giả và widget đặt tay.
+Hạn chế: một máy, S8 ở bản debug, ColorOS không chạy Macrobenchmark, vị trí giả, ít lượt đo.
 
 Em xin cảm ơn thầy và các bạn.
 """, 17)
@@ -853,14 +853,14 @@ textbox(s, 0.6, 1.65, 6.0, 4.15, [
     ("**Mở app:** R8 làm TTFD {kd.pct_r8_ttfd} ({kd.A1_ttfd} → {kd.A2a_ttfd} ms)", {"bullet": True}),
     ("**Bấm Lưu:** lưu + tính lại 50k {s8f.refresh_old_50k} → {s8f.refresh_new_50k} ms (≤ 100 ms)", {"bullet": True}),
     ("**Chụp hóa đơn (đã gộp):** chụp→sẵn sàng {cp.shot_ms_cu} → {cp.shot_ms_moi} ms ({cp.pct_shot}); chuẩn hóa {cp.pct_norm}, RAM {cp.pct_mb}; vị trí trễ {cp.late_cu} → {cp.late_moi}", {"bullet": True}),
-    ("**Đợt 2:** 6 tình huống chụp, Lưu không chờ widget, khởi tạo một lần (slide 11–13)", {"bullet": True}),
+    ("**Đợt 2:** 10 ảnh {dot2.burst_pct}; Lưu {dot2.save_cu} → {dot2.save_moi} ms; đổi chỗ, gần đúng, bật lại: từ 0 lên đủ ảnh; TTID không đổi", {"bullet": True}),
 ], size=SMALL_PT + 1, space=8)
 section_label(s, 6.9, 1.2, "Hạn chế và hướng tiếp theo", w=5.8)
 textbox(s, 6.9, 1.65, 5.85, 4.15, [
     ("**Bản debug, DB trong bộ nhớ** (S8): chỉ so tương đối", {"bullet": True}),
     ("**ColorOS:** Macrobenchmark không chạy (không có frame/jank); Baseline Profile không áp dụng, chưa kết luận", {"bullet": True}),
     ("**Đo chụp hóa đơn:** tap `adb`, máy úp bàn (ảnh tối), 1 máy, n nhỏ; còn ~{cp.shot_ms_moi} ms CameraX, không bật ZSL", {"bullet": True}),
-    ("**Đợt 2:** vị trí giả cho case 2–4, widget đặt tay, chưa đo năng lượng", {"bullet": True}),
+    ("**Đợt 2:** ít lượt, vị trí giả cho case 2–4, 2 widget, chưa đo năng lượng", {"bullet": True}),
     ("**Dung lượng ảnh:** ~1 MB/ảnh (ước tính), 6 năm ≈ 12 GB", {"bullet": True}),
 ], size=SMALL_PT + 1, space=8)
 band = rect(s, 0.6, 5.95, 12.15, 0.95, fill=ACCENT)
