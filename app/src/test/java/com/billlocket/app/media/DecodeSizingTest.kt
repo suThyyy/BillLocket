@@ -72,52 +72,74 @@ class DecodeSizingTest {
     }
 
     @Test
-    fun prioritizeCaptureSizesPicksSmallestStandardRatioReachingTarget() {
-        val supported = listOf(
-            PixelSize(4608, 3456),
-            PixelSize(4000, 3000),
-            PixelSize(3264, 2448),
+    fun prioritizeCaptureSizesPicksSmallestSquareMatchingRmx3370Viewport() {
+        val rmx3370RearCamera = listOf(
             PixelSize(2592, 1944),
-            PixelSize(2560, 1440),
-            PixelSize(1920, 1440),
-            PixelSize(1280, 960),
+            PixelSize(3000, 3000),
+            PixelSize(3200, 2400),
+            PixelSize(3264, 2448),
+            PixelSize(3456, 3456),
+            PixelSize(3840, 2160),
+            PixelSize(4000, 3000),
+            PixelSize(4608, 3456),
         )
-        val ordered = DecodeSizing.prioritizeCaptureSizes(supported, PRIMARY_LONG_EDGE)
-        assertEquals(PixelSize(2592, 1944), ordered.first())
-        assertEquals(supported.size, ordered.size)
+        val ordered = DecodeSizing.prioritizeCaptureSizes(rmx3370RearCamera, PRIMARY_LONG_EDGE)
+        assertEquals(PixelSize(3000, 3000), ordered.first())
+        assertTrue(minOf(ordered.first().width, ordered.first().height) >= PRIMARY_LONG_EDGE)
+        assertEquals(rmx3370RearCamera.size, ordered.size)
         assertEquals(
             listOf(
-                PixelSize(2592, 1944),
-                PixelSize(3264, 2448),
+                PixelSize(3000, 3000),
+                PixelSize(3456, 3456),
                 PixelSize(4000, 3000),
                 PixelSize(4608, 3456),
-                PixelSize(2560, 1440),
-                PixelSize(1920, 1440),
-                PixelSize(1280, 960),
+                PixelSize(3264, 2448),
+                PixelSize(3200, 2400),
+                PixelSize(3840, 2160),
+                PixelSize(2592, 1944),
             ),
             ordered,
         )
     }
 
     @Test
-    fun prioritizeCaptureSizesHandlesPortraitAndNonStandardAndLowResFallbacks() {
-        val portrait = DecodeSizing.prioritizeCaptureSizes(
-            listOf(PixelSize(3456, 4608), PixelSize(1944, 2592), PixelSize(1200, 1600)),
+    fun prioritizeCaptureSizesHandlesNonSquarePortraitEqualAreaAndLowResFallbacks() {
+        val withoutSquare = DecodeSizing.prioritizeCaptureSizes(
+            listOf(
+                PixelSize(2592, 1944),
+                PixelSize(3264, 2448),
+                PixelSize(3840, 2160),
+                PixelSize(4000, 3000),
+                PixelSize(5120, 2880),
+                PixelSize(4608, 3456),
+            ),
             PRIMARY_LONG_EDGE,
         )
-        assertEquals(PixelSize(1944, 2592), portrait.first())
+        assertEquals(PixelSize(4000, 3000), withoutSquare.first())
 
-        val widescreenOnly = DecodeSizing.prioritizeCaptureSizes(
-            listOf(PixelSize(3840, 2160), PixelSize(2560, 1440), PixelSize(1600, 1200)),
+        val equalAreaTie = DecodeSizing.prioritizeCaptureSizes(
+            listOf(PixelSize(4000, 2560), PixelSize(3200, 3200)),
             PRIMARY_LONG_EDGE,
         )
-        assertEquals(PixelSize(2560, 1440), widescreenOnly.first())
+        assertEquals(PixelSize(3200, 3200), equalAreaTie.first())
+
+        val portrait = DecodeSizing.prioritizeCaptureSizes(
+            listOf(PixelSize(3456, 4608), PixelSize(3000, 4000), PixelSize(1944, 2592)),
+            PRIMARY_LONG_EDGE,
+        )
+        assertEquals(PixelSize(3000, 4000), portrait.first())
 
         val lowRes = DecodeSizing.prioritizeCaptureSizes(
-            listOf(PixelSize(640, 480), PixelSize(1600, 1200), PixelSize(1280, 960)),
+            listOf(
+                PixelSize(640, 480),
+                PixelSize(1920, 1080),
+                PixelSize(1600, 1200),
+                PixelSize(1200, 1200),
+                PixelSize(1280, 960),
+            ),
             PRIMARY_LONG_EDGE,
         )
-        assertEquals(PixelSize(1600, 1200), lowRes.first())
+        assertEquals(PixelSize(1200, 1200), lowRes.first())
     }
 
     @Test
