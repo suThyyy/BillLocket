@@ -6,15 +6,15 @@ import com.billlocket.app.domain.port.MediaCleanupPort
 import com.billlocket.app.domain.port.MediaStorePort
 import com.billlocket.app.domain.port.NormalizedMedia
 import com.billlocket.app.domain.port.NotificationPort
-import com.billlocket.app.domain.port.WidgetUpdatePort
 import com.billlocket.app.domain.repository.*
 import com.billlocket.app.domain.result.Outcome
+import com.billlocket.app.perf.PerfFlags
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 
 class CreateTransaction @Inject constructor(
     private val repository: TransactionRepository,
-    private val widget: WidgetUpdatePort,
+    private val widget: WidgetRefreshScheduler,
 ) {
     suspend operator fun invoke(command: CreateTransactionCommand): Outcome<TransactionId> {
         val result = repository.create(command)
@@ -32,7 +32,7 @@ data class PreparedTransactionImage(
 class CreateTransactionWithMedia @Inject constructor(
     private val repository: TransactionRepository,
     private val mediaStore: MediaStorePort,
-    private val widget: WidgetUpdatePort,
+    private val widget: WidgetRefreshScheduler,
 ) {
     suspend operator fun invoke(
         command: CreateTransactionCommand,
@@ -82,7 +82,7 @@ class CreateTransactionWithMedia @Inject constructor(
 
 class UpdateTransaction @Inject constructor(
     private val repository: TransactionRepository,
-    private val widget: WidgetUpdatePort,
+    private val widget: WidgetRefreshScheduler,
 ) {
     suspend operator fun invoke(command: UpdateTransactionCommand): Outcome<Unit> {
         val result = repository.update(command)
@@ -99,7 +99,7 @@ sealed interface TransactionMediaUpdate {
 class UpdateTransactionWithMedia @Inject constructor(
     private val repository: TransactionRepository,
     private val mediaStore: MediaStorePort,
-    private val widget: WidgetUpdatePort,
+    private val widget: WidgetRefreshScheduler,
 ) {
     suspend operator fun invoke(
         command: UpdateTransactionCommand,
@@ -154,7 +154,7 @@ data class DeleteUndoToken(val transactionId: TransactionId, val deadlineEpochMi
 
 class DeleteTransaction @Inject constructor(
     private val repository: TransactionRepository,
-    private val widget: WidgetUpdatePort,
+    private val widget: WidgetRefreshScheduler,
     private val clock: Clock,
 ) {
     suspend operator fun invoke(id: TransactionId, undoWindowMillis: Long = 5_000): Outcome<DeleteUndoToken> {
@@ -171,7 +171,7 @@ class DeleteTransaction @Inject constructor(
 
 class UndoDeleteTransaction @Inject constructor(
     private val repository: TransactionRepository,
-    private val widget: WidgetUpdatePort,
+    private val widget: WidgetRefreshScheduler,
     private val clock: Clock,
 ) {
     suspend operator fun invoke(token: DeleteUndoToken): Outcome<Unit> {
@@ -207,12 +207,17 @@ class EvaluateBudgetThresholds @Inject constructor(
     private val clock: Clock,
 ) {
     suspend operator fun invoke(monthStartEpochDay: Long): Outcome<Unit> {
-        budgets.observeMonth(monthStartEpochDay).first().forEach { budget ->
-            val percent = if (budget.limit.minorUnits <= 0) 0 else ((budget.spent.minorUnits.toDouble() / budget.limit.minorUnits) * 100).toInt()
-            if (percent < budget.warningPercent) budgets.resetThresholdIfBelow(budget.id, budget.warningPercent)
-            if (percent < 100) budgets.resetThresholdIfBelow(budget.id, 100)
+        val pending = if (PerfFlags.saveOptimized) {
+            budgets.evaluateMonthThresholds(monthStartEpochDay)
+        } else {
+            budgets.observeMonth(monthStartEpochDay).first().forEach { budget ->
+                val percent = if (budget.limit.minorUnits <= 0) 0 else ((budget.spent.minorUnits.toDouble() / budget.limit.minorUnits) * 100).toInt()
+                if (percent < budget.warningPercent) budgets.resetThresholdIfBelow(budget.id, budget.warningPercent)
+                if (percent < 100) budgets.resetThresholdIfBelow(budget.id, 100)
+            }
+            budgets.pendingThresholds(monthStartEpochDay)
         }
-        return when (val pending = budgets.pendingThresholds(monthStartEpochDay)) {
+        return when (pending) {
             is Outcome.Failure -> pending
             is Outcome.Success -> {
                 pending.value.forEach { crossing ->

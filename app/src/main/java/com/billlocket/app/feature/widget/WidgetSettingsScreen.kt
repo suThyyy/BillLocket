@@ -15,8 +15,8 @@ import androidx.compose.ui.res.stringResource
 import com.billlocket.app.R
 import com.billlocket.app.domain.model.WidgetOpenAction
 import com.billlocket.app.domain.model.WidgetSettings
-import com.billlocket.app.domain.port.WidgetUpdatePort
 import com.billlocket.app.domain.repository.SettingsRepository
+import com.billlocket.app.domain.usecase.WidgetRefreshScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class WidgetSettingsViewModel @Inject constructor(
     private val repository: SettingsRepository,
-    private val updater: WidgetUpdatePort,
+    private val updater: WidgetRefreshScheduler,
 ) : ViewModel() {
     val settings = repository.settings.map { it.widget }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WidgetSettings())
 

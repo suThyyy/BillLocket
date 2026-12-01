@@ -14,19 +14,26 @@ import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.request.crossfade
 import androidx.tracing.Trace
+import androidx.work.Configuration
+import com.billlocket.app.backup.AndroidPortableBackup
+import com.billlocket.app.di.ApplicationScope
+import com.billlocket.app.media.MediaWorkScheduler
+import com.billlocket.app.perf.PerfFlags
+import com.billlocket.app.perf.PerfTrace
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
-import com.billlocket.app.media.MediaWorkScheduler
-import com.billlocket.app.backup.AndroidPortableBackup
-import com.billlocket.app.perf.PerfFlags
-import com.billlocket.app.perf.PerfTrace
+import kotlinx.coroutines.CoroutineScope
 import okio.Path.Companion.toPath
 
 @HiltAndroidApp
-class MainApplication : Application() {
+class MainApplication : Application(), Configuration.Provider {
 
     @Inject lateinit var portableBackup: Lazy<AndroidPortableBackup>
+    @Inject @ApplicationScope lateinit var appScope: CoroutineScope
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().build()
 
     override fun onCreate() {
         Trace.beginSection(PerfTrace.APP_ON_CREATE)
@@ -60,6 +67,10 @@ class MainApplication : Application() {
                 .build()
         }
 
-        MediaWorkScheduler.schedule(this)
+        MediaWorkScheduler.scheduleOnStartup(
+            context = this,
+            deferred = PerfFlags.deferredStartup,
+            appScope = appScope,
+        )
     }
 }

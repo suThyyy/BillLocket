@@ -103,13 +103,16 @@ class TransactionEditorAiSuggestionTest {
         val fakeSettings = FakeSettingsRepository()
         val fakeMedia = FakeMediaStore()
         val fakeWidget = WidgetUpdatePort { Outcome.Success(Unit) }
+        val bgScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Unconfined)
+        val widgetScheduler = WidgetRefreshScheduler(fakeWidget, bgScope, debounceMs = 0L)
         val clock = Clock { 1700000000000L }
 
-        val createWithMedia = CreateTransactionWithMedia(fakeTransactions, fakeMedia, fakeWidget)
-        val updateWithMedia = UpdateTransactionWithMedia(fakeTransactions, fakeMedia, fakeWidget)
+        val createWithMedia = CreateTransactionWithMedia(fakeTransactions, fakeMedia, widgetScheduler)
+        val updateWithMedia = UpdateTransactionWithMedia(fakeTransactions, fakeMedia, widgetScheduler)
         val evalBudget = EvaluateBudgetThresholds(FakeBudgetRepository(), object : NotificationPort {
             override suspend fun publishBudgetThreshold(budgetId: String, percent: Int): Outcome<Unit> = Outcome.Success(Unit)
         }, clock)
+        val budgetScheduler = BudgetThresholdScheduler(evalBudget, bgScope, debounceMs = 0L)
 
         val handleMap = mutableMapOf<String, Any>("draftId" to draftId.value)
         if (routeTxId != null) {
@@ -125,7 +128,7 @@ class TransactionEditorAiSuggestionTest {
             settingsRepository = fakeSettings,
             createTransaction = createWithMedia,
             updateTransaction = updateWithMedia,
-            evaluateBudgetThresholds = evalBudget,
+            budgetThresholdScheduler = budgetScheduler,
             mediaStore = fakeMedia,
             clock = clock,
             suggestionEngine = engine,

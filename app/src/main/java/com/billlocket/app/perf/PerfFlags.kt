@@ -64,6 +64,12 @@ object PerfFlags {
     var deferredStartup: Boolean = true
         private set
 
+    val deferredStartupLabel: String get() = if (deferredStartup) "MỚI" else "CŨ"
+
+    internal fun overrideDeferredStartup(enabled: Boolean) {
+        deferredStartup = enabled
+    }
+
     /**
      * Chụp hóa đơn: không khóa nút chụp khi chuẩn hóa (xử lý nền), giải mã gần kích thước đích,
      * gắn vị trí theo phiên chụp và bổ sung cho ảnh chụp trước khi có vị trí.
