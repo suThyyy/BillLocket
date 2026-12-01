@@ -36,10 +36,16 @@ class CaptureOptimizedFlowTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Before
-    fun optimizedMode() = PerfFlags.overrideCaptureOptimized(true)
+    fun optimizedMode() {
+        PerfFlags.overrideCaptureOptimized(true)
+        PerfFlags.overrideLocationOptimized(true)
+    }
 
     @After
-    fun restore() = PerfFlags.overrideCaptureOptimized(true)
+    fun restore() {
+        PerfFlags.overrideCaptureOptimized(true)
+        PerfFlags.overrideLocationOptimized(true)
+    }
 
     private class GatedMediaStore : FakeMediaStore() {
         val gate = CompletableDeferred<Unit>()

@@ -1,7 +1,10 @@
 ﻿# Tình huống "vị trí đến muộn": tắt dịch vụ vị trí, chụp 2 tấm, sau $DelaySeconds giây bật lại.
-# Bản CŨ: ảnh giữ "Chưa có vị trí". Bản MỚI: thử lại theo phiên và gắn bù cho ảnh đã chụp.
+# Bản CŨ: ảnh giữ "Chưa có vị trí". Bản MỚI: nghe sự kiện bật định vị (PROVIDERS_CHANGED/MODE_CHANGED)
+# và gắn bù ngay cho ảnh đang chờ, kể cả khi bật lại sau khi 8 lần thử nhanh đã hết (thử -DelaySeconds 25).
+# Cờ: PerfFlags.locationOptimized (extra "location").
 #   .\tools\perf-capture-late-location.ps1 -Mode old
 #   .\tools\perf-capture-late-location.ps1 -Mode new
+#   .\tools\perf-capture-late-location.ps1 -Mode new -DelaySeconds 25
 param(
     [ValidateSet('old', 'new')][string]$Mode = 'new',
     [int]$DelaySeconds = 8,
@@ -24,7 +27,7 @@ function Find-Node([string]$attr, [string]$value) {
 }
 
 $flag = if ($Mode -eq 'new') { 'true' } else { 'false' }
-& $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez capture $flag | Out-Null
+& $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez location $flag | Out-Null
 & $adb shell cmd location set-location-enabled false
 & $adb shell am force-stop $pkg
 & $adb shell input keyevent KEYCODE_WAKEUP
@@ -41,7 +44,7 @@ Start-Sleep -Seconds 2
 Start-Sleep -Seconds $DelaySeconds
 & $adb shell cmd location set-location-enabled true
 Start-Sleep -Seconds $SettleSeconds
-$log = & $adb logcat -d -s PerfStats:I
+$log = & $adb logcat -d -s PerfStats:I PerfLocation:I
 $log | Set-Content -Encoding utf8 $raw
 & $adb shell uiautomator dump /sdcard/ui.xml | Out-Null
 $labels = ((& $adb shell cat /sdcard/ui.xml) -join '') | Select-String -Pattern 'content-desc="([^"]*vị trí[^"]*)"' -AllMatches | ForEach-Object { $_.Matches | ForEach-Object { $_.Groups[1].Value } }
@@ -55,4 +58,4 @@ Start-Sleep -Milliseconds 800
 $discard = Find-Node 'text' 'Bỏ'
 if ($discard) { & $adb shell input tap $discard[0] $discard[1] }
 & $adb shell am force-stop $pkg
-& $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez capture true | Out-Null
+& $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez location true | Out-Null

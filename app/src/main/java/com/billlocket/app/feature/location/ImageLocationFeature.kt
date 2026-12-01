@@ -1,7 +1,10 @@
 package com.billlocket.app.feature.location
 
 import android.Manifest
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.location.Location
@@ -24,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import com.billlocket.app.R
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -33,6 +37,9 @@ import com.billlocket.app.domain.model.*
 import com.billlocket.app.domain.port.Clock
 import com.billlocket.app.domain.result.DomainFailure
 import com.billlocket.app.domain.result.Outcome
+import com.billlocket.app.domain.result.map
+import com.billlocket.app.perf.PerfFlags
+import com.billlocket.app.perf.PerfStats
 import com.billlocket.app.feature.map.OpenPointPicker
 import com.billlocket.app.feature.transaction.draft.TransactionDraftStore
 import com.billlocket.app.ui.common.CollectEffects
@@ -44,6 +51,10 @@ import javax.inject.Singleton
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,28 +64,54 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
-interface DeviceLocationPort { suspend fun current(): Outcome<GeoPoint> }
+interface DeviceLocationPort {
+    suspend fun current(): Outcome<GeoPoint>
+
+    /** [maxCacheAgeMillis] narrows how old a cached fix may be (null = the port's own limit). */
+    suspend fun currentFix(maxCacheAgeMillis: Long? = null): Outcome<DeviceFix> = current().map { DeviceFix(it) }
+
+    /** Emits when the user turns device location (back) on. */
+    fun locationSettingsChanges(): Flow<Unit> = emptyFlow()
+}
 
 internal const val AUTOMATIC_LOCATION_CACHE_MAX_AGE_MILLIS = 10 * 60_000L
 internal const val AUTOMATIC_LOCATION_CACHE_MAX_ACCURACY_METERS = 100f
 internal const val FRESH_PROVIDER_FIX_MAX_AGE_MILLIS = 30_000L
 internal const val FRESH_PROVIDER_FIX_MAX_ACCURACY_METERS = 500f
+// Android 12+ "approximate" location is snapped to a ~2 km grid and reports about 2 000 m accuracy.
+internal const val APPROXIMATE_FIX_MAX_ACCURACY_METERS = 3_000f
 
 internal fun isEligibleAutomaticLocationCache(
     ageMillis: Long,
     accuracyMeters: Float?,
-): Boolean = ageMillis in 0..AUTOMATIC_LOCATION_CACHE_MAX_AGE_MILLIS &&
+    maxAgeMillis: Long = AUTOMATIC_LOCATION_CACHE_MAX_AGE_MILLIS,
+    maxAccuracyMeters: Float = AUTOMATIC_LOCATION_CACHE_MAX_ACCURACY_METERS,
+): Boolean = ageMillis in 0..maxAgeMillis &&
     accuracyMeters != null &&
     accuracyMeters.isFinite() &&
-    accuracyMeters in 0f..AUTOMATIC_LOCATION_CACHE_MAX_ACCURACY_METERS
+    accuracyMeters in 0f..maxAccuracyMeters
 
 internal fun isEligibleFreshProviderFix(
     ageMillis: Long,
     accuracyMeters: Float?,
+    maxAccuracyMeters: Float = FRESH_PROVIDER_FIX_MAX_ACCURACY_METERS,
 ): Boolean = ageMillis in 0..FRESH_PROVIDER_FIX_MAX_AGE_MILLIS &&
     accuracyMeters != null &&
     accuracyMeters.isFinite() &&
-    accuracyMeters in 0f..FRESH_PROVIDER_FIX_MAX_ACCURACY_METERS
+    accuracyMeters in 0f..maxAccuracyMeters
+
+/** Providers asked for a fresh fix. GPS needs ACCESS_FINE_LOCATION; asking for it without one throws. */
+internal fun freshFixProviders(
+    optimized: Boolean,
+    fineGranted: Boolean,
+    fusedEnabled: Boolean,
+    gpsEnabled: Boolean,
+    networkEnabled: Boolean,
+): List<String> = buildList {
+    if (fusedEnabled) add("fused")
+    if (gpsEnabled && (fineGranted || !optimized)) add(LocationManager.GPS_PROVIDER)
+    if (networkEnabled) add(LocationManager.NETWORK_PROVIDER)
+}
 
 @Singleton
 class AndroidDeviceLocationPort @Inject constructor(@ApplicationContext private val context: Context) : DeviceLocationPort {
@@ -82,12 +119,29 @@ class AndroidDeviceLocationPort @Inject constructor(@ApplicationContext private 
         // ColorOS often needs several seconds to replace a stale fix after the user
         // changes places. Providers run concurrently, so this is one shared window.
         private const val FRESH_REQUEST_TIMEOUT_PER_PROVIDER_MS = 12_000L
+        // Shorter than CaptureViewModel.OPTIMIZED_WARMED_LOCATION_TIMEOUT_MILLIS so a late fix is never dropped.
+        internal const val OPTIMIZED_FRESH_REQUEST_TIMEOUT_MS = 10_000L
     }
 
     @Volatile
     private var lastAccurateLocation: Location? = null
 
-    override suspend fun current(): Outcome<GeoPoint> {
+    override suspend fun current(): Outcome<GeoPoint> = currentFix().map { it.point }
+
+    override suspend fun currentFix(maxCacheAgeMillis: Long?): Outcome<DeviceFix> {
+        val optimized = PerfFlags.locationOptimized
+        val started = android.os.SystemClock.elapsedRealtime()
+        val result = if (optimized) optimizedFix(maxCacheAgeMillis) else legacyFix()
+        PerfStats.record(
+            "vị trí: lấy fix",
+            if (optimized) "MỚI" else "CŨ",
+            android.os.SystemClock.elapsedRealtime() - started,
+            (result as? Outcome.Success)?.value?.accuracyMeters?.let { kotlin.math.max(1, kotlin.math.round(it).toInt()) } ?: 0,
+        )
+        return result
+    }
+
+    private suspend fun legacyFix(): Outcome<DeviceFix> {
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (!fine && !coarse) return Outcome.Failure(DomainFailure.PermissionDenied("location", false))
@@ -117,7 +171,7 @@ class AndroidDeviceLocationPort @Inject constructor(@ApplicationContext private 
 
             if (fastRecent != null) {
                 rememberAccurate(fastRecent)
-                return Outcome.Success(GeoPoint(fastRecent.latitude, fastRecent.longitude))
+                return Outcome.Success(fastRecent.toDeviceFix())
             }
 
             // 2. Determine provider priority: FUSED (API 31+) -> GPS -> NETWORK.
@@ -166,7 +220,7 @@ class AndroidDeviceLocationPort @Inject constructor(@ApplicationContext private 
 
             if (freshLocation != null) {
                 rememberAccurate(freshLocation)
-                return Outcome.Success(GeoPoint(freshLocation.latitude, freshLocation.longitude))
+                return Outcome.Success(freshLocation.toDeviceFix())
             }
 
             Outcome.Failure(DomainFailure.StorageUnavailable("location_unavailable"))
@@ -175,10 +229,100 @@ class AndroidDeviceLocationPort @Inject constructor(@ApplicationContext private 
         }
     }
 
-    private fun rememberAccurate(location: Location) {
+    private suspend fun optimizedFix(maxCacheAgeMillis: Long?): Outcome<DeviceFix> {
+        val fine = hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+        val coarse = hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (!fine && !coarse) return Outcome.Failure(DomainFailure.PermissionDenied("location", false))
+        val freshMaxAccuracy = if (fine) FRESH_PROVIDER_FIX_MAX_ACCURACY_METERS else APPROXIMATE_FIX_MAX_ACCURACY_METERS
+        val cacheMaxAccuracy = if (fine) AUTOMATIC_LOCATION_CACHE_MAX_ACCURACY_METERS else APPROXIMATE_FIX_MAX_ACCURACY_METERS
+        val cacheMaxAge = maxCacheAgeMillis ?: AUTOMATIC_LOCATION_CACHE_MAX_AGE_MILLIS
+
+        return try {
+            val manager = context.getSystemService(LocationManager::class.java)
+                ?: return Outcome.Failure(DomainFailure.StorageUnavailable("location_unavailable"))
+            val enabledProviders = manager.getProviders(true)
+            if (enabledProviders.isEmpty() || !LocationManagerCompat.isLocationEnabled(manager)) {
+                return Outcome.Failure(DomainFailure.StorageUnavailable("location_disabled"))
+            }
+
+            val cached = (listOfNotNull(lastAccurateLocation) + enabledProviders
+                .mapNotNull { p -> runCatching { manager.getLastKnownLocation(p) }.getOrNull() })
+                .filter { loc ->
+                    isValidLocation(loc) && isEligibleAutomaticLocationCache(
+                        ageMillis = getLocationAgeMillis(loc),
+                        accuracyMeters = loc.accuracy.takeIf { loc.hasAccuracy() },
+                        maxAgeMillis = cacheMaxAge,
+                        maxAccuracyMeters = cacheMaxAccuracy,
+                    )
+                }
+            val freshestCached = pickFreshestFix(cached) { loc ->
+                CachedFix(loc.accuracy.toDouble(), getLocationAgeMillis(loc), loc.provider)
+            }
+            if (freshestCached != null) {
+                rememberAccurate(freshestCached, cacheMaxAccuracy)
+                return Outcome.Success(freshestCached.toDeviceFix())
+            }
+
+            val providers = freshFixProviders(
+                optimized = true,
+                fineGranted = fine,
+                fusedEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && manager.isProviderEnabled(LocationManager.FUSED_PROVIDER),
+                gpsEnabled = manager.isProviderEnabled(LocationManager.GPS_PROVIDER),
+                networkEnabled = manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER),
+            )
+            if (providers.isEmpty()) return Outcome.Failure(DomainFailure.StorageUnavailable("location_disabled"))
+
+            val raced = raceForFix(
+                sources = providers.map { provider ->
+                    suspend { requestFreshLocationUpdate(manager, provider, freshMaxAccuracy) }
+                },
+                accuracyOf = { loc -> loc.accuracy.takeIf { loc.hasAccuracy() }?.toDouble() },
+                timeoutMillis = OPTIMIZED_FRESH_REQUEST_TIMEOUT_MS,
+            )
+            when {
+                raced != null -> {
+                    rememberAccurate(raced, cacheMaxAccuracy)
+                    Outcome.Success(raced.toDeviceFix())
+                }
+                !hasPermission(Manifest.permission.ACCESS_FINE_LOCATION) && !hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ->
+                    Outcome.Failure(DomainFailure.PermissionDenied("location", false))
+                else -> Outcome.Failure(DomainFailure.StorageUnavailable("location_unavailable"))
+            }
+        } catch (_: SecurityException) {
+            Outcome.Failure(DomainFailure.PermissionDenied("location", false))
+        }
+    }
+
+    override fun locationSettingsChanges(): Flow<Unit> = callbackFlow {
+        val manager = context.getSystemService(LocationManager::class.java)
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (manager == null || LocationManagerCompat.isLocationEnabled(manager)) trySend(Unit)
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(LocationManager.PROVIDERS_CHANGED_ACTION)
+            addAction(LocationManager.MODE_CHANGED_ACTION)
+        }
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        awaitClose { runCatching { context.unregisterReceiver(receiver) } }
+    }
+
+    private fun hasPermission(permission: String) =
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun Location.toDeviceFix() = DeviceFix(
+        point = GeoPoint(latitude, longitude),
+        accuracyMeters = accuracy.takeIf { hasAccuracy() && it > 0f && it.isFinite() }?.toDouble(),
+        ageMillis = getLocationAgeMillis(this),
+        provider = provider,
+    )
+
+    private fun rememberAccurate(location: Location, maxAccuracyMeters: Float = AUTOMATIC_LOCATION_CACHE_MAX_ACCURACY_METERS) {
         if (isEligibleAutomaticLocationCache(
                 ageMillis = getLocationAgeMillis(location),
                 accuracyMeters = location.accuracy.takeIf { location.hasAccuracy() },
+                maxAccuracyMeters = maxAccuracyMeters,
             )
         ) {
             lastAccurateLocation = Location(location)
@@ -206,7 +350,11 @@ class AndroidDeviceLocationPort @Inject constructor(@ApplicationContext private 
     }
 
     @Suppress("DEPRECATION")
-    private suspend fun requestFreshLocationUpdate(manager: LocationManager, provider: String): Location? =
+    private suspend fun requestFreshLocationUpdate(
+        manager: LocationManager,
+        provider: String,
+        maxAccuracyMeters: Float = FRESH_PROVIDER_FIX_MAX_ACCURACY_METERS,
+    ): Location? =
         suspendCancellableCoroutine { continuation ->
             val listener = object : LocationListener {
                 override fun onLocationChanged(location: Location) {
@@ -214,6 +362,7 @@ class AndroidDeviceLocationPort @Inject constructor(@ApplicationContext private 
                         isEligibleFreshProviderFix(
                             ageMillis = getLocationAgeMillis(location),
                             accuracyMeters = location.accuracy.takeIf { location.hasAccuracy() },
+                            maxAccuracyMeters = maxAccuracyMeters,
                         )
                     if (isFreshAndUsable && continuation.isActive) {
                         manager.removeUpdates(this)
