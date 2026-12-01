@@ -46,4 +46,5 @@
 - **Khởi động lạnh:** TTID không đổi vì phần bỏ đi chạy sau khung hình đầu hoặc chạy khi mở DB lúc Home truy vấn. Phần cải thiện thấy ở TTFD và ở db.onOpen.
   - Ở MỚI, lượt 1 vẫn chạy 60 lệnh để đóng dấu DB, nên bị loại.
 - **Mở camera:** thời gian chỉ giảm 4%. Lợi ích chính là bỏ một lần bind thừa, tức là bỏ một lần khởi tạo phiên Camera2 rồi hủy.
+- **Quy mô dữ liệu:** máy đang có bộ dữ liệu đo cỡ 50k giao dịch (page() kiểu CŨ mất ~7,2 s, đợt 1 ở 50k là 5,0 s), không phải DB trống. Sáu case chụp không truy vấn bảng giao dịch nên không phụ thuộc quy mô; bấm Lưu và TTFD có phụ thuộc, mới đo ở một mức này. Khi đo case vị trí, công tắc page() đang ở CŨ (Home chạy truy vấn nền ~7,2 s) ở cả hai chế độ.
 - **Hạn chế chung:** chỉ đo trên 1 máy, số lượt ít, thao tác bấm do adb thực hiện thay người.

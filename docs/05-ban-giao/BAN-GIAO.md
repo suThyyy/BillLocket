@@ -1,5 +1,7 @@
 # Bàn giao: hoàn thiện đề tài Tối ưu hiệu năng BillLocket
 
+> Phần mới của đợt tối ưu 2 (để review riêng): [BAN-GIAO-DOT-2.md](BAN-GIAO-DOT-2.md).
+
 > **Đọc file này trước tiên.** Dành cho cả thành viên nhóm lẫn AI agent của từng người.
 > Cập nhật: 01/12/2026. Ngày báo cáo: **thứ 6, 04/12/2026**. Lớp L03, GV **ThS. Lê Bá Cường**.
 
