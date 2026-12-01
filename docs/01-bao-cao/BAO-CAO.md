@@ -728,7 +728,7 @@ Macrobenchmark **không chạy được** trên máy đo: ROM ColorOS bản Trun
 | Thời gian chuẩn hóa ảnh 16 MP (chạy nền ở MỚI) | 364 ms (339–404) | **250 ms** (219–278) | **≈ −31%** |
 | Đỉnh native heap tăng thêm khi chuẩn hóa | +96 MB | **+76 MB** (76–81) | **≈ −21%** |
 | Gắn vị trí điều kiện thường (trong nhà, Wi-Fi, sau sửa lỗi) | 100% (10/10 ảnh) | 100% (15/15 ảnh) | Đều đạt nhờ sửa lỗi hộp thoại |
-| Vị trí đến muộn (tắt vị trí, chụp 2 tấm, 8 s sau bật lại) | 0/2 ảnh (bỏ cuộc ngay) | **2/2 ảnh** gắn bù sau 25,6–27,7 s | Tự gắn bù (≈ 15 s sau khi bật lại) |
+| Vị trí đến muộn (tắt vị trí, chụp 2 tấm, 8 s sau bật lại) | 0/2 ảnh (bỏ cuộc ngay) | **2/2 ảnh** gắn bù sau 25,7–27,8 s | Tự gắn bù (≈ 15 s sau khi bật lại) |
 
 *Bảng 4.8. Tối ưu trải nghiệm người dùng khi chụp hóa đơn trước và sau trên thiết bị thật (RMX3370)*
 
