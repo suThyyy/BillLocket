@@ -39,6 +39,19 @@ New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 $out = Join-Path $outDir "startup-$Name.csv"
 $raw = Join-Path $outDir "startup-$Name.log"
 
+function Read-PerfFlagsXml {
+    $xmlText = (& $adb shell run-as $pkg cat shared_prefs/perf_flags.xml 2>$null) -join "`n"
+    if ($xmlText -and $xmlText -match '<map') { return $xmlText }
+    return $null
+}
+
+function Get-PrefBool([string]$xmlText, [string]$key, [string]$defaultValue = 'true') {
+    if (-not $xmlText) { return $defaultValue }
+    $m = [regex]::Match($xmlText, "name=`"$([regex]::Escape($key))`"\s+value=`"(true|false)`"")
+    if ($m.Success) { return $m.Groups[1].Value }
+    return $defaultValue
+}
+
 function Unlock-DeviceIfNeeded {
     & $adb shell input keyevent KEYCODE_WAKEUP | Out-Null
     $lockState = (& $adb shell dumpsys window | Select-String 'mDreamingLockscreen=true|isStatusBarKeyguard=true')
@@ -58,6 +71,14 @@ function Median($v) {
     if ($valid.Count -eq 0) { return '' }
     return $valid[[int][math]::Floor(($valid.Count - 1) / 2)]
 }
+
+# Đọc trạng thái 5 cờ trước khi chạy (bản benchmark không debuggable sẽ rơi về mặc định true).
+$priorXml = Read-PerfFlagsXml
+$origOptimized = Get-PrefBool $priorXml 'optimized_queries' 'true'
+$origFts = Get-PrefBool $priorXml 'fts_search' 'true'
+$origAggregation = Get-PrefBool $priorXml 'sql_aggregation' 'true'
+$origPaging = Get-PrefBool $priorXml 'paging_search' 'true'
+$origDeferred = Get-PrefBool $priorXml 'deferred_startup' 'true'
 
 try {
     Unlock-DeviceIfNeeded
@@ -110,9 +131,9 @@ try {
             }
         }
 
-        # Chờ tối đa 2.5 s sau TTFD để thu đủ log nền `khởi động: lên lịch WorkManager` (chế độ MỚI).
+        # Chờ tối đa 3 s sau TTFD để thu đủ log nền `khởi động: lên lịch WorkManager` (sau khung hình đầu ở MỚI).
         $dbMs = ''; $dbSql = ''; $workMs = ''; $workMode = ''
-        $statsDeadline = (Get-Date).AddMilliseconds(2500)
+        $statsDeadline = (Get-Date).AddMilliseconds(3000)
         do {
             $perfLog = & $adb logcat -d -s PerfStats:I
             $dbMatch = $perfLog | Select-String 'khởi động: db\.onOpen mode=\S+ ms=(\d+) rows=(\d+)' | Select-Object -Last 1
@@ -144,7 +165,7 @@ try {
     Write-Host "LOG: $raw"
 } finally {
     & $adb shell am force-stop $pkg | Out-Null
-    & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez deferredStartup true | Out-Null
+    & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez optimized $origOptimized --ez fts $origFts --ez aggregation $origAggregation --ez paging $origPaging --ez deferredStartup $origDeferred | Out-Null
     & $adb shell am force-stop $pkg | Out-Null
     & $adb shell input keyevent KEYCODE_HOME | Out-Null
 }

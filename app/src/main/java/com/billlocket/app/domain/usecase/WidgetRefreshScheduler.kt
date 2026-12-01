@@ -1,5 +1,6 @@
 package com.billlocket.app.domain.usecase
 
+import android.util.Log
 import com.billlocket.app.di.ApplicationScope
 import com.billlocket.app.domain.port.WidgetUpdatePort
 import com.billlocket.app.perf.PerfFlags
@@ -69,8 +70,8 @@ class WidgetRefreshScheduler @Inject constructor(
                 widget.requestRefresh()
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Throwable) {
-                // Best-effort background refresh; never fail the application scope.
+            } catch (error: Throwable) {
+                runCatching { Log.w(LOG_TAG, "Background widget refresh failed", error) }
             } finally {
                 rerun = synchronized(lock) {
                     inFlight = false
@@ -147,8 +148,8 @@ class BudgetThresholdScheduler @Inject constructor(
                         evaluateBudgetThresholds(monthStart)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
-                    } catch (_: Throwable) {
-                        // Best-effort background budget notification.
+                    } catch (error: Throwable) {
+                        runCatching { Log.w(LOG_TAG, "Background budget threshold evaluation failed", error) }
                     }
                 }
             } finally {
@@ -170,3 +171,5 @@ class BudgetThresholdScheduler @Inject constructor(
         const val DEFAULT_DEBOUNCE_MS = 300L
     }
 }
+
+private const val LOG_TAG = "BillLocket"

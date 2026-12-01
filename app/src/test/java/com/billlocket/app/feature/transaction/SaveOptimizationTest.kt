@@ -14,6 +14,7 @@ import com.billlocket.app.data.local.model.MapImageMarker
 import com.billlocket.app.data.local.model.PeriodTotals
 import com.billlocket.app.data.local.model.WidgetCandidate
 import com.billlocket.app.data.repository.BudgetRepositoryImpl
+import com.billlocket.app.di.AppModule
 import com.billlocket.app.domain.model.*
 import com.billlocket.app.domain.port.*
 import com.billlocket.app.domain.repository.*
@@ -28,6 +29,7 @@ import com.billlocket.app.perf.PerfStats
 import java.io.InputStream
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -425,6 +427,51 @@ class SaveOptimizationTest {
         assertEquals(2, legacyProjectionDao.budgetProgressCalls)
         assertEquals(1, legacyProjectionDao.observeFinancialVersionCalls)
         assertEquals(listOf(80), legacyPublished)
+    }
+
+    @Test
+    fun `application scope installs a CoroutineExceptionHandler and schedulers recover after background errors`() = runTest {
+        val providedScope = AppModule().provideApplicationScope()
+        assertTrue(
+            "ApplicationScope must include a CoroutineExceptionHandler",
+            providedScope.coroutineContext[CoroutineExceptionHandler] != null,
+        )
+        providedScope.cancel()
+
+        PerfFlags.overrideSaveOptimized(true)
+        var widgetAttempts = 0
+        val flakyWidget = WidgetUpdatePort {
+            widgetAttempts++
+            if (widgetAttempts == 1) throw IllegalStateException("boom")
+            Outcome.Success(Unit)
+        }
+        val widgetScheduler = WidgetRefreshScheduler(flakyWidget, this)
+        widgetScheduler.requestRefresh()
+        advanceUntilIdle()
+        assertEquals(1, widgetAttempts)
+
+        widgetScheduler.requestRefresh()
+        advanceUntilIdle()
+        assertEquals("Scheduler must recover and process later refreshes", 2, widgetAttempts)
+
+        var budgetAttempts = 0
+        val flakyBudgetRepo = GatedBudgetRepository(
+            onEvaluate = {
+                budgetAttempts++
+                if (budgetAttempts == 1) throw IllegalStateException("budget boom")
+            },
+        )
+        val budgetScheduler = BudgetThresholdScheduler(
+            EvaluateBudgetThresholds(flakyBudgetRepo, NotificationPort { _, _ -> Outcome.Success(Unit) }, Clock { 42L }),
+            this,
+        )
+        budgetScheduler.schedule(19_675L)
+        advanceUntilIdle()
+        assertEquals(1, budgetAttempts)
+
+        budgetScheduler.schedule(19_675L)
+        advanceUntilIdle()
+        assertEquals("Budget scheduler must recover after error", 2, budgetAttempts)
     }
 
     private fun createEditorViewModel(

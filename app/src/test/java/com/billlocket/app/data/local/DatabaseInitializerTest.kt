@@ -209,6 +209,53 @@ class DatabaseInitializerTest {
         assertEquals("MỚI/nền", optimizedSample.mode)
     }
 
+    @Test
+    fun `first-frame WorkManager gate waits for frame callback and deduplicates fallback`() {
+        var onFrame: (() -> Unit)? = null
+        var onFallback: (() -> Unit)? = null
+        var unregistered = 0
+        var backgroundRuns = 0
+
+        MediaWorkScheduler.scheduleAfterFirstFrame(
+            registerOnFirstFrame = { onFrame = it },
+            unregister = { unregistered++ },
+            scheduleFallback = { onFallback = it },
+            runBackground = { backgroundRuns++ },
+        )
+
+        assertEquals("Must not run before first frame or fallback", 0, backgroundRuns)
+        assertEquals(0, unregistered)
+
+        onFrame!!.invoke()
+        assertEquals(1, backgroundRuns)
+        assertEquals(1, unregistered)
+
+        // Firing fallback or a second frame afterwards must not run again.
+        onFallback!!.invoke()
+        onFrame!!.invoke()
+        assertEquals(1, backgroundRuns)
+        assertEquals(1, unregistered)
+    }
+
+    @Test
+    fun `first-frame WorkManager gate still runs once via fallback when no activity resumes`() {
+        var onFallback: (() -> Unit)? = null
+        var unregistered = 0
+        var backgroundRuns = 0
+
+        MediaWorkScheduler.scheduleAfterFirstFrame(
+            registerOnFirstFrame = { /* headless start: no activity resumes */ },
+            unregister = { unregistered++ },
+            scheduleFallback = { onFallback = it },
+            runBackground = { backgroundRuns++ },
+        )
+
+        assertEquals(0, backgroundRuns)
+        onFallback!!.invoke()
+        assertEquals(1, backgroundRuns)
+        assertEquals(1, unregistered)
+    }
+
     private class FakeDatabaseState(
         var version: Int,
         var applicationId: Int = 0,
