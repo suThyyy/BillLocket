@@ -272,7 +272,10 @@ class CaptureViewModel @Inject constructor(
             is CaptureAction.LocationPermissionRechecked -> recheckLocationPermission(action.granted)
             is CaptureAction.RetryLocation -> retryLocation(action.imageId)
             CaptureAction.DismissLocationNotice -> _state.update { it.copy(locationPermissionDeniedNotice = false) }
-            is CaptureAction.ShutterReleased -> if (optimized && !discarding) releaseShutter(action.staged)
+            is CaptureAction.ShutterReleased -> if (!discarding) {
+                capturedAtNanos.putIfAbsent(action.staged.imageId.value, System.nanoTime())
+                if (optimized) releaseShutter(action.staged)
+            }
             is CaptureAction.PhotoCaptured -> {
                 inFlightCaptures.remove(action.staged.imageId.value)
                 syncCanSwitchCamera()
@@ -283,7 +286,7 @@ class CaptureViewModel @Inject constructor(
                     releaseShutter(action.staged)
                     normalizeInBackground(action.staged, attach)
                 } else {
-                    capturedAtNanos[action.staged.imageId.value] = System.nanoTime()
+                    capturedAtNanos.putIfAbsent(action.staged.imageId.value, System.nanoTime())
                     normalizeAndAdd(action.staged, attachCurrentLocation = attach)
                 }
             }
@@ -349,7 +352,9 @@ class CaptureViewModel @Inject constructor(
     private val draftMutex = Mutex()
     private var shotStartedAtNanos: Long? = null
     private var burstStartedAtNanos: Long? = null
+    private var burstProcessingStartNanos: Long? = null
     private var burstReadyCount = 0
+    private var burstShutterCompleted = false
     private var ignoredShutterTaps = 0
     private var unreportedIgnoredTaps = 0
     private val capturedAtNanos = mutableMapOf<String, Long>()
@@ -442,9 +447,11 @@ class CaptureViewModel @Inject constructor(
     private fun prepareCapture() = viewModelScope.launch {
         if (!canAddImages()) return@launch
         val now = System.nanoTime()
-        if (burstStartedAtNanos == null && _state.value.images.isEmpty() && _state.value.pendingImageCount == 0 && !isCaptureInFlight()) {
+        if (burstStartedAtNanos == null && burstProcessingStartNanos == null && _state.value.images.isEmpty() && _state.value.pendingImageCount == 0 && !isCaptureInFlight()) {
             burstStartedAtNanos = now
+            burstProcessingStartNanos = now
             burstReadyCount = 0
+            burstShutterCompleted = false
             ignoredShutterTaps = 0
             unreportedIgnoredTaps = 0
         }
@@ -516,6 +523,7 @@ class CaptureViewModel @Inject constructor(
         val succeeded = when (val result = PerfMemory.measureNative("capture.normalize") { mediaStore.normalize(staged) }) {
             is Outcome.Failure -> {
                 mediaStore.discardStaged(staged)
+                capturedAtNanos.remove(imageId)
                 if (!isImport) {
                     if (optimized) {
                         val remainingPending = (_state.value.pendingImageCount - 1).coerceAtLeast(0)
@@ -685,7 +693,7 @@ class CaptureViewModel @Inject constructor(
     private fun releaseShutter(staged: StagedMedia) {
         val imageId = staged.imageId.value
         if (!releasedShutters.add(imageId)) return
-        capturedAtNanos[imageId] = System.nanoTime()
+        capturedAtNanos.putIfAbsent(imageId, System.nanoTime())
         _state.update { it.copy(isProcessing = false, pendingImageCount = it.pendingImageCount + 1) }
         recordShot()
     }
@@ -698,7 +706,12 @@ class CaptureViewModel @Inject constructor(
             } finally {
                 releasedShutters.remove(imageId)
                 pendingNormalizations.remove(imageId)
-                _state.update { it.copy(pendingImageCount = (it.pendingImageCount - 1).coerceAtLeast(0)) }
+                var remainingPending = 0
+                _state.update {
+                    remainingPending = (it.pendingImageCount - 1).coerceAtLeast(0)
+                    it.copy(pendingImageCount = remainingPending)
+                }
+                if (!discarding) maybeRecordBurstProcessed(remainingPending)
             }
         }
         if (job.isActive) pendingNormalizations[imageId] = staged to job
@@ -736,9 +749,21 @@ class CaptureViewModel @Inject constructor(
 
     private fun resetBurstTracking() {
         burstStartedAtNanos = null
+        burstProcessingStartNanos = null
         burstReadyCount = 0
+        burstShutterCompleted = false
         ignoredShutterTaps = 0
         unreportedIgnoredTaps = 0
+    }
+
+    private fun maybeRecordBurstProcessed(remainingPending: Int) {
+        val processingStart = burstProcessingStartNanos ?: return
+        if (!burstShutterCompleted || remainingPending != 0 || isCaptureInFlight()) return
+        if (_state.value.images.size < MAX_CAPTURE_IMAGES) return
+        val processedMs = ((System.nanoTime() - processingStart) / 1_000_000).coerceAtLeast(0)
+        PerfStats.record("chụp 10 ảnh: xử lý xong", modeLabel, processedMs, MAX_CAPTURE_IMAGES)
+        burstProcessingStartNanos = null
+        burstShutterCompleted = false
     }
 
     private fun recordShot() {
@@ -753,7 +778,16 @@ class CaptureViewModel @Inject constructor(
                 val burstMs = ((now - burstStart) / 1_000_000).coerceAtLeast(0)
                 PerfStats.record("bấm bị bỏ qua", modeLabel, burstMs, ignoredShutterTaps)
                 PerfStats.record("chụp 10 ảnh: tổng", modeLabel, burstMs, MAX_CAPTURE_IMAGES)
-                resetBurstTracking()
+                if (!optimized) {
+                    PerfStats.record("chụp 10 ảnh: xử lý xong", modeLabel, burstMs, MAX_CAPTURE_IMAGES)
+                    resetBurstTracking()
+                } else {
+                    burstShutterCompleted = true
+                    burstStartedAtNanos = null
+                    burstReadyCount = 0
+                    ignoredShutterTaps = 0
+                    unreportedIgnoredTaps = 0
+                }
             } else {
                 flushIgnoredShutterTaps(now)
             }

@@ -60,6 +60,7 @@ class CaptureOptimizationCasesTest {
     fun tearDown() {
         PerfStats.listener = null
         PerfFlags.overrideCaptureOptimized(true)
+        PerfFlags.overrideLocationOptimized(true)
     }
 
     private class GatedMediaStore : FakeMediaStore() {
@@ -94,15 +95,21 @@ class CaptureOptimizationCasesTest {
             viewModel.onAction(CaptureAction.ShutterReleased(staged))
             assertTrue("Legacy mode keeps shutter locked until normalize completes", viewModel.state.value.isProcessing)
             assertTrue(recordedSamples.none { it.operation == "chụp 10 ảnh: tổng" })
+            assertTrue(recordedSamples.none { it.operation == "chụp 10 ảnh: xử lý xong" })
 
             viewModel.onAction(CaptureAction.PhotoCaptured(staged))
             advanceUntilIdle()
             assertFalse(viewModel.state.value.isProcessing)
         }
 
-        val burstSample = recordedSamples.last { it.operation == "chụp 10 ảnh: tổng" }
+        val burstSample = recordedSamples.single { it.operation == "chụp 10 ảnh: tổng" }
         assertEquals("CŨ", burstSample.mode)
         assertEquals(MAX_CAPTURE_IMAGES, burstSample.rows)
+
+        val doneSample = recordedSamples.single { it.operation == "chụp 10 ảnh: xử lý xong" }
+        assertEquals("CŨ", doneSample.mode)
+        assertEquals(MAX_CAPTURE_IMAGES, doneSample.rows)
+        assertEquals(burstSample.millis, doneSample.millis)
 
         val ignoredSample = recordedSamples.last { it.operation == "bấm bị bỏ qua" }
         assertEquals("CŨ", ignoredSample.mode)
@@ -116,6 +123,7 @@ class CaptureOptimizationCasesTest {
         viewModel.onAction(CaptureAction.PhotoCaptured(extra))
         advanceUntilIdle()
         assertTrue(recordedSamples.none { it.operation == "chụp 10 ảnh: tổng" })
+        assertTrue(recordedSamples.none { it.operation == "chụp 10 ảnh: xử lý xong" })
     }
 
     @Test
@@ -150,6 +158,10 @@ class CaptureOptimizationCasesTest {
         val burstSample = recordedSamples.single { it.operation == "chụp 10 ảnh: tổng" }
         assertEquals("MỚI", burstSample.mode)
         assertEquals(MAX_CAPTURE_IMAGES, burstSample.rows)
+        assertTrue(
+            "Processed-all metric must wait until pendingImageCount reaches 0",
+            recordedSamples.none { it.operation == "chụp 10 ảnh: xử lý xong" },
+        )
 
         val ignoredSample = recordedSamples.last { it.operation == "bấm bị bỏ qua" }
         assertEquals("MỚI", ignoredSample.mode)
@@ -159,6 +171,22 @@ class CaptureOptimizationCasesTest {
         advanceUntilIdle()
         assertEquals(MAX_CAPTURE_IMAGES, viewModel.state.value.images.size)
         assertEquals(0, viewModel.state.value.pendingImageCount)
+
+        val doneSample = recordedSamples.single { it.operation == "chụp 10 ảnh: xử lý xong" }
+        assertEquals("MỚI", doneSample.mode)
+        assertEquals(MAX_CAPTURE_IMAGES, doneSample.rows)
+        assertTrue(doneSample.millis >= burstSample.millis)
+
+        // Removing 1 photo and shooting 1 more should not falsely trigger processed-all again.
+        recordedSamples.clear()
+        viewModel.onAction(CaptureAction.RemoveImage(viewModel.state.value.images.last().id))
+        advanceUntilIdle()
+        val extra = requestCapture(viewModel)
+        viewModel.onAction(CaptureAction.ShutterReleased(extra))
+        viewModel.onAction(CaptureAction.PhotoCaptured(extra))
+        advanceUntilIdle()
+        assertTrue(recordedSamples.none { it.operation == "chụp 10 ảnh: tổng" })
+        assertTrue(recordedSamples.none { it.operation == "chụp 10 ảnh: xử lý xong" })
     }
 
     @Test
@@ -444,5 +472,69 @@ class CaptureOptimizationCasesTest {
         }
         assertEquals(MAX_CAPTURE_IMAGES, optVm.state.value.images.size)
         assertEquals(1, recordedSamples.count { it.operation == "chụp 10 ảnh: tổng" })
+        assertEquals(1, recordedSamples.count { it.operation == "chụp 10 ảnh: xử lý xong" })
+    }
+
+    @Test
+    fun `location timing starts at ShutterReleased in both legacy and optimized capture modes`() = runTest {
+        for (opt in listOf(false, true)) {
+            recordedSamples.clear()
+            PerfFlags.overrideCaptureOptimized(opt)
+            PerfFlags.overrideLocationOptimized(true)
+            val viewModel = createTestViewModel(
+                locationPreference = FakeCaptureLocationPreference(CaptureLocationChoice.ENABLED),
+            )
+            advanceUntilIdle()
+
+            val perm = async { viewModel.effects.first { it is CaptureEffect.LaunchLocationPermission } }
+            viewModel.onAction(CaptureAction.TakePhoto)
+            runCurrent()
+            perm.await()
+
+            val cap = async { viewModel.effects.first { it is CaptureEffect.CapturePhoto } }
+            viewModel.onAction(CaptureAction.LocationPermissionChanged(true))
+            runCurrent()
+            val staged = (cap.await() as CaptureEffect.CapturePhoto).staged
+
+            viewModel.onAction(CaptureAction.ShutterReleased(staged))
+            assertEquals(!opt, viewModel.state.value.isProcessing)
+            Thread.sleep(60)
+            viewModel.onAction(CaptureAction.PhotoCaptured(staged))
+            advanceUntilIdle()
+
+            val locSample = recordedSamples.single { it.operation == "vị trí: đã gắn" }
+            assertTrue(
+                "Expected location latency measured from ShutterReleased (>= 40ms) in captureOptimized=$opt, got ${locSample.millis}ms",
+                locSample.millis >= 40L,
+            )
+        }
+    }
+
+    @Test
+    fun `location timing falls back to PhotoCaptured when ShutterReleased is absent in both modes`() = runTest {
+        for (opt in listOf(false, true)) {
+            recordedSamples.clear()
+            PerfFlags.overrideCaptureOptimized(opt)
+            PerfFlags.overrideLocationOptimized(true)
+            val viewModel = createTestViewModel(
+                locationPreference = FakeCaptureLocationPreference(CaptureLocationChoice.ENABLED),
+            )
+            advanceUntilIdle()
+
+            val perm = async { viewModel.effects.first { it is CaptureEffect.LaunchLocationPermission } }
+            viewModel.onAction(CaptureAction.TakePhoto)
+            runCurrent()
+            perm.await()
+
+            val cap = async { viewModel.effects.first { it is CaptureEffect.CapturePhoto } }
+            viewModel.onAction(CaptureAction.LocationPermissionChanged(true))
+            runCurrent()
+            val staged = (cap.await() as CaptureEffect.CapturePhoto).staged
+
+            viewModel.onAction(CaptureAction.PhotoCaptured(staged))
+            advanceUntilIdle()
+
+            assertEquals(1, recordedSamples.count { it.operation == "vị trí: đã gắn" })
+        }
     }
 }
