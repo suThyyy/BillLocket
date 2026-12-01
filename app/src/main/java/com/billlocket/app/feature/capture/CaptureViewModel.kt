@@ -333,6 +333,7 @@ class CaptureViewModel @Inject constructor(
     internal data class LocationWarmSnapshot(
         val job: Deferred<Outcome<CaptureFix>>? = null,
         val immediateResult: Outcome<CaptureFix>? = null,
+        val shotAtEpochMillis: Long? = null,
     )
 
     /** [fixedAtEpochMillis] is when the device measured the fix, not when the app received it. */
@@ -368,6 +369,7 @@ class CaptureViewModel @Inject constructor(
     private var settingsWatchJob: Job? = null
     private val locationVerifyJobs = mutableSetOf<Job>()
     private var sharedVerifyJob: Deferred<Outcome<CaptureFix>>? = null
+    private var sharedVerifyStartedAt: Long? = null
     private var leftCaptureScreen = false
 
     private var warmGeneration: Long = 0L
@@ -432,16 +434,21 @@ class CaptureViewModel @Inject constructor(
             pendingLocationStartedAtEpochMillis?.let { now - it <= LOCATION_PREFETCH_MAX_AGE_MILLIS } == true
 
         if (isWarmSuccess) {
-            return LocationWarmSnapshot(job = null, immediateResult = pendingLocationResult)
+            val warm = (pendingLocationResult as Outcome.Success).value
+            if (locationOptimized && now - warm.fixedAtEpochMillis > LOCATION_VERIFY_AFTER_AGE_MILLIS) sharedVerifyFix(now)
+            return LocationWarmSnapshot(job = null, immediateResult = pendingLocationResult, shotAtEpochMillis = now)
+        }
+        freshSessionFix(now)?.let { session ->
+            if (now - session.fixedAtEpochMillis > LOCATION_VERIFY_AFTER_AGE_MILLIS) sharedVerifyFix(now)
         }
 
         val inFlight = pendingLocationJob
         if (inFlight != null && !inFlight.isCompleted) {
             pendingLocationJob = null
-            return LocationWarmSnapshot(job = inFlight, immediateResult = null)
+            return LocationWarmSnapshot(job = inFlight, immediateResult = null, shotAtEpochMillis = now)
         }
 
-        return LocationWarmSnapshot(job = null, immediateResult = null)
+        return LocationWarmSnapshot(job = null, immediateResult = null, shotAtEpochMillis = now)
     }
 
     private fun prepareCapture() = viewModelScope.launch {
@@ -563,7 +570,7 @@ class CaptureViewModel @Inject constructor(
                     }
                     if (warmedPoint != null) rememberSessionFix(warmedPoint)
                     logAttach("gắn", image.id, immediatePoint, if (warmedPoint != null) "warm" else "session")
-                    verifyAttachedFix(image.id, immediatePoint, pendingRefresh)
+                    verifyAttachedFix(image.id, immediatePoint, pendingRefresh, shotAt = snapshot?.shotAtEpochMillis ?: now)
                     recordLocation(image.id, attached = true)
                 } else {
                     if (!attach) snapshot?.job?.cancel()
@@ -585,7 +592,7 @@ class CaptureViewModel @Inject constructor(
                         }
                         rememberSessionFix(completedOutcome.value)
                         logAttach("gắn", image.id, completedOutcome.value, "fresh")
-                        verifyAttachedFix(image.id, completedOutcome.value, null)
+                        verifyAttachedFix(image.id, completedOutcome.value, null, shotAt = snapshot?.shotAtEpochMillis ?: now)
                         recordLocation(image.id, attached = true)
                     } else {
                         val image = DraftImage.fromNormalized(result.value, mediaStore.previewUri(staged))
@@ -843,6 +850,7 @@ class CaptureViewModel @Inject constructor(
         attached: CaptureFix,
         pendingRefresh: Deferred<Outcome<CaptureFix>>?,
         capturedAt: Long? = capturedAtNanos[imageId],
+        shotAt: Long = clock.nowEpochMillis(),
     ) {
         if (!locationOptimized) return
         if (pendingRefresh == null && clock.nowEpochMillis() - attached.fixedAtEpochMillis <= LOCATION_VERIFY_AFTER_AGE_MILLIS) return
@@ -850,7 +858,7 @@ class CaptureViewModel @Inject constructor(
             val refreshed = pendingRefresh
                 ?.let { withTimeoutOrNull(OPTIMIZED_WARMED_LOCATION_TIMEOUT_MILLIS) { runCatching { it.await() }.getOrNull() } }
                 ?.takeIf { it is Outcome.Success && it.value.fixedAtEpochMillis > attached.fixedAtEpochMillis }
-                ?: sharedVerifyFix(attached).let { shared ->
+                ?: sharedVerifyFix(shotAt).let { shared ->
                     withTimeoutOrNull(OPTIMIZED_WARMED_LOCATION_TIMEOUT_MILLIS) { runCatching { shared.await() }.getOrNull() }
                 }
             val fresh = (refreshed as? Outcome.Success)?.value ?: return@launch
@@ -875,15 +883,16 @@ class CaptureViewModel @Inject constructor(
         job.invokeOnCompletion { locationVerifyJobs -= job }
     }
 
-    /** Photos of one burst share a single background request instead of one race each. */
-    private fun sharedVerifyFix(attached: CaptureFix): Deferred<Outcome<CaptureFix>> {
-        sharedVerifyJob?.let { running ->
-            if (!running.isCompleted) return running
-            val done = runCatching { running.getCompleted() }.getOrNull()
-            if (done is Outcome.Success && done.value.fixedAtEpochMillis > attached.fixedAtEpochMillis &&
-                clock.nowEpochMillis() - done.value.fixedAtEpochMillis <= LOCATION_VERIFY_MAX_CACHE_AGE_MILLIS
-            ) return running
-        }
+    /**
+     * Photos of one burst share a single background request instead of one race each. A request
+     * only answers for photos taken before it started: a photo shot after it began (or finished)
+     * may already be somewhere else, so it gets a new one.
+     */
+    private fun sharedVerifyFix(shotAt: Long): Deferred<Outcome<CaptureFix>> {
+        val running = sharedVerifyJob
+        val startedAt = sharedVerifyStartedAt
+        if (running != null && !running.isCancelled && startedAt != null && startedAt >= shotAt) return running
+        sharedVerifyStartedAt = clock.nowEpochMillis()
         return viewModelScope.async { requestFix(maxCacheAgeMillis = LOCATION_VERIFY_MAX_CACHE_AGE_MILLIS) }
             .also { sharedVerifyJob = it }
     }
@@ -1016,6 +1025,7 @@ class CaptureViewModel @Inject constructor(
         locationVerifyJobs.toList().forEach { it.cancel() }
         sharedVerifyJob?.cancel()
         sharedVerifyJob = null
+        sharedVerifyStartedAt = null
         if (awaitingSessionFix.isNotEmpty()) {
             val stopped = awaitingSessionFix.toList()
             awaitingSessionFix.clear()
@@ -1136,7 +1146,8 @@ class CaptureViewModel @Inject constructor(
         const val SESSION_SLOW_RETRY_DELAY_MILLIS = 30_000L
         const val SESSION_WAIT_MAX_MILLIS = 10 * 60_000L
         const val LOCATION_VERIFY_AFTER_AGE_MILLIS = 5_000L
-        const val LOCATION_VERIFY_MAX_CACHE_AGE_MILLIS = 10_000L
+        // The check starts at the shutter, so a cached fix older than a few seconds predates the photo.
+        const val LOCATION_VERIFY_MAX_CACHE_AGE_MILLIS = 3_000L
         const val LOCATION_CORRECTION_MIN_METERS = 100.0
     }
 }

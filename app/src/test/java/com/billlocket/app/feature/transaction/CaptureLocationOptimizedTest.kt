@@ -221,6 +221,45 @@ class CaptureLocationOptimizedTest {
         assertTrue(distanceMeters(hoGuom, myDinh) > correctionThresholdMeters(8.0, 8.0))
     }
 
+    // Lỗi trên RMX3370: làm nóng A lúc mở màn, ảnh 1 sau 5 s (kiểm chứng ra A), nguồn chuyển B, ảnh 2 sau 7 s.
+    // Kiểm chứng của ảnh 1 đã xong trước khi chụp ảnh 2 nên không được dùng lại cho ảnh 2.
+    @Test
+    fun `move - device log scenario corrects the second photo only in new mode`() = runTest {
+        for (optimized in listOf(true, false)) {
+            mode(optimized)
+            val samples = mutableListOf<com.billlocket.app.perf.PerfStats.Sample>()
+            com.billlocket.app.perf.PerfStats.listener = { samples += it }
+            try {
+                var here = hoGuom
+                val location = ScriptedLocation { Outcome.Success(DeviceFix(here, accuracyMeters = 8.0, provider = "fused")) }
+                val viewModel = viewModel(location)
+                viewModel.onAction(CaptureAction.WarmAutomaticLocation)
+                advanceUntilIdle()
+                now += 5_041
+                val first = shoot(viewModel)
+                advanceUntilIdle()
+                here = myDinh
+                now += 7_000
+                val second = shoot(viewModel)
+                advanceUntilIdle()
+
+                assertEquals(hoGuom, viewModel.pointOf(first))
+                val corrections = samples.filter { it.operation == "vị trí: đã sửa" }
+                if (optimized) {
+                    assertEquals(myDinh, viewModel.pointOf(second))
+                    assertEquals(1, corrections.size)
+                    assertTrue(corrections.single().rows in 7_800..8_000)
+                    assertEquals(2, location.requests.count { it == CaptureViewModel.LOCATION_VERIFY_MAX_CACHE_AGE_MILLIS })
+                } else {
+                    assertEquals(hoGuom, viewModel.pointOf(second))
+                    assertTrue(corrections.isEmpty())
+                }
+            } finally {
+                com.billlocket.app.perf.PerfStats.listener = null
+            }
+        }
+    }
+
     // Review T3: cả loạt ảnh dùng chung một lần lấy fix kiểm chứng.
     @Test
     fun `move - a burst of photos shares one verification request`() = runTest {
