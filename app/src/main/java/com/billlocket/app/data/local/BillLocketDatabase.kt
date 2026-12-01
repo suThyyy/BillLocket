@@ -48,6 +48,7 @@ abstract class BillLocketDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "billlocket.db"
+        const val SCHEMA_VERSION = 2
 
         /**
          * 1 -> 2 (O3, docs/21): no schema change; re-indexes `transaction_search` with folded text

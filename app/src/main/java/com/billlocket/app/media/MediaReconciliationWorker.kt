@@ -1,6 +1,8 @@
 package com.billlocket.app.media
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -10,11 +12,17 @@ import androidx.work.WorkerParameters
 import com.billlocket.app.domain.port.Clock
 import com.billlocket.app.domain.port.MediaStorePort
 import com.billlocket.app.domain.result.Outcome
+import com.billlocket.app.perf.PerfStats
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MediaReconciliationWorker(appContext: Context, parameters: WorkerParameters) :
     CoroutineWorker(appContext, parameters) {
@@ -36,6 +44,7 @@ interface MediaWorkerEntryPoint {
 
 object MediaWorkScheduler {
     private const val UNIQUE_WORK = "billlocket-media-reconciliation"
+    private const val DEFERRED_FALLBACK_DELAY_MS = 1_500L
 
     fun schedule(context: Context) {
         val request = PeriodicWorkRequestBuilder<MediaReconciliationWorker>(24, TimeUnit.HOURS)
@@ -43,4 +52,75 @@ object MediaWorkScheduler {
             .build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(UNIQUE_WORK, ExistingPeriodicWorkPolicy.KEEP, request)
     }
+
+    fun scheduleOnStartup(
+        context: Context,
+        deferred: Boolean,
+        appScope: CoroutineScope,
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    ) {
+        val appContext = context.applicationContext
+        if (!deferred) {
+            runMeasured(deferred = false, onMainThread = isMainThread()) { schedule(appContext) }
+            return
+        }
+        val mainLooper = runCatching { Looper.getMainLooper() }.getOrNull()
+        if (mainLooper != null) {
+            val dispatched = AtomicBoolean(false)
+            val handler = Handler(mainLooper)
+            lateinit var fallback: Runnable
+            val launchBackground = {
+                if (dispatched.compareAndSet(false, true)) {
+                    handler.removeCallbacks(fallback)
+                    appScope.launch(ioDispatcher) {
+                        runMeasured(deferred = true, onMainThread = isMainThread()) { schedule(appContext) }
+                    }
+                }
+            }
+            fallback = Runnable { launchBackground() }
+            // Wait until the main thread finishes rendering the first frame burst; fallback avoids starvation during animations.
+            handler.post {
+                runCatching {
+                    Looper.myQueue().addIdleHandler {
+                        launchBackground()
+                        false
+                    }
+                }.onFailure { launchBackground() }
+            }
+            handler.postDelayed(fallback, DEFERRED_FALLBACK_DELAY_MS)
+        } else {
+            appScope.launch(ioDispatcher) {
+                runMeasured(deferred = true, onMainThread = false) { schedule(appContext) }
+            }
+        }
+    }
+
+    internal fun scheduleWithRunner(
+        deferred: Boolean,
+        appScope: CoroutineScope,
+        ioDispatcher: CoroutineDispatcher,
+        isMainThread: () -> Boolean,
+        enqueue: () -> Unit,
+    ) {
+        if (!deferred) {
+            runMeasured(deferred = false, onMainThread = isMainThread(), enqueue = enqueue)
+            return
+        }
+        appScope.launch(ioDispatcher) {
+            runMeasured(deferred = true, onMainThread = isMainThread(), enqueue = enqueue)
+        }
+    }
+
+    private inline fun runMeasured(deferred: Boolean, onMainThread: Boolean, enqueue: () -> Unit) {
+        val started = System.nanoTime()
+        enqueue()
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+        val flagLabel = if (deferred) "MỚI" else "CŨ"
+        val threadLabel = if (onMainThread) "main" else "nền"
+        PerfStats.record("khởi động: lên lịch WorkManager", "$flagLabel/$threadLabel", elapsedMs, 1)
+    }
+
+    private fun isMainThread(): Boolean = runCatching {
+        Looper.myLooper() == Looper.getMainLooper()
+    }.getOrDefault(false)
 }

@@ -280,6 +280,7 @@ private fun replaceDatabase(db: SupportSQLiteDatabase, data: JSONObject) {
     val mapping = linkedMapOf("accounts" to "accounts", "categories" to "categories", "transactions" to "transactions", "images" to "transaction_images", "transfers" to "transfers", "budgets" to "budgets", "thresholdEvents" to "budget_threshold_events")
     mapping.forEach { (jsonName, table) -> data.getJSONArray(jsonName).eachObject { row -> require(db.insert(table, 0, row.toValues()) != -1L) } }
     com.billlocket.app.data.local.SearchText.rebuildIndex(db)
+    com.billlocket.app.data.local.DatabaseInitializer.invalidateInitMarker(db)
 }
 
 private fun JSONObject.toValues() = ContentValues().also { values ->
