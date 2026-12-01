@@ -583,6 +583,9 @@ interface BudgetDao {
 
     @Query("SELECT * FROM budgets WHERE month_start_epoch_day = :monthStart ORDER BY scope_key, id")
     fun observeMonth(monthStart: Long): Flow<List<BudgetEntity>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM budgets WHERE month_start_epoch_day = :monthStart)")
+    suspend fun hasBudgetsInMonth(monthStart: Long): Boolean
 }
 
 @Dao

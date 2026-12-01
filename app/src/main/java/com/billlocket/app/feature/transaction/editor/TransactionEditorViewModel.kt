@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.billlocket.app.domain.model.*
 import com.billlocket.app.domain.port.Clock
+import com.billlocket.app.perf.PerfFlags
+import com.billlocket.app.perf.PerfStats
 import com.billlocket.app.perf.PerfTrace
 import com.billlocket.app.domain.port.MediaStorePort
 import com.billlocket.app.domain.repository.*
@@ -99,7 +101,7 @@ class TransactionEditorViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val createTransaction: CreateTransactionWithMedia,
     private val updateTransaction: UpdateTransactionWithMedia,
-    private val evaluateBudgetThresholds: EvaluateBudgetThresholds,
+    private val budgetThresholdScheduler: BudgetThresholdScheduler,
     private val mediaStore: MediaStorePort,
     private val clock: Clock,
     private val suggestionEngine: ImageCategorySuggestionEngine,
@@ -419,6 +421,8 @@ class TransactionEditorViewModel @Inject constructor(
 
     private fun save() = viewModelScope.launch {
         if (_state.value.isSaving) return@launch
+        val saveStartedAtNanos = System.nanoTime()
+        val saveMode = PerfFlags.saveLabel
         val current = _state.value
         val amount = parseVndAmount(current.amountText)
         val account = current.accounts.firstOrNull { it.id == current.selectedAccountId }
@@ -476,13 +480,15 @@ class TransactionEditorViewModel @Inject constructor(
         }.also { saved ->
             if (saved is Outcome.Success) {
                 val monthStart = YearMonth.from(LocalDate.ofEpochDay(command.occurred.localDateEpochDay)).atDay(1).toEpochDay()
-                evaluateBudgetThresholds(monthStart)
+                budgetThresholdScheduler.schedule(monthStart)
             }
         } }
         when (result) {
             is Outcome.Success -> {
                 drafts.delete(draftId)
+                val elapsedMs = (System.nanoTime() - saveStartedAtNanos) / 1_000_000
                 effectChannel.send(TransactionEditorEffect.NavigateDetail(result.value, sourceId != null))
+                PerfStats.record("bấm Lưu→chi tiết", saveMode, elapsedMs, current.images.size)
             }
             is Outcome.Failure -> _state.value = _state.value.copy(
                 isSaving = false,

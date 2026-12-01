@@ -292,10 +292,15 @@ class LocationCorrectnessTest {
         } as MediaStorePort
 
         val fakeWidget = com.billlocket.app.domain.port.WidgetUpdatePort { Outcome.Success(Unit) }
+        val widgetScheduler = com.billlocket.app.domain.usecase.WidgetRefreshScheduler(
+            fakeWidget,
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Unconfined),
+            debounceMs = 0L,
+        )
         val fakeClock = Clock { 1000L }
 
-        val deleteTx = DeleteTransaction(fakeTxRepo, fakeWidget, fakeClock)
-        val undoDelete = UndoDeleteTransaction(fakeTxRepo, fakeWidget, fakeClock)
+        val deleteTx = DeleteTransaction(fakeTxRepo, widgetScheduler, fakeClock)
+        val undoDelete = UndoDeleteTransaction(fakeTxRepo, widgetScheduler, fakeClock)
         val finalizeDelete = FinalizeTransactionDeletion(fakeTxRepo, fakeMediaStore)
 
         return TransactionDetailViewModel(

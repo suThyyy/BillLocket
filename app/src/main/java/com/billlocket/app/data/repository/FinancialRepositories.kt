@@ -290,6 +290,34 @@ class BudgetRepositoryImpl @Inject constructor(
 
     override suspend fun resetThresholdIfBelow(id: BudgetId, percent: Int): Outcome<Unit> =
         persistenceOutcome("reset_budget_threshold") { dao.clearThreshold(id.value, percent); Unit }
+
+    override suspend fun evaluateMonthThresholds(monthStartEpochDay: Long): Outcome<List<ThresholdCrossing>> =
+        persistenceOutcome("budget_thresholds") {
+            if (!dao.hasBudgetsInMonth(monthStartEpochDay)) return@persistenceOutcome emptyList()
+            val next = java.time.LocalDate.ofEpochDay(monthStartEpochDay).plusMonths(1).toEpochDay()
+            val today = java.time.Instant.ofEpochMilli(clock.nowEpochMillis()).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+            val maxDay = minOf(next - 1, today)
+            projectionDao.budgetProgress(monthStartEpochDay, next, maxDay).flatMap { progress ->
+                val delivered = dao.thresholdEvents(progress.budgetId).map { it.thresholdPercent }.toSet()
+                val percent = budgetPercent(progress.spentMinor, progress.limitMinor)
+                if (percent < progress.warningPercent && progress.warningPercent in delivered) {
+                    dao.clearThreshold(progress.budgetId, progress.warningPercent)
+                }
+                if (percent < 100 && 100 in delivered) {
+                    dao.clearThreshold(progress.budgetId, 100)
+                }
+                listOf(progress.warningPercent, 100)
+                    .filter { percent >= it && it !in delivered }
+                    .map { ThresholdCrossing(BudgetId(progress.budgetId), it) }
+            }
+        }
+}
+
+private fun budgetPercent(spentMinor: Long, limitMinor: Long): Int = when {
+    limitMinor <= 0L || spentMinor <= 0L -> 0
+    spentMinor >= limitMinor -> 100
+    spentMinor <= Long.MAX_VALUE / 100L -> ((spentMinor * 100L) / limitMinor).toInt()
+    else -> (spentMinor / (limitMinor / 100L)).toInt().coerceAtMost(100)
 }
 
 @Singleton

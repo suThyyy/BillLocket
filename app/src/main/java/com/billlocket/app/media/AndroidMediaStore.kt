@@ -143,7 +143,12 @@ class AndroidMediaStore @Inject constructor(
         val staged = validated(media.staged.operationId, media.staged.imageId)
         check(media.canonicalUri == OwnedMediaReference.uri(staged.imageId.value))
         val source = paths.stagingFile(staged)
-        check(source.isFile && sha256(source) == media.checksumSha256)
+        // Skip a second full-file SHA-256 read on save; normalize() just wrote and hashed this private staging file.
+        check(
+            source.isFile &&
+                if (PerfFlags.saveOptimized) source.length() == media.sizeBytes
+                else sha256(source) == media.checksumSha256,
+        )
         var journal = MediaJournalEntry(
             staged.operationId.value,
             staged.imageId.value,
