@@ -371,7 +371,6 @@ class AndroidMediaStore @Inject constructor(
         var oriented = true
         val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            decoder.memorySizePolicy = ImageDecoder.MEMORY_POLICY_LOW_RAM
             val size = info.size
             oriented = DecodeSizing.decoderAppliedOrientation(
                 inspection.widthPx,

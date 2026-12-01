@@ -1,5 +1,5 @@
 ﻿# Đo thời gian mở màn chụp tới khi khung ngắm CameraX phát khung hình đầu tiên (PreviewView.StreamState.STREAMING).
-# Đối chiếu chế độ CŨ (DisposableEffect bind 2 lần: UNKNOWN -> GRANTED) và MỚI (key hasPermission, bind 1 lần).
+# Đối chiếu chế độ CŨ (DisposableEffect bind 2 lần: UNKNOWN -> GRANTED) và MỚI (key hasPermission, bind 1 lần), ghim location=true.
 # Kết quả lấy từ logcat (PerfStats: "mở camera→khung ngắm", rows = số lần bind).
 # Ví dụ:
 #   .\tools\perf-camera-open.ps1 -Mode old -Rounds 10
@@ -63,7 +63,7 @@ $flag = if ($Mode -eq 'new') { 'true' } else { 'false' }
 
 try {
     Unlock-PhoneIfNeeded
-    & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez capture $flag | Out-Null
+    & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez capture $flag --ez location true | Out-Null
 
     for ($r = 1; $r -le $Rounds; $r++) {
         if (-not $WarmProcess -or $r -eq 1) {
@@ -108,7 +108,7 @@ try {
     }
 } finally {
     & $adb shell am force-stop $pkg | Out-Null
-    & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez capture true | Out-Null
+    & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez capture true --ez location true | Out-Null
 }
 
 $rows = Import-Csv $out

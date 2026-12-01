@@ -1,6 +1,6 @@
-﻿# Đo trải nghiệm chụp hóa đơn trên máy thật (bản benchmark), chế độ CŨ và MỚI.
+﻿# Đo trải nghiệm chụp hóa đơn trên máy thật (bản benchmark), chế độ CŨ và MỚI (ghim location=true để cô lập cờ capture).
 # Hỗ trợ bấm cố định -Taps (mặc định 10) hoặc bấm tới khi đủ -TargetPhotos ảnh (vd. 10).
-# Kết quả lấy từ logcat (PerfStats, PerfCapture): chụp 10 ảnh: tổng, bấm bị bỏ qua, chụp→sẵn sàng, capture.normalize, capture.staged.
+# Kết quả lấy từ logcat (PerfStats, PerfCapture): chụp 10 ảnh: tổng, chụp 10 ảnh: xử lý xong, bấm bị bỏ qua, chụp→sẵn sàng, capture.normalize, capture.staged.
 # Ví dụ:
 #   .\tools\perf-capture-ux.ps1 -Mode old -Rounds 3 -Taps 10 -GapMs 300
 #   .\tools\perf-capture-ux.ps1 -Mode new -Rounds 3 -Taps 10 -GapMs 300
@@ -75,12 +75,12 @@ function Median($values) {
 }
 
 $flag = if ($Mode -eq 'new') { 'true' } else { 'false' }
-'mode,round,taps,photos,burst_10_ms,ignored_taps,shot_ms,normalize_ms,normalize_mb,staged_kb,staged_src,location_attached,location_ms' | Set-Content -Encoding utf8 $out
+'mode,round,taps,photos,burst_10_ms,burst_10_done_ms,ignored_taps,shot_ms,normalize_ms,normalize_mb,staged_kb,staged_src,location_attached,location_ms' | Set-Content -Encoding utf8 $out
 '' | Set-Content -Encoding utf8 $raw
 
 try {
     Unlock-PhoneIfNeeded
-    & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez capture $flag | Out-Null
+    & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez capture $flag --ez location true | Out-Null
 
     for ($r = 1; $r -le $Rounds; $r++) {
         & $adb shell am force-stop $pkg
@@ -125,6 +125,8 @@ try {
         $shots = @($log | Select-String 'chụp→sẵn sàng mode=\S+ ms=(\d+)' | ForEach-Object { $_.Matches[0].Groups[1].Value })
         $burstMatches = @($log | Select-String 'chụp 10 ảnh: tổng mode=\S+ ms=(\d+) rows=(\d+)' | ForEach-Object { $_.Matches[0].Groups[1].Value })
         $burst10 = if ($burstMatches.Count -gt 0) { $burstMatches[-1] } else { '' }
+        $burstDoneMatches = @($log | Select-String 'chụp 10 ảnh: xử lý xong mode=\S+ ms=(\d+) rows=(\d+)' | ForEach-Object { $_.Matches[0].Groups[1].Value })
+        $burst10Done = if ($burstDoneMatches.Count -gt 0) { $burstDoneMatches[-1] } else { '' }
         $ignoredMatches = @($log | Select-String 'bấm bị bỏ qua mode=\S+ ms=\d+ rows=(\d+)' | ForEach-Object { $_.Matches[0].Groups[1].Value })
         $ignored = if ($ignoredMatches.Count -gt 0) { $ignoredMatches[-1] } else { '0' }
         $normMatches = @($log | Select-String 'capture\.normalize ms=(\d+) nativePeakDeltaMb=(-?\d+)')
@@ -135,15 +137,15 @@ try {
         $stagedSrc = @($stagedMatches | ForEach-Object { $_.Matches[0].Groups[2].Value } | Select-Object -Unique)
         $locOk = @($log | Select-String 'vị trí: đã gắn mode=\S+ ms=(\d+)' | ForEach-Object { $_.Matches[0].Groups[1].Value })
 
-        "$Mode,$r,$actualTaps,$($shots.Count),$burst10,$ignored,$($shots -join ' '),$($normMs -join ' '),$($normMb -join ' '),$($stagedKb -join ' '),$($stagedSrc -join ' '),$($locOk.Count),$($locOk -join ' ')" | Add-Content -Encoding utf8 $out
-        "$Mode round $r  photos=$($shots.Count)/$actualTaps  burst10=${burst10}ms  ignored=$ignored  shot=[$($shots -join ' ')]  normMs=[$($normMs -join ' ')]  normMb=[$($normMb -join ' ')]  stagedKb=[$($stagedKb -join ' ')] src=[$($stagedSrc -join ' ')]"
+        "$Mode,$r,$actualTaps,$($shots.Count),$burst10,$burst10Done,$ignored,$($shots -join ' '),$($normMs -join ' '),$($normMb -join ' '),$($stagedKb -join ' '),$($stagedSrc -join ' '),$($locOk.Count),$($locOk -join ' ')" | Add-Content -Encoding utf8 $out
+        "$Mode round $r  photos=$($shots.Count)/$actualTaps  burst10=${burst10}ms  done10=${burst10Done}ms  ignored=$ignored  shot=[$($shots -join ' ')]  normMs=[$($normMs -join ' ')]  normMb=[$($normMb -join ' ')]  stagedKb=[$($stagedKb -join ' ')] src=[$($stagedSrc -join ' ')]"
 
         Discard-IfPrompted
     }
 } finally {
     Discard-IfPrompted
     & $adb shell am force-stop $pkg | Out-Null
-    & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez capture true | Out-Null
+    & $adb shell am start -W -n "$pkg/.perf.PerfControlActivity" --ez capture true --ez location true | Out-Null
 }
 
 $rows = Import-Csv $out
@@ -152,7 +154,7 @@ if ($rows) {
     $allNormMs = $rows.normalize_ms | ForEach-Object { $_ -split ' ' } | Where-Object { $_ }
     $allNormMb = $rows.normalize_mb | ForEach-Object { $_ -split ' ' } | Where-Object { $_ }
     $allStagedKb = $rows.staged_kb | ForEach-Object { $_ -split ' ' } | Where-Object { $_ }
-    "SUMMARY mode=$Mode  photos_med=$(Median $rows.photos)  burst10_med=$(Median $rows.burst_10_ms)ms  ignored_med=$(Median $rows.ignored_taps)  shot_med=$(Median $allShots)ms  norm_med=$(Median $allNormMs)ms/+$(Median $allNormMb)MB  staged_med=$(Median $allStagedKb)KB"
+    "SUMMARY mode=$Mode  photos_med=$(Median $rows.photos)  burst10_med=$(Median $rows.burst_10_ms)ms  done10_med=$(Median $rows.burst_10_done_ms)ms  ignored_med=$(Median $rows.ignored_taps)  shot_med=$(Median $allShots)ms  norm_med=$(Median $allNormMs)ms/+$(Median $allNormMb)MB  staged_med=$(Median $allStagedKb)KB"
 }
 "CSV: $out"
 "LOG: $raw"
