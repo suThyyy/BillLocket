@@ -1,5 +1,5 @@
 {
-  "_ghi_chu": "Lead chỉ sửa file này. 's8': số S8 máy thật RMX3370 (trung vị ms, thứ tự 1k, 10k, 20k, 50k), từ docs/assets/perf/real-rmx3370/s8-repository-timing.csv. 'khoi_dong': khởi động lạnh 20k, n = 9, mỗi mục [trung vị, min, max] ms, từ startup-*.csv. 'chup': trải nghiệm chụp ảnh 16 MP (chụp→sẵn sàng, chuẩn hóa, native heap, vị trí đến muộn) trên cùng APK benchmark 01/12/2026, từ capture-ux-old/new.csv và capture-late-location-*.log. Phần trăm và hệ số tự tính. 'em': số emulator trong BAO-CAO.md. 'nhom': thông tin bìa. Sinh lại: python tools/slides/build_slides.py",
+  "_ghi_chu": "Lead chỉ sửa file này. 's8': số S8 máy thật RMX3370 (trung vị ms, thứ tự 1k, 10k, 20k, 50k), từ docs/assets/perf/real-rmx3370/s8-repository-timing.csv. 'khoi_dong': khởi động lạnh 20k, n = 9, mỗi mục [trung vị, min, max] ms, từ startup-*.csv. 'chup': trải nghiệm chụp ảnh 16 MP (chụp→sẵn sàng, chuẩn hóa, native heap, vị trí đến muộn) trên cùng APK benchmark 01/12/2026, từ capture-ux-old/new.csv và capture-late-location-*.log. Phần trăm và hệ số tự tính. 'em': số emulator trong BAO-CAO.md. 'dot2': số đợt tối ưu 2, đang là chỗ trống dạng SO, thay bằng số đo (không kèm đơn vị, trùng tên với Bảng 4.9 của BAO-CAO.md). 'nhom': thông tin bìa. Sinh lại: python tools/slides/build_slides.py",
   "nhom": {
     "so_nhom": "[Số nhóm]",
     "ngay": "Thứ Sáu 04/12/2026",
@@ -259,6 +259,34 @@
       "late_loc": "2/2",
       "late_range_s": "25,6–27,7"
     }
+  },
+  "dot2": {
+    "burst_cu": "{{SO:chụp 10 ảnh: tổng:CŨ}}",
+    "burst_moi": "{{SO:chụp 10 ảnh: tổng:MỚI}}",
+    "burst_done_cu": "{{SO:chụp 10 ảnh: xử lý xong:CŨ}}",
+    "burst_done_moi": "{{SO:chụp 10 ảnh: xử lý xong:MỚI}}",
+    "camera_cu": "{{SO:mở camera→khung ngắm:CŨ}}",
+    "camera_moi": "{{SO:mở camera→khung ngắm:MỚI}}",
+    "indoor_fix_cu": "{{SO:vị trí trong nhà: lấy fix:CŨ}}",
+    "indoor_fix_moi": "{{SO:vị trí trong nhà: lấy fix:MỚI}}",
+    "move_ok_cu": "{{SO:đổi chỗ: ảnh 2 đúng nơi:CŨ}}",
+    "move_ok_moi": "{{SO:đổi chỗ: ảnh 2 đúng nơi:MỚI}}",
+    "coarse_ok_cu": "{{SO:vị trí gần đúng: ảnh có vị trí:CŨ}}",
+    "coarse_ok_moi": "{{SO:vị trí gần đúng: ảnh có vị trí:MỚI}}",
+    "late_ok_cu": "{{SO:bật lại định vị sau 8 s: ảnh có vị trí:CŨ}}",
+    "late_ok_moi": "{{SO:bật lại định vị sau 8 s: ảnh có vị trí:MỚI}}",
+    "save_cu": "{{SO:bấm Lưu→chi tiết:CŨ}}",
+    "save_moi": "{{SO:bấm Lưu→chi tiết:MỚI}}",
+    "widget_cu": "{{SO:làm mới widget:CŨ}}",
+    "widget_moi": "{{SO:làm mới widget:MỚI}}",
+    "widgets_cu": "{{SO:bấm Lưu: số widget:CŨ}}",
+    "widgets_moi": "{{SO:bấm Lưu: số widget:MỚI}}",
+    "dbopen_cu": "{{SO:khởi động: db.onOpen:CŨ}}",
+    "dbopen_moi": "{{SO:khởi động: db.onOpen:MỚI}}",
+    "sql_cu": "{{SO:khởi động: số lệnh SQL:CŨ}}",
+    "sql_moi": "{{SO:khởi động: số lệnh SQL:MỚI}}",
+    "ttfd_cu": "{{SO:khởi động lạnh: TTFD:CŨ}}",
+    "ttfd_moi": "{{SO:khởi động lạnh: TTFD:MỚI}}"
   },
   "em": {
     "page_old_1k": "90",

@@ -38,8 +38,8 @@ WARN_BG = "FDE68A"
 
 TITLE_PT, BODY_PT, SMALL_PT = 30, 20, 16
 
-TOKEN = re.compile(r"(\*\*.+?\*\*|`.+?`|\[(?:MÁY THẬT|Họ tên|Số nhóm)[^\]]*\])")
-PLACEHOLDER = re.compile(r"\[(?:MÁY THẬT|Họ tên|Số nhóm)[^\]]*\]")
+TOKEN = re.compile(r"(\*\*.+?\*\*|`.+?`|\[(?:MÁY THẬT|Họ tên|Số nhóm)[^\]]*\]|\{\{SO:[^}]*\}\})")
+PLACEHOLDER = re.compile(r"\[(?:MÁY THẬT|Họ tên|Số nhóm)[^\]]*\]|\{\{SO:[^}]*\}\}")
 REF = re.compile(r"\{(\w+)\.(\w+)\}")
 SIZES = ("1k", "10k", "20k", "50k")
 
@@ -386,11 +386,11 @@ def section_label(slide, x, y, text, w=6.0):
 
 # ---------------------------------------------------------------- 1
 s = new_slide("", """
-Em chào thầy và các bạn. Nhóm em báo cáo đề tài tối ưu hiệu năng ứng dụng BillLocket, một ứng dụng nhật ký chi tiêu có ảnh hóa đơn, chạy hoàn toàn offline.
+Em chào thầy và các bạn. Nhóm em báo cáo đề tài tối ưu hiệu năng BillLocket, ứng dụng nhật ký chi tiêu có ảnh hóa đơn, chạy offline.
 
-Câu hỏi của nhóm rất đơn giản: người dùng ghi chép nhiều năm thì app có chậm dần không; mở app, bấm Lưu và chụp nhiều hóa đơn liên tiếp có phải chờ không.
+Câu hỏi của nhóm: ghi chép nhiều năm thì app có chậm dần không; mở app, bấm Lưu và chụp hóa đơn có phải chờ không.
 
-Bài nói khoảng mười lăm phút. Nhóm bắt đầu bằng bức tranh tổng thể và cách đo, rồi trình bày kết quả theo ba việc người dùng làm, tiếp đến là phần demo năm phút và kết luận. Ba thành viên đều làm chủ toàn bộ nội dung và có thể trả lời bất kỳ phần nào.
+Em đi từ bức tranh tổng thể, cách đo, kết quả theo ba việc người dùng làm, rồi demo và kết luận. Cả ba thành viên đều trả lời được mọi phần.
 """, 1, cover=True)
 rect(s, 0, 0, W, 0.16, fill=ACCENT, shape=MSO_SHAPE.RECTANGLE)
 textbox(s, 0.8, 0.6, 11.7, 0.5, "Học viện Kỹ thuật Mật mã · Môn Tối ưu phần mềm ứng dụng di động", size=BODY_PT, color=GRAY)
@@ -408,13 +408,11 @@ textbox(s, 1.05, 4.35, 11.2, 2.0, [
 
 # ---------------------------------------------------------------- 2
 s = new_slide("Bức tranh tổng thể: nhóm tập trung ở đâu", """
-Trước khi vào chi tiết, em xin vẽ bức tranh tổng thể. Hiệu năng của một ứng dụng di động không phải một con số. Nó gồm tám mảng: khởi động, dữ liệu cục bộ, luồng phản ứng, dựng hình, bộ nhớ, mạng, năng lượng và kích thước ứng dụng.
+Hiệu năng di động gồm nhiều mảng: khởi động, dữ liệu cục bộ, luồng phản ứng, dựng hình, bộ nhớ, mạng, năng lượng và kích thước.
 
-BillLocket là ứng dụng offline-first. Mọi giao dịch nằm trên máy người dùng, không có máy chủ lọc và tổng hợp hộ. Vì vậy chi phí tăng theo số giao dịch và rơi đúng vào hai lúc: lúc mở app và lúc thao tác.
+BillLocket là app offline-first, không có máy chủ lọc hộ, nên chi phí rơi lên máy người dùng và tăng theo số giao dịch.
 
-Nhóm chọn ba ô viền xanh: dữ liệu cục bộ, luồng phản ứng và khởi động. Các ô màu xám là mảng nhóm chỉ đo để kiểm chứng, như frame time và heap. Mạng và năng lượng nằm ngoài phạm vi, vì app không dùng mạng cho dữ liệu chính.
-
-Trong phần trình bày, nhóm tổ chức theo ba việc của người dùng: dùng nhiều năm vẫn nhanh; mở app và bấm Lưu không phải chờ; và tối ưu trải nghiệm khi chụp nhiều hóa đơn.
+Nhóm chọn dữ liệu cục bộ, luồng phản ứng, khởi động và trải nghiệm chụp hóa đơn. Frame và heap đo để kiểm chứng; mạng, năng lượng ngoài phạm vi.
 """, 2)
 img_w = 11.0
 iw, ih = png_size(IMG / "buc-tranh-tong-the.png")
@@ -431,13 +429,11 @@ textbox(s, 0.6, iy + img_h + 0.08, 12.1, 0.45,
 
 # ---------------------------------------------------------------- 3
 s = new_slide("Bài toán có thật: app cùng loại chậm khi dữ liệu lớn", """
-Đây không phải bài toán nhóm tự đặt. Cashew là app quản lý chi tiêu mã nguồn mở, offline, dùng SQLite, giống BillLocket nhất. Trong issue số một nghìn không trăm chín mươi, người dùng báo thêm một giao dịch bị trễ khoảng một giây ở vài nghìn giao dịch, và vẫn lag nặng ở khoảng mười ba nghìn giao dịch.
+Bài toán này có thật. Cashew, app chi tiêu offline mã nguồn mở, có issue số một nghìn không trăm chín mươi: thêm một giao dịch trễ khoảng một giây ở vài nghìn giao dịch.
 
-Tác giả chỉ ra ba nguyên nhân. Một, bảng giao dịch không có index phụ. Hai, truy vấn danh sách không giới hạn, kèm năm phép JOIN. Ba, sáu mươi hai luồng dữ liệu cùng chạy lại sau mỗi lần ghi.
+Ba nguyên nhân: thiếu index phụ, truy vấn không giới hạn, và sáu mươi hai luồng dữ liệu chạy lại sau mỗi lần ghi. Simplifi cũng chậm nặng sau khoảng ba mươi sáu nghìn giao dịch.
 
-Simplifi, một app có máy chủ, cũng chậm đến mức không dùng được sau khoảng ba mươi sáu nghìn giao dịch. Nhân viên hỗ trợ khuyên người dùng giới hạn lịch sử.
-
-Cả ba nguyên nhân của Cashew đều có trong BillLocket trước tối ưu. Đo trên máy thật, BillLocket cũ ở năm mươi nghìn giao dịch mất khoảng mười hai giây mỗi lần lưu rồi tính lại. Nhóm đã sửa đúng các lỗi này và đo theo quy mô.
+BillLocket trước tối ưu mắc đúng ba lỗi đó. Ở năm mươi nghìn giao dịch, bản cũ mất {s8f.refresh_old_50k} mili giây mỗi lần lưu rồi tính lại. Nhóm đã sửa và đo theo quy mô.
 """, 3)
 rect(s, 0.6, 1.3, 7.55, 1.95, fill=LIGHT)
 textbox(s, 0.8, 1.38, 7.2, 1.8, [
@@ -466,11 +462,11 @@ shape_text(band, [
 
 # ---------------------------------------------------------------- 4
 s = new_slide("Mô hình người dùng và ngưỡng chuẩn (KPI)", """
-Nhóm mô hình hóa người dùng như sau. Người ghi chép kỹ ghi khoảng chín khoản mỗi ngày, tức khoảng hai trăm tám mươi giao dịch mỗi tháng. Con số này không đổi. Cái tăng lên là số năm lịch sử.
+Người ghi chép kỹ ghi khoảng hai trăm tám mươi giao dịch mỗi tháng. Mật độ giữ nguyên, cái tăng là số năm.
 
-Vì vậy nhóm có bốn bộ dữ liệu: một nghìn giao dịch là một năm, mười nghìn là ba năm, hai mươi nghìn là sáu năm và là bộ dùng để demo, năm mươi nghìn là mười lăm năm. Bộ cuối chỉ là giới hạn trên để kiểm thử chịu tải, nhóm không gọi đó là người dùng điển hình.
+Nhóm có bốn bộ: một nghìn, mười nghìn, hai mươi nghìn là sáu năm và dùng để demo, năm mươi nghìn là giới hạn trên để thử tải.
 
-Bên phải là KPI. Nhóm không tự đặt mục tiêu mà lấy ngưỡng của Android vitals: khởi động lạnh từ năm giây là chậm, một khung hình là mười sáu phẩy bảy mili giây ở sáu mươi héc. Với lưu giao dịch, nhóm đặt mốc một trăm mili giây để có cảm giác tức thì, trong khi Cashew bị chê ở mức một giây.
+KPI lấy từ ngưỡng công khai: khởi động lạnh dưới năm giây theo Android vitals, ngân sách khung hình, lưu giao dịch dưới một trăm mili giây, và thao tác chụp dưới một giây.
 """, 4)
 section_label(s, 0.6, 1.25, "Lịch sử dài ra theo năm, mật độ giữ ~280 giao dịch/tháng", w=7.0)
 table(s, 0.6, 1.8, [1.35, 1.55, 3.95], [
@@ -499,18 +495,16 @@ textbox(s, 7.9, 5.45, 4.85, 1.2, "Nguồn: Android vitals (App startup time, Slo
 
 # ---------------------------------------------------------------- 5
 s = new_slide("Bộ test và cách đo: lặp lại, tách từng kỹ thuật", """
-Thầy yêu cầu thực nghiệm phải có bộ test, đo lặp và có đồ thị. Nhóm có bốn lớp.
+Bộ test có bốn lớp. Một, khởi động: Macrobenchmark trên emulator, am start -W trên máy thật vì ColorOS chặn Macrobenchmark. Hai, test truy vấn lặp nhiều lần và các script đo chụp, vị trí, lưu.
 
-Một, đo khởi động: Macrobenchmark trên emulator, còn trên máy thật dùng am start -W vì Macrobenchmark không chạy được trên ColorOS. Mỗi cấu hình mười lần, bỏ lần đầu, báo trung vị và min max. Hai, test truy vấn thuần Repository (hai làm nóng, bảy lần đo) và hai script đo chụp hóa đơn cùng vị trí đến muộn trên máy thật.
+Ba, tám công tắc PerfFlags bật tắt từng kỹ thuật trên cùng bản cài, cùng dữ liệu. Bốn, test tương đương kết quả để chứng minh nhanh hơn mà không sai.
 
-Ba, PerfFlags: sáu công tắc bật tắt từng kỹ thuật ngay trong một bản cài, kể cả công tắc Chụp ảnh CŨ và MỚI, cùng máy, cùng dữ liệu sinh từ seed bốn mươi hai. Đồ thị bên phải là kết quả năm bước R0 đến R4 ở một nghìn giao dịch trên emulator.
-
-Bốn, test tương đương kết quả PageParityTest, CalendarFlowTest, CaptureOptimizedFlowTest, để chứng minh nhanh hơn mà không sai. Ngoài ra có EXPLAIN QUERY PLAN và bộ đếm phát lại Flow làm bằng chứng. Số chính thức đo trên máy thật realme RMX3370.
+Số chính thức đo trên realme RMX3370, báo trung vị.
 """, 5)
 textbox(s, 0.6, 1.3, 6.3, 5.5, [
     ("**Khởi động lạnh**: Macrobenchmark (emulator), `am start -W` (máy thật); 10 lần, bỏ lần 1, trung vị + min–max", {"bullet": True}),
     ("**Test truy vấn & chụp ảnh**: S8 (2 làm nóng + 7 đo); script chụp liên tiếp (5 lượt × 5 bấm) và vị trí đến muộn", {"bullet": True}),
-    ("**PerfFlags**: 6 công tắc (gồm Chụp ảnh CŨ/MỚI) trên cùng một APK, cùng dữ liệu (`Random(42)`)", {"bullet": True}),
+    ("**PerfFlags**: 8 công tắc (gồm Chụp ảnh, Vị trí, Bấm Lưu, Khởi động) trên cùng một APK, cùng dữ liệu (`Random(42)`)", {"bullet": True}),
     ("**Test tương đương**: `PageParityTest`, `CalendarFlowTest`, `CaptureOptimizedFlowTest`", {"bullet": True}),
     ("**Bằng chứng**: `EXPLAIN QUERY PLAN`, bộ đếm `Flow`, `PerfMemory`", {"bullet": True}),
 ], size=BODY_PT, space=12)
@@ -521,13 +515,11 @@ chip(s, 7.15, 5.15, 5.6, 1.15, "Máy thật", "{nhom.may}")
 
 # ---------------------------------------------------------------- 6
 s = new_slide("Dùng app nhiều năm vẫn nhanh (1/2): lịch sử và widget", """
-Việc thứ nhất: dùng nhiều năm app vẫn phải nhanh. Số đo là của máy thật realme RMX3370, bản debug, cơ sở dữ liệu trong bộ nhớ, trung vị bảy lần sau hai lần làm nóng, nên chỉ so sánh tương đối.
+Việc thứ nhất: dùng nhiều năm vẫn nhanh. Bản cũ mở lịch sử hay widget đều nạp cả bảng vào RAM rồi lọc bằng Kotlin.
 
-Vấn đề: bản cũ mở lịch sử hay widget đều nạp cả bảng giao dịch kèm ảnh vào RAM rồi mới lọc bằng Kotlin.
+Bản mới để ORDER BY khớp index, dùng keyset thay OFFSET nên SQLite dừng ngay sau LIMIT.
 
-Nguyên lý: nếu ORDER BY khớp thứ tự index thì SQLite đi dọc index và dừng ngay sau LIMIT. Keyset dùng con trỏ là cặp occurred_at và id của dòng cuối, thay cho OFFSET vốn phải đọc rồi bỏ các dòng phía trước.
-
-Số đo: mở lịch sử ở năm mươi nghìn giao dịch giảm từ bốn nghìn chín trăm tám mươi mốt xuống ba mươi bốn mili giây, giảm chín mươi chín phẩy ba phần trăm. Từ một nghìn lên năm mươi nghìn, bản cũ chậm đi năm mươi tám lần, bản mới gần như phẳng. Widget từ năm nghìn sáu trăm xuống khoảng một mili giây. Lịch tháng ít khác biệt vì đã giới hạn theo tháng. Bằng chứng là EXPLAIN QUERY PLAN: không còn TEMP B-TREE.
+Trên máy thật, bản debug, ở năm mươi nghìn giao dịch, mở lịch sử còn {s8f.page_new_50k} mili giây, {s8f.pct_page}; widget còn {s8f.widget_new_50k} mili giây. Bằng chứng là kế hoạch truy vấn không còn bước sắp xếp tạm.
 """, 6)
 section_label(s, 0.6, 1.2, "Vấn đề → nguyên lý → sửa ở đâu", w=7.3)
 textbox(s, 0.6, 1.62, 7.6, 2.1, [
@@ -554,13 +546,11 @@ chip(s, 8.45, 6.4, 3.7, 0.9, "cũ ×{s8f.x_page_old} · mới ×{s8f.x_page_new}
 
 # ---------------------------------------------------------------- 7
 s = new_slide("Dùng app nhiều năm vẫn nhanh (2/2): tìm “tien dien”", """
-Tình huống tiếp: người dùng sáu năm muốn tìm hóa đơn tiền điện và gõ không dấu, "tien dien".
+Người dùng gõ không dấu "tien dien" để tìm tiền điện. Bản cũ so chuỗi trên cả danh sách nên vừa chậm vừa không khớp.
 
-Vấn đề: bản cũ tìm bằng String contains trên cả danh sách trong RAM. Vừa quét cả bảng, vừa không khớp "tien dien" với "Tiền điện".
+Bản mới dùng FTS4, chỉ mục đảo, và tự bỏ dấu cả khi ghi lẫn khi tìm. Phân trang keyset nên cuộn sâu không chậm dần.
 
-Nguyên lý: FTS4 là chỉ mục đảo, mỗi từ trỏ tới danh sách giao dịch chứa từ đó. Nhóm tự chuẩn hóa: chữ thường, đổi đ thành d, tách dấu bằng NFD rồi bỏ dấu, cả khi ghi chỉ mục lẫn khi tìm. Paging 3 dùng PagingSource keyset tự viết nên cuộn sâu không chậm dần.
-
-Số đo máy thật ở năm mươi nghìn giao dịch, với từ khóa không có trong dữ liệu: bản cũ sáu nghìn năm trăm bốn mươi mili giây, LIKE chín mươi mốt, FTS4 ba mươi mốt. Ở hai mươi nghìn giao dịch, tức sáu năm, bản cũ đã mất hơn một giây. Paging trên emulator: mỗi trang hai mươi đến bốn mươi bảy mili giây, không tăng theo độ sâu; số máy thật còn đang đo.
+Từ khóa không có trong dữ liệu, ở năm mươi nghìn giao dịch: cũ {s8f.none_old_50k}, LIKE {s8f.none_like_50k}, FTS4 {s8f.none_fts_50k} mili giây.
 """, 7)
 section_label(s, 0.6, 1.2, "Vấn đề → nguyên lý → sửa ở đâu", w=7.3)
 textbox(s, 0.6, 1.62, 7.6, 2.1, [
@@ -586,11 +576,9 @@ chip(s, 8.45, 6.4, 3.7, 0.9, "{s8f.none_old_20k} → {s8f.none_fts_20k} ms", "t�
 
 # ---------------------------------------------------------------- 8
 s = new_slide("Mở app và bấm Lưu không phải chờ", """
-Việc thứ hai: mở app buổi sáng và ghi ly cà phê.
+Việc thứ hai: mở app và bấm Lưu. Khởi động lạnh ở hai mươi nghìn giao dịch: tối ưu dữ liệu không đổi gì, vì Home chỉ đọc một tháng. Bật R8 làm TTFD {kd.pct_r8_ttfd}, từ {kd.A1_ttfd} xuống {kd.A2a_ttfd} mili giây, khoảng min max không chồng. R8 mặc định tắt, bật lên app mở nhanh hơn chứ không chỉ nhẹ hơn. Khởi tạo trì hoãn không khác biệt; Baseline Profile không được ColorOS áp dụng.
 
-Mở app. Nhóm đo khởi động lạnh trên máy thật ở hai mươi nghìn giao dịch, bằng am start -W, mười lần bỏ lần đầu. Macrobenchmark không chạy được trên ColorOS nên chỉ có số này. Kết quả: tối ưu dữ liệu không đổi khởi động, vì Home chỉ đọc một tháng; kết quả âm này nhóm ghi rõ. Bật R8 làm TTFD giảm hai mươi sáu phần trăm, từ sáu trăm lẻ sáu xuống bốn trăm bốn mươi tám mili giây, khoảng min max không chồng nhau. Đây là câu trả lời cho câu hỏi giảm dung lượng để làm gì: R8 mặc định tắt, bật lên thì app mở nhanh hơn, không chỉ nhẹ hơn. Khởi tạo trì hoãn không khác biệt đo được, nhóm giữ vì không hại. Baseline Profile không được ColorOS áp dụng nên chưa kết luận.
-
-Bấm Lưu. Bản thân việc ghi gần như không đổi theo N. Cái chậm dần là phần tính lại: bản cũ ở năm mươi nghìn giao dịch mất mười hai phẩy hai giây mỗi lần lưu, đúng lỗi của Cashew, họ mất khoảng một giây ở vài nghìn giao dịch. Bản mới từ bốn mươi bốn đến chín mươi bốn mili giây, đạt KPI một trăm mili giây ở cả bốn mức.
+Bấm Lưu: việc ghi không chậm đi, phần tính lại mới chậm. Bản cũ ở năm mươi nghìn mất {s8f.refresh_old_50k} mili giây, bản mới {s8f.refresh_new_50k}, đạt KPI.
 """, 8)
 section_label(s, 0.6, 1.2, "MỞ APP: khởi động lạnh, 20k", w=5.4)
 table(s, 0.6, 1.62, [1.85, 1.65, 1.7], [
@@ -627,13 +615,11 @@ shape_text(band, [
 
 # ---------------------------------------------------------------- 9
 s = new_slide("Tối ưu chụp hóa đơn (1/2): mở nút sớm & chuẩn hóa nền", """
-Việc thứ ba là tối ưu trải nghiệm khi chụp nhiều hóa đơn liên tiếp. Toàn bộ bản sửa đã gộp vào nhánh chính, có công tắc Chụp ảnh CŨ và MỚI trên cùng bản cài benchmark, đo trên máy thật RMX3370 ngày một tháng mười hai.
+Việc thứ ba: chụp nhiều hóa đơn. Đợt một đo bằng công tắc Chụp ảnh trên cùng bản cài.
 
-Ở chế độ cũ, nút chụp bị khóa suốt lúc CameraX ghi tệp và chuẩn hóa ảnh mười sáu mê-ga-pích-xen, mất trung vị một nghìn hai trăm bảy mươi chín mili giây, vượt ngưỡng một giây của Nielsen. Ảnh bị giải mã nguyên rồi xoay EXIF tạo bản sao thứ hai, tốn ba trăm năm mươi bảy mili giây và cộng chín mươi sáu mê-ga-bai native heap.
+Bản cũ khóa nút suốt lúc ghi tệp và giải mã ảnh mười sáu megapixel, trung vị {cp.shot_ms_cu} mili giây.
 
-Ở chế độ mới, nút chụp mở lại ngay ở onCaptureStarted khi cảm biến đã chốt phơi sáng, hiện ô chờ nhỏ trên dải ảnh. Ghi tệp và chuẩn hóa chạy tuần tự ở nền qua Mutex nên không cộng dồn RAM, đồng thời giải mã gần kích thước đích bằng ImageDecoder và xoay sau khi thu nhỏ.
-
-Kết quả: chụp đến sẵn sàng giảm sáu mươi ba phần trăm, còn bốn trăm bảy mươi mili giây. Bấm năm lần cách ba trăm mili giây tăng từ hai lên ba trên năm tấm ở cả năm lượt. Chuẩn hóa giảm ba mươi phần trăm còn hai trăm bốn mươi chín mili giây, bộ nhớ giảm hai mươi mốt phần trăm còn cộng bảy mươi sáu mê-ga-bai. Phần còn lại bốn trăm bảy mươi mili giây là thời gian CameraX lấy nét và đo sáng; nhóm chưa thử Zero Shutter Lag và ghi là hướng phát triển.
+Bản mới mở nút ngay khi cảm biến chốt ảnh, xử lý nền tuần tự, giải mã gần kích thước đích. Chụp đến sẵn sàng còn {cp.shot_ms_moi} mili giây, {cp.pct_shot}; chuẩn hóa {cp.pct_norm}, bộ nhớ {cp.pct_mb}. Phần còn lại là thời gian camera lấy nét và đo sáng.
 """, 9)
 # Pipeline comparison: CŨ vs MỚI (both end cleanly at x = 12.75)
 lbl_cu = rect(s, 0.6, 1.25, 0.95, 0.72, fill=GRAY, radius=0.12)
@@ -682,18 +668,14 @@ chip(s, 9.65, 3.48, 3.1, 1.05, "{cp.shot_ms_cu} → {cp.shot_ms_moi} ms", "chụ
 chip(s, 9.65, 4.68, 3.1, 1.05, "+{cp.mb_cu} → +{cp.mb_moi} MB", "native heap ({cp.pct_mb}, chuẩn hóa {cp.pct_norm})", big_pt=20)
 
 band = rect(s, 0.6, 6.22, 12.15, 0.78, fill=LIGHT, line=LINE)
-shape_text(band, "Phần còn lại ~{cp.shot_ms_moi} ms là thời gian CameraX tới onCaptureStarted (lấy nét/đo sáng); chưa thử ZERO_SHUTTER_LAG (hướng tiếp theo). “Tiếp tục” đợi ảnh nền xong; hủy nháp dọn sạch tệp tạm.",
+shape_text(band, "Phần còn lại ~{cp.shot_ms_moi} ms là thời gian CameraX tới onCaptureStarted (lấy nét/đo sáng); không bật ZERO_SHUTTER_LAG (hướng tiếp theo). “Tiếp tục” đợi ảnh nền xong; hủy nháp dọn sạch tệp tạm.",
            size=SMALL_PT - 1, color=INK, align=PP_ALIGN.LEFT)
 
 # ---------------------------------------------------------------- 10
 s = new_slide("Tối ưu chụp hóa đơn (2/2): sửa lỗi mất vị trí & gắn bù", """
-Slide này tách rõ một lỗi chức năng đã sửa khỏi phần tối ưu khi vị trí đến muộn.
+Slide này tách lỗi chức năng khỏi tối ưu. Lỗi thật: chạm ra ngoài hộp thoại vị trí làm tắt vĩnh viễn và không có chỗ bật lại. Sau khi sửa và thêm chip Vị trí bật tắt, cả hai chế độ gắn vị trí một trăm phần trăm ở điều kiện thường.
 
-Bên trái là lỗi thật: chạm ra ngoài hộp thoại hỏi vị trí hoặc chọn Không vẫn chụp một lần làm lưu tắt vĩnh viễn, mà màn chụp không có nút bật lại nên mọi ảnh đều Chưa có vị trí. Nhóm sửa để chạm ra ngoài chỉ đóng hộp thoại và thêm chip Vị trí bật tắt ngay màn chụp. Sau sửa, trong nhà có Wi-Fi cả cũ và mới đều gắn vị trí một trăm phần trăm.
-
-Bên phải là tối ưu vị trí đến muộn: giữ tọa độ phiên năm phút cho các hóa đơn cùng cửa hàng, thử lại nền tám lần cách nhau ba giây và tự gắn bù cho ảnh chờ. Thử tắt vị trí, chụp hai tấm, tám giây sau bật lại: cũ bỏ cuộc ngay nên không trên hai ảnh; mới gắn bù cả hai trên hai ảnh sau hai mươi lăm phẩy sáu đến hai mươi bảy phẩy bảy giây, tức khoảng mười lăm giây sau khi bật lại.
-
-Ở dưới là hạn chế đo nhóm ghi trung thực: bấm qua adb, máy úp bàn ảnh tối, một máy với cỡ mẫu nhỏ, và không đo được frame hay jank trên ColorOS.
+Tối ưu: vị trí đến muộn. Tắt định vị, chụp hai tấm, tám giây sau bật lại: bản cũ không gắn ảnh nào, bản mới gắn bù cả hai. Đợt một giữ vị trí phiên năm phút, đợt hai rút còn bốn mươi lăm giây.
 """, 10)
 rect(s, 0.6, 1.3, 5.9, 4.55, fill=LIGHT, line=LINE)
 section_label(s, 0.85, 1.45, "1. Lỗi thật đã sửa (khác tối ưu)", w=5.4)
@@ -706,9 +688,9 @@ tag_bug = rect(s, 0.85, 4.92, 5.4, 0.72, fill=WHITE, line=ACCENT)
 shape_text(tag_bug, "Điều kiện thường (sau sửa): CŨ 100% · MỚI 100%", size=BODY_PT - 2, color=ACCENT, bold=True)
 
 rect(s, 6.85, 1.3, 5.9, 4.55, fill=LIGHT, line=LINE)
-section_label(s, 7.1, 1.45, "2. Tối ưu khi vị trí đến muộn", w=5.4)
+section_label(s, 7.1, 1.45, "2. Vị trí đến muộn (đợt 1)", w=5.4)
 textbox(s, 7.1, 1.92, 5.4, 2.75, [
-    ("**Cơ chế MỚI:** giữ tọa độ phiên **5 phút** cho cùng cửa hàng (không lấy vị trí cũ nhiều ngày); thử lại nền **8 × 3 s** và tự gắn bù (`backfillSessionFix`).", {"bullet": True}),
+    ("**Cơ chế MỚI:** giữ tọa độ phiên **5 phút** cho cùng cửa hàng (đợt 2: **45 s**); thử lại nền **8 × 3 s** và tự gắn bù (`backfillSessionFix`).", {"bullet": True}),
     ("**Kịch bản đo:** tắt vị trí → chụp 2 tấm cách 2 s → 8 s sau bật lại → chờ 30 s.", {"bullet": True}),
     ("**Chế độ CŨ:** bỏ cuộc ngay → cả 2 ảnh “Chưa có vị trí”.", {"bullet": True}),
 ], size=SMALL_PT + 1, space=6)
@@ -723,32 +705,100 @@ shape_text(band, "**Hạn chế đo chụp hóa đơn:** thao tác bấm qua `ad
            size=SMALL_PT - 1, color=INK, align=PP_ALIGN.LEFT)
 
 # ---------------------------------------------------------------- 11
-s = new_slide("Điểm khác biệt: chiều sâu, không làm lại project cũ", """
-Thầy hỏi nhóm khác một câu rất đúng: khác gì project khóa trước. Nhóm trả lời bằng sáu điểm.
+s = new_slide("Đợt 2 (1/3): sáu tình huống chụp thật", """
+Đợt hai xét sáu tình huống người dùng gặp thật. Công tắc Chụp ảnh điều khiển chụp liền mười ảnh và mở màn chụp; công tắc Vị trí điều khiển bốn tình huống còn lại.
 
-Một, FTS4 tiếng Việt không dấu: tự chuẩn hóa NFD và đổi đ thành d. Hai, PagingSource keyset tự viết thay cho bản mặc định của Room dùng OFFSET. Ba, EXPLAIN QUERY PLAN làm bằng chứng ở mức cơ sở dữ liệu.
-
-Bốn, các kết quả âm có đo và tách bạch sửa lỗi với tối ưu: N7 bảng ảnh tính sẵn chỉ đỡ một phẩy hai lăm đến bốn mili giây nên không làm; N4 Strong Skipping đã bật sẵn; khởi tạo trì hoãn không đổi khởi động; ở luồng chụp tách riêng lỗi hộp thoại vị trí khỏi tối ưu mở nút và gắn bù.
-
-Năm, đo theo quy mô từ một nghìn lên năm mươi nghìn giao dịch trên máy thật: bản cũ chậm năm mươi tám lần, bản mới gần như phẳng. Sáu, tách từng kỹ thuật bằng sáu cờ PerfFlags ngay trên cùng bản cài, kể cả công tắc Chụp ảnh cũ mới.
+Chụp liền: camera chỉ chụp kích thước vừa đủ, dải ảnh tự cuộn; đo cả mốc bấm xong và xử lý xong. Mở màn chụp: sửa khóa của DisposableEffect nên camera chỉ gắn một lần. Số đo ở bảng dưới.
 """, 11)
+table(s, 0.6, 1.2, [2.55, 4.25, 4.0, 1.35], [
+    ["Tình huống", "Bản CŨ: thấy gì, vì sao", "Cách xử lý", "Công tắc"],
+    ["1. Chụp liền 10 ảnh", "Cú bấm bị nuốt: khóa nút, chụp 16 MP", "`ResolutionSelector`, xử lý nền, tự cuộn", "Chụp ảnh"],
+    ["2. GPS yếu", "Chờ GPS đủ 12 s: `awaitAll`", "Đua nguồn, đủ tốt là dừng", "Vị trí"],
+    ["3. Đổi chỗ", "Ghim quán cũ: ưu tiên fix cũ", "Ưu tiên độ mới, kiểm chứng rồi sửa", "Vị trí"],
+    ["4. Vị trí gần đúng", "Không ảnh nào có: gọi GPS bị lỗi quyền", "Bỏ GPS, nhận ≤ 3 km, ghi “ước tính”", "Vị trí"],
+    ["5. Tắt rồi bật định vị", "Không gắn lại: nhớ lỗi 30 s", "Nghe sự kiện bật định vị, gắn bù", "Vị trí"],
+    ["6. Mở màn chụp", "Khung ngắm chậm: bind 2 lần", "Key Boolean, bind 1 lần", "Chụp ảnh"],
+], size=SMALL_PT - 1, row_h=0.53, first_col_bold=True)
+table(s, 0.6, 5.12, [4.55, 3.8, 3.8], [
+    ["Số đo trên RMX3370 (ms)", "CŨ", "MỚI"],
+    ["1. Bấm xong 10 ảnh", "{dot2.burst_cu}", "{dot2.burst_moi}"],
+    ["1. Xử lý xong 10 ảnh", "{dot2.burst_done_cu}", "{dot2.burst_done_moi}"],
+    ["6. Mở camera → khung ngắm", "{dot2.camera_cu}", "{dot2.camera_moi}"],
+], size=SMALL_PT - 2, row_h=0.45, first_col_bold=True)
+
+# ---------------------------------------------------------------- 12
+s = new_slide("Đợt 2 (2/3): vị trí khi chụp", """
+Trong nhà, bản cũ chờ cả ba nguồn nên mất đủ mười hai giây; bản mới có vị trí đủ tốt là dùng và tắt GPS.
+
+Đổi chỗ, bản cũ chọn vị trí chính xác nhất dù đã cũ; bản mới ưu tiên vị trí mới, chỉ sửa khi lệch hơn sai số. Vị trí gần đúng: bỏ GPS, lưu sai số, ghi nhãn ước tính. Bật lại định vị: app nghe sự kiện và gắn bù.
+
+Chữ CŨ ở đây là bản trước đợt chụp một. Ba tình huống đầu đo bằng vị trí giả.
+""", 12)
+table(s, 0.6, 1.25, [2.35, 3.7, 2.3, 1.9, 1.9], [
+    ["Tình huống", "Cách xử lý", "Chỉ số", "CŨ", "MỚI"],
+    ["2. GPS yếu", "`raceForFix`: ≤ 50 m trả ngay, kém hơn chờ 1,5 s", "Lấy fix (ms)", "{dot2.indoor_fix_cu}", "{dot2.indoor_fix_moi}"],
+    ["3. Đổi chỗ", "Độ mới trước; phiên 45 s; sửa khi lệch > max(100 m, sai số)", "Ảnh 2 đúng nơi", "{dot2.move_ok_cu}", "{dot2.move_ok_moi}"],
+    ["4. Gần đúng", "Bỏ GPS khi thiếu FINE; ≤ 3.000 m; lưu sai số", "Ảnh có vị trí", "{dot2.coarse_ok_cu}", "{dot2.coarse_ok_moi}"],
+    ["5. Tắt rồi bật", "`PROVIDERS_CHANGED`: bật là gắn bù; chờ tối đa 10 phút", "Ảnh có vị trí (bật sau 8 s)", "{dot2.late_ok_cu}", "{dot2.late_ok_moi}"],
+], size=SMALL_PT - 1, row_h=0.85, first_col_bold=True)
+textbox(s, 0.6, 5.75, 12.1, 0.5, "**CŨ** = trước cả đợt tối ưu chụp ảnh lần 1, không phải bản đợt 1.", size=BODY_PT - 2)
+band = rect(s, 0.6, 6.3, 12.15, 0.65, fill=LIGHT, line=LINE)
+shape_text(band, "Case 2–4 dùng vị trí giả (test provider): đo logic chọn và sửa vị trí, không đo chất lượng sóng thật.",
+           size=SMALL_PT - 1, color=INK, align=PP_ALIGN.LEFT)
+
+# ---------------------------------------------------------------- 13
+s = new_slide("Đợt 2 (3/3): bấm Lưu có widget và khởi động lạnh", """
+Bấm Lưu khi có widget: bản cũ chờ bốn widget vẽ lại và kiểm tra ngân sách xong mới chuyển màn. Bản mới chạy hai việc đó ở nền, không bỏ lần cập nhật cuối.
+
+Khởi động: lần trước không giảm vì chỉ hoãn một việc gần như rỗng. Hai việc thật là sáu mươi lệnh SQL mỗi lần mở và WorkManager trên luồng chính. Bản mới đánh dấu để chỉ khởi tạo khi cần, và lên lịch sau khung hình đầu. Mức giảm chỉ kết luận theo số trong bảng.
+""", 13)
+for x, head, bullets, rows in (
+    (0.6, "BẤM LƯU (cần 3–4 widget)", [
+        "**CŨ:** chờ 4 widget `updateAll` tuần tự + kiểm tra ngân sách",
+        "**MỚI:** scope ứng dụng, debounce 300 ms, thoát sớm khi không có ngân sách",
+    ], [
+        ["Chỉ số", "CŨ", "MỚI"],
+        ["Lưu → chi tiết (ms)", "{dot2.save_cu}", "{dot2.save_moi}"],
+        ["Làm mới widget (ms)", "{dot2.widget_cu}", "{dot2.widget_moi}"],
+        ["Số widget đặt", "{dot2.widgets_cu}", "{dot2.widgets_moi}"],
+    ]),
+    (6.85, "KHỞI ĐỘNG LẠNH", [
+        "**CŨ:** 60 lệnh SQL mỗi lần mở DB; WorkManager trên luồng chính",
+        "**MỚI:** `PRAGMA application_id`, 1 transaction; WorkManager sau khung hình đầu",
+    ], [
+        ["Chỉ số", "CŨ", "MỚI"],
+        ["`db.onOpen` (ms)", "{dot2.dbopen_cu}", "{dot2.dbopen_moi}"],
+        ["Lệnh SQL khi mở", "{dot2.sql_cu}", "{dot2.sql_moi}"],
+        ["TTFD lạnh (ms)", "{dot2.ttfd_cu}", "{dot2.ttfd_moi}"],
+    ]),
+):
+    rect(s, x, 1.25, 5.9, 5.05, fill=LIGHT, line=LINE)
+    section_label(s, x + 0.25, 1.4, head, w=5.4)
+    textbox(s, x + 0.25, 1.9, 5.4, 1.9, [(b, {"bullet": True}) for b in bullets], size=SMALL_PT + 1, space=8)
+    table(s, x + 0.25, 3.45, [2.2, 1.6, 1.6], rows, size=SMALL_PT - 2, row_h=0.52, first_col_bold=True)
+textbox(s, 0.6, 6.4, 12.1, 0.55, "Lưu ý: gỡ `WorkManagerInitializer` áp dụng cả hai chế độ; số CŨ lên lịch gồm cả khởi tạo.", size=SMALL_PT, color=GRAY)
+
+# ---------------------------------------------------------------- 14
+s = new_slide("Điểm khác biệt: chiều sâu, không làm lại project cũ", """
+Nhóm khác gì project khóa trước? FTS4 tiếng Việt không dấu; PagingSource keyset tự viết; kế hoạch truy vấn làm bằng chứng.
+
+Có kết quả âm được ghi rõ: không làm bảng ảnh tính sẵn, strong skipping đã bật sẵn, khởi tạo trì hoãn không đổi khởi động. Tách sửa lỗi khỏi tối ưu. Đo theo quy mô và tách từng kỹ thuật bằng công tắc.
+""", 14)
 textbox(s, 0.6, 1.3, 12.1, 5.6, [
     ("**FTS4 tiếng Việt không dấu**: tự chuẩn hóa NFD + `đ → d`, không phụ thuộc tokenizer", {"bullet": True}),
     ("**`PagingSource` keyset tự viết**: thay `OFFSET` của Room; trang 1 → 40 phẳng", {"bullet": True}),
     ("**`EXPLAIN QUERY PLAN` làm bằng chứng**: hết `TEMP B-TREE`, đi theo index `occurred_at, id`", {"bullet": True}),
     ("**Kết quả âm & tách sửa lỗi khỏi tối ưu**: N7 ({em.n7_range} ms), N4 ({em.n4_skippable} skippable), khởi tạo trì hoãn ({kd.A2a_ttfd} vs {kd.A2_ttfd} ms); tách lỗi hộp thoại vị trí khỏi tối ưu chụp", {"bullet": True}),
     ("**Đo theo quy mô** 1k → 50k, máy thật: bản cũ ×{s8f.x_page_old}, bản mới ×{s8f.x_page_new}", {"bullet": True}),
-    ("**Tách từng kỹ thuật** bằng 6 cờ `PerfFlags`: R8 giảm TTFD ({kd.pct_r8_ttfd}); chụp→sẵn sàng {cp.pct_shot}", {"bullet": True}),
+    ("**Tách từng kỹ thuật** bằng 8 cờ `PerfFlags`: R8 giảm TTFD ({kd.pct_r8_ttfd}); chụp→sẵn sàng {cp.pct_shot}", {"bullet": True}),
 ], size=BODY_PT + 1, space=13)
 
-# ---------------------------------------------------------------- 12
+# ---------------------------------------------------------------- 15
 s = new_slide("Bài học cho developer: checklist cho app Android offline", """
-Câu hỏi của thầy với nhóm giảm dung lượng APK là: tôi là developer, nghe xong tôi dùng được gì. Đây là bảy dòng nhóm rút ra, áp dụng cho bất kỳ app Android offline dùng Room và camera nào.
+Developer dùng được gì? Danh sách dài dùng LIMIT và keyset. ORDER BY khớp index. Tìm theo từ dùng FTS4, bỏ dấu cả hai phía. Tổng hợp trong SQL. Flow của Room thì truy vấn hẹp và distinctUntilChanged.
 
-Một, danh sách dài thì dùng LIMIT và keyset, không dùng OFFSET sâu. Hai, ORDER BY phải khớp index, thêm cột id làm khóa phụ để hết sắp xếp tạm, và kiểm tra bằng EXPLAIN QUERY PLAN. Ba, tìm theo từ dùng FTS4 và chuẩn hóa dấu cả khi ghi lẫn khi tìm.
-
-Bốn, tổng hợp bằng SUM và GROUP BY trong SQL, đừng gom bằng Kotlin. Năm, Flow của Room phát lại theo bảng: dùng truy vấn hẹp và distinctUntilChanged. Sáu, tách chụp ảnh khỏi xử lý nặng và GPS: mở khóa nút ở onCaptureStarted, chuẩn hóa nền qua Mutex, giải mã đúng kích thước rồi mới xoay. Bảy, đo theo N, lặp nhiều lần, so trung vị và phân biệt rõ sửa lỗi với tối ưu.
-""", 12)
+Chụp ảnh tách khỏi xử lý nặng và định vị. Và đo lặp, phân biệt sửa lỗi với tối ưu.
+""", 15)
 textbox(s, 0.6, 1.25, 12.1, 5.7, [
     ("**1.** Danh sách dài: `LIMIT` + keyset, không `OFFSET` sâu", {"space": 9}),
     ("**2.** `ORDER BY` khớp index (thêm `id` làm khóa phụ), kiểm tra bằng `EXPLAIN QUERY PLAN`", {"space": 9}),
@@ -759,23 +809,23 @@ textbox(s, 0.6, 1.25, 12.1, 5.7, [
     ("**7.** Đo lặp theo N, so trung vị / P90; viết test tương đương; tách rõ sửa lỗi UX với tối ưu", {"space": 9}),
 ], size=BODY_PT)
 
-# ---------------------------------------------------------------- 13
-s = new_slide("Demo: 5 đoạn (≤ 5 phút), 20.000 giao dịch, hai app cạnh nhau", """
-Phần demo kéo dài tối đa năm phút, chạy năm đoạn chính trên cùng điện thoại với hai app BillLocket Trước và BillLocket cài song song, cùng hai mươi nghìn giao dịch. Mỗi đoạn mở bằng một câu theo khung vấn đề, công cụ, kỳ vọng.
+# ---------------------------------------------------------------- 16
+s = new_slide("Demo: một app, công tắc CŨ/MỚI (≤ 5 phút)", """
+Phần demo dài khoảng năm phút trên một điện thoại và một bản cài, hai mươi nghìn giao dịch. Mỗi đoạn nói vấn đề, gạt công tắc CŨ trong BillLocket Perf, làm thao tác, đọc toast, rồi gạt MỚI và làm lại.
 
-Riêng đoạn bốn là chụp liền ba hóa đơn ở quầy thu ngân, kéo dài một phút rưỡi: dùng công tắc Chụp ảnh CŨ và MỚI trong màn Perf cùng toast chụp đến sẵn sàng, rồi chỉ chip Vị trí bật tắt và tình huống tắt bật vị trí trong Cài đặt nhanh. Nếu thiếu giờ còn ba phút, nhóm bỏ đoạn hai và phần tắt bật vị trí, giữ đoạn tìm kiếm, chụp liền ba hóa đơn và EXPLAIN QUERY PLAN. Nếu máy gặp sự cố sẽ chuyển ngay sang video quay sẵn.
-""", 13)
+Năm đoạn chính: tìm không dấu, bấm Lưu khi có widget, chụp liền mười ảnh, đổi chỗ đột ngột bằng vị trí giả, và EXPLAIN QUERY PLAN. Nếu chỉ còn ba phút thì giữ ba đoạn đầu. Nếu máy gặp sự cố, nhóm chuyển sang video quay sẵn.
+""", 16)
 demo = [
-    ("1", "Tìm “tien dien” (1:00)",
-     "Vấn đề: quét cả lịch sử, sai dấu · Công cụ: toast + Perf · Kỳ vọng: Trước chờ/thiếu, Sau ra ngay"),
-    ("2", "Lướt lịch sử nhiều năm (0:45 — bỏ khi thiếu giờ)",
-     "Vấn đề: nạp cả bảng vào RAM · Công cụ: Perf + ảnh Memory Profiler · Kỳ vọng: Trước dừng 200 dòng, Sau tải trang"),
-    ("3", "Ghi thêm ly cà phê (0:45)",
-     "Vấn đề: một lần ghi làm mọi màn hình tính lại · Công cụ: Perf sau lưu + slide 8 · Kỳ vọng: Sau mượt, đạt ≤ 100 ms"),
-    ("4", "Chụp liền 3 hóa đơn & vị trí (1:30)",
-     "Vấn đề: khóa nút ~1,3 s, mất vị trí khi trễ · Công cụ: công tắc Chụp ảnh CŨ/MỚI, toast, Cài đặt nhanh · Kỳ vọng: ~455 ms, chip bật/tắt, gắn bù"),
+    ("1", "Tìm “tien dien” (0:45) — Tất cả CŨ / Tất cả MỚI",
+     "Vấn đề: quét cả lịch sử, sai dấu · Toast `search` · MỚI ra ngay “Tiền điện”"),
+    ("2", "Bấm Lưu khi có widget (1:00) — Bấm Lưu",
+     "Vấn đề: chờ widget vẽ lại · Toast `bấm Lưu→chi tiết`, `làm mới widget` · Cần đặt 3–4 widget"),
+    ("3", "Chụp liền 10 hóa đơn (1:00) — Chụp ảnh",
+     "Vấn đề: cú bấm bị nuốt · Toast `chụp 10 ảnh: tổng`, `xử lý xong`; màn Perf: số lần bỏ qua"),
+    ("4", "Đổi chỗ đột ngột (1:30) — Vị trí khi chụp",
+     "Vấn đề: ảnh ghim quán cũ · `perf-location-move.ps1` · MỚI hiện “Đã cập nhật vị trí”"),
     ("5", "Vì sao nhanh: `EXPLAIN QUERY PLAN` (0:30)",
-     "Vấn đề: cần bằng chứng, không chỉ cảm giác · Công cụ: `QueryPlanTest` · Kỳ vọng: hết `TEMP B-TREE`, đi theo index"),
+     "Vấn đề: cần bằng chứng · `QueryPlanTest` · hết `TEMP B-TREE`, đi theo index"),
 ]
 for i, (n, head, body) in enumerate(demo):
     y = 1.2 + i * 1.06
@@ -786,29 +836,31 @@ for i, (n, head, body) in enumerate(demo):
         (head, {"bold": True, "size": BODY_PT - 2, "space": 1}),
         (body, {"size": SMALL_PT - 1, "color": GRAY, "space": 0}),
     ], anchor=MSO_ANCHOR.MIDDLE)
-textbox(s, 0.6, 6.58, 12.1, 0.45, "Tùy chọn (1:00): mở app · Khi thiếu giờ (≤ 3:00): giữ 1, 4A, 5 · Dự phòng: video quay sẵn hoặc đồ thị slide 6–10",
+textbox(s, 0.6, 6.58, 12.1, 0.45, "Khi thiếu giờ (≤ 3:00): giữ 1–3 · Khi được hỏi: GPS yếu, gần đúng, tắt/bật định vị, khởi động · Dự phòng: video, slide 6–13",
         size=SMALL_PT, color=GRAY)
 
-# ---------------------------------------------------------------- 14
+# ---------------------------------------------------------------- 17
 s = new_slide("Kết luận và hạn chế", """
-Em xin kết luận theo ba việc người dùng. Một, nhiều năm vẫn nhanh: ở năm mươi nghìn giao dịch, mở lịch sử giảm chín mươi chín phẩy ba phần trăm và phẳng theo N; tìm không dấu dùng được. Hai, mở app và bấm Lưu: R8 giảm khởi động lạnh hai mươi sáu phần trăm; lưu rồi tính lại từ mười hai phẩy hai giây xuống chín mươi bốn mili giây, đạt KPI một trăm mili giây. Ba, chụp hóa đơn đã gộp: chụp đến sẵn sàng giảm sáu mươi ba phần trăm còn bốn trăm bảy mươi mili giây, chuẩn hóa nền giảm ba mươi phần trăm thời gian và hai mươi mốt phần trăm RAM, sửa lỗi mất vị trí và gắn bù hai trên hai ảnh khi vị trí trễ.
+Kết luận. Nhiều năm vẫn nhanh: ở năm mươi nghìn giao dịch, mở lịch sử {s8f.pct_page}. Mở app và Lưu: R8 {kd.pct_r8_ttfd} thời gian khởi động; lưu rồi tính lại còn {s8f.refresh_new_50k} mili giây. Chụp hóa đơn: chờ nút {cp.pct_shot}, vị trí đến muộn được gắn bù. Đợt hai thêm sáu tình huống chụp, bấm Lưu và khởi động.
 
-Về hạn chế: số S8 đo ở bản debug với DB trong bộ nhớ; trên ColorOS Macrobenchmark không chạy và Baseline Profile không áp dụng; đo chụp hóa đơn dùng adb khi máy úp bàn ảnh tối trên một máy, cỡ mẫu nhỏ, chưa thử Zero Shutter Lag; dung lượng ảnh ước tính một mê-ga-bai mỗi ảnh.
+Hạn chế: một máy, S8 ở bản debug, ColorOS không chạy Macrobenchmark, vị trí giả và widget đặt tay.
 
 Em xin cảm ơn thầy và các bạn.
-""", 14)
+""", 17)
 section_label(s, 0.6, 1.2, "Kết luận (đã gộp, số máy thật RMX3370)", w=5.9)
 textbox(s, 0.6, 1.65, 6.0, 4.15, [
     ("**Nhiều năm vẫn nhanh:** mở lịch sử 50k {s8f.pct_page} ({s8f.page_old_50k} → {s8f.page_new_50k} ms); FTS4 từ không có {s8f.none_old_50k} → {s8f.none_fts_50k} ms", {"bullet": True}),
     ("**Mở app:** R8 làm TTFD {kd.pct_r8_ttfd} ({kd.A1_ttfd} → {kd.A2a_ttfd} ms)", {"bullet": True}),
     ("**Bấm Lưu:** lưu + tính lại 50k {s8f.refresh_old_50k} → {s8f.refresh_new_50k} ms (≤ 100 ms)", {"bullet": True}),
     ("**Chụp hóa đơn (đã gộp):** chụp→sẵn sàng {cp.shot_ms_cu} → {cp.shot_ms_moi} ms ({cp.pct_shot}); chuẩn hóa {cp.pct_norm}, RAM {cp.pct_mb}; vị trí trễ {cp.late_cu} → {cp.late_moi}", {"bullet": True}),
+    ("**Đợt 2:** 6 tình huống chụp, Lưu không chờ widget, khởi tạo một lần (slide 11–13)", {"bullet": True}),
 ], size=SMALL_PT + 1, space=8)
 section_label(s, 6.9, 1.2, "Hạn chế và hướng tiếp theo", w=5.8)
 textbox(s, 6.9, 1.65, 5.85, 4.15, [
     ("**Bản debug, DB trong bộ nhớ** (S8): chỉ so tương đối", {"bullet": True}),
     ("**ColorOS:** Macrobenchmark không chạy (không có frame/jank); Baseline Profile không áp dụng, chưa kết luận", {"bullet": True}),
-    ("**Đo chụp hóa đơn:** tap `adb`, máy úp bàn (ảnh tối), 1 máy, n nhỏ; còn ~{cp.shot_ms_moi} ms CameraX, chưa thử ZSL", {"bullet": True}),
+    ("**Đo chụp hóa đơn:** tap `adb`, máy úp bàn (ảnh tối), 1 máy, n nhỏ; còn ~{cp.shot_ms_moi} ms CameraX, không bật ZSL", {"bullet": True}),
+    ("**Đợt 2:** vị trí giả cho case 2–4, widget đặt tay, chưa đo năng lượng", {"bullet": True}),
     ("**Dung lượng ảnh:** ~1 MB/ảnh (ước tính), 6 năm ≈ 12 GB", {"bullet": True}),
 ], size=SMALL_PT + 1, space=8)
 band = rect(s, 0.6, 5.95, 12.15, 0.95, fill=ACCENT)
@@ -818,12 +870,12 @@ OUT.parent.mkdir(parents=True, exist_ok=True)
 prs.save(str(OUT))
 
 words = {n: len(t.split()) for n, t in NOTES.items()}
-speak = [n for n in words if n not in (13,)]
+speak = [n for n in words if n not in (16,)]
 total = sum(words[n] for n in speak)
 print(f"Đã ghi {OUT}")
 print(f"{len(prs.slides._sldIdLst)} slide")
 print("Số từ notes:", words)
-print(f"Slide 1–12 và 14: {total} từ, ~{total / 150:.1f} phút ở 150 từ/phút")
+print(f"Trừ slide demo: {total} từ, ~{total / 150:.1f} phút ở 150 từ/phút")
 left = sorted({m for sl in prs.slides for sh in sl.shapes if sh.has_text_frame for m in PLACEHOLDER.findall(sh.text_frame.text)})
 for sl in prs.slides:
     for sh in sl.shapes:

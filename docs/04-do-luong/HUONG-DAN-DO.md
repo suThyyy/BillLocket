@@ -1,6 +1,6 @@
 # Hướng dẫn tái lập toàn bộ phép đo hiệu năng BillLocket trên thiết bị thật
 
-Tài liệu này hướng dẫn từng bước để nhóm tự chạy lại toàn bộ bộ đo hiệu năng (`S1`–`S9`) trên thiết bị Android thật, tách đóng góp từng kỹ thuật bằng `PerfFlags`, thu thập minh chứng (JSON, Perfetto trace, `dumpsys`, logcat) và điền số liệu vào Bảng A, Bảng B trong [BAO-CAO.md](../01-bao-cao/BAO-CAO.md).
+Tài liệu này hướng dẫn từng bước để nhóm tự chạy lại toàn bộ bộ đo hiệu năng (`S1`–`S9`; chụp ảnh, vị trí, bấm Lưu và khởi động đợt 2 ở §11) trên thiết bị Android thật, tách đóng góp từng kỹ thuật bằng `PerfFlags`, thu thập minh chứng (JSON, Perfetto trace, `dumpsys`, logcat) và điền số liệu vào Bảng A, Bảng B trong [BAO-CAO.md](../01-bao-cao/BAO-CAO.md).
 
 > **Cảnh báo dữ liệu:** Build `benchmark` dùng chung `applicationId = com.billlocket.app` với bản `debug`/`release` (do authority của ContentProvider được khai báo cố định). Khi cài bản `benchmark` hoặc chạy `PerfSeedActivity`, **bản ứng dụng cũ sẽ bị ghi đè và toàn bộ giao dịch hiện có trên máy sẽ bị xóa sạch**. Không chạy trên điện thoại đang lưu dữ liệu tài chính cá nhân.
 
@@ -96,20 +96,9 @@ adb shell am start -W -n com.billlocket.app/.perf.PerfSeedActivity --ei count 20
 adb shell am start -W -n com.billlocket.app/.perf.PerfSeedActivity --ei count 50000 --el seed 42 --ez confirmWipe true
 ```
 
-### 3.1. Cài hai app "Trước" và "Sau" song song để demo
+### 3.1. Chuẩn bị demo
 
-Build type `before` có `applicationIdSuffix = ".before"`, tắt R8, và mọi `PerfFlags` mặc định **tắt**. Bản này cài cạnh bản `benchmark` ("Sau"), hai bản không đè lên nhau.
-
-```powershell
-.\gradlew.bat :app:assembleBefore :app:assembleBenchmark
-adb install -r app\build\outputs\apk\before\app-before.apk          # "BillLocket Trước"
-adb install -r app\build\outputs\apk\benchmark\app-benchmark.apk    # "BillLocket"
-# Nạp cùng bộ D2b (seed 42 => dữ liệu giống hệt từng dòng)
-adb shell am start -W -n com.billlocket.app.before/com.billlocket.app.perf.PerfSeedActivity --ei count 20000 --el seed 42 --ez confirmWipe true
-adb shell am start -W -n com.billlocket.app/.perf.PerfSeedActivity --ei count 20000 --el seed 42 --ez confirmWipe true
-# Bản Trước: bỏ hiệu lực Baseline Profile (bản này vẫn đóng gói profile), sau khi đã mở app một lần
-adb shell cmd package compile -m verify -f com.billlocket.app.before
-```
+Demo dùng **một** bản `benchmark` và gạt công tắc CŨ/MỚI (xem [KICH-BAN-DEMO.md](../02-thuyet-trinh/KICH-BAN-DEMO.md)). Build type `before` (`com.billlocket.app.before`, không R8, cờ tắt) vẫn còn trong repo nhưng **không dùng cho demo** nữa.
 
 **Cảnh báo:** `com.billlocket.app` trùng tên gói với app BillLocket cũ nếu máy đã cài sẵn. Cài bản benchmark, hoặc chạy `tools/perf-run-*.ps1` (script có `pm clear` và `uninstall`), sẽ **xóa dữ liệu của app cũ**. Phải sao lưu trước.
 
@@ -126,7 +115,7 @@ adb logcat -d -s PerfSeed:I
 
 ## 4. Bật/tắt từng kỹ thuật tối ưu qua `PerfFlags` và `PerfControlActivity`
 
-Bản `benchmark` cung cấp **5 cờ bật/tắt độc lập** (`optimized`, `fts`, `aggregation`, `paging`, `deferredStartup`) trong `PerfControlActivity` (biểu tượng **BillLocket Perf**), cho phép đặt bằng công tắc giao diện hoặc lệnh `adb` (ứng dụng lưu vào `SharedPreferences` rồi tự đóng ngay và in `PERF_FLAGS mode=... paging=... deferredStartup=...`):
+Bản `benchmark` cung cấp **8 cờ bật/tắt độc lập** (`optimized`, `fts`, `aggregation`, `paging`, `deferredStartup`, `capture`, `location`, `save`; thêm `all` để đặt cả tám, tương ứng nút "Tất cả CŨ"/"Tất cả MỚI") trong `PerfControlActivity` (biểu tượng **BillLocket Perf**), cho phép đặt bằng công tắc giao diện hoặc lệnh `adb` (ứng dụng lưu vào `SharedPreferences` rồi tự đóng ngay và in `PERF_FLAGS mode=... paging=... deferredStartup=...`):
 
 ```powershell
 # Tắt toàn bộ tối ưu dữ liệu + khởi tạo trì hoãn (cấu hình cũ)
@@ -145,12 +134,14 @@ adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity `
 adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity `
   --ez optimized true --ez fts true --ez aggregation true --ez paging true --ez deferredStartup false
 
-# Bật đầy đủ cả Nhóm 4a (khởi tạo trì hoãn AndroidPortableBackup)
+# Bật đầy đủ cả nhóm khởi động (cờ deferredStartup)
 adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity `
   --ez optimized true --ez fts true --ez aggregation true --ez paging true --ez deferredStartup true
 ```
 
 > **Lưu ý hiệu lực cờ:**
+> - `capture` và `location` đọc khi tạo màn chụp → mở lại màn chụp; `save` có hiệu lực ngay. Khi đo một cờ trong cặp `capture`/`location`, ghim cờ còn lại ở `true`.
+> - `location=false` là hành vi **trước cả đợt tối ưu chụp ảnh lần 1**.
 > - `aggregation` và `paging` được đọc lúc mở màn hình (tạo `Flow` / `ViewModel`) → cần mở lại màn hình hoặc `force-stop`.
 > - `deferredStartup` dùng `commit()` và chỉ đọc một lần trong `MainApplication.onCreate()` → **bắt buộc** chạy `adb shell am force-stop com.billlocket.app` sau khi đổi.
 > - Khi chạy Macrobenchmark nối tiếp nhiều cấu hình trên cùng APK, truyền `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` để Gradle không gỡ app (giữ nguyên `SharedPreferences` của `PerfFlags`).
@@ -442,3 +433,78 @@ $$\text{Cải thiện (\%)} = \frac{\text{Giá trị trước} - \text{Giá tr�
    Nếu phân vùng gần đầy (> 85–90%), dọn sạch bằng `adb shell pm clear com.billlocket.app` và `adb uninstall com.billlocket.app` trước khi cài lại bản `benchmark`.
 3. **Luôn mở `MainActivity` tường minh qua `Perf.launchHome()`:** Vì bản `benchmark` đăng ký `PerfControlActivity` làm `LAUNCHER` thứ hai, hàm `startActivityAndWait()` không tham số của Macrobenchmark có thể mở nhầm `PerfControlActivity` khiến kiểm thử báo `Home list not shown`. Mọi benchmark mới và `BaselineProfileGenerator` đều phải khởi chạy tường minh `com.billlocket.app.MainActivity` qua `Perf.launchHome()`.
 4. **Cấu hình PowerShell khi tự động hóa:** Đặt `$ErrorActionPreference = 'Continue'` (như trong `tools/perf-run-macro.ps1`) thay vì `'Stop'` để các cảnh báo `stderr` của Gradle không làm ngắt script giữa chừng, và kiểm tra lỗi qua `$LASTEXITCODE`. Với tham số Gradle có dấu chấm (như `-Pkotlin.incremental=false`), luôn bọc trong ngoặc kép `"-Pkotlin.incremental=false"`.
+
+---
+
+## 11. Đợt tối ưu 2: chụp ảnh, vị trí, bấm Lưu, khởi động
+
+Cơ chế từng case: [GHI-CHU-DOT-2.md](GHI-CHU-DOT-2.md). Mọi phép đo chạy trên bản `benchmark`, cùng APK, chỉ đổi cờ của case. Kết quả điền vào Bảng 4.9 của báo cáo bằng cách thay `{{SO:…}}`.
+
+### 11.1. Chuẩn bị
+
+1. Cài `app-benchmark.apk`, nạp D2b (§3). Cấp quyền camera và vị trí chính xác.
+2. Màn hình luôn mở, máy không khóa (hoặc đặt `$env:PHONE_PIN` cho `perf-capture-ux`, `perf-camera-open`, `perf-save`, `perf-startup-amstart`).
+3. **Trước `perf-save.ps1`:** đặt 3–4 widget BillLocket lên màn hình chính.
+4. Script vị trí cần `appops` mock location cho shell (script tự bật và trả lại). Toạ độ bấm mặc định cho RMX3370 (1080 × 2400).
+5. Lưu số đợt 2 vào **thư mục riêng** để không ghi đè log đợt 1 (`capture-ux-*`, `capture-late-location-*` trong `real-rmx3370/` đang là minh chứng của Bảng 4.8). Script vị trí không tự tạo thư mục:
+
+```powershell
+$o = 'real-rmx3370-dot2'
+foreach ($d in $o, "$o\taps", "$o\late25") { New-Item -ItemType Directory -Force "docs\assets\perf\$d" }
+```
+
+### 11.2. Lệnh đo (mỗi dòng chạy lại với `-Mode new`)
+
+```powershell
+# Case 1: chụp liền 10 ảnh. Hai kiểu chạy ghi cùng tên file nên tách thư mục
+.\tools\perf-capture-ux.ps1 -Mode old -Rounds 3 -TargetPhotos 10 -GapMs 300 -OutRoot $o
+.\tools\perf-capture-ux.ps1 -Mode old -Rounds 3 -Taps 10 -GapMs 300 -OutRoot "$o\taps"
+# Case 6: mở màn chụp
+.\tools\perf-camera-open.ps1 -Mode old -Rounds 10 -OutRoot $o
+# Case 2, 3, 4: vị trí giả (test provider)
+.\tools\perf-location-indoor.ps1 -Mode old -Rounds 3 -OutRoot $o
+.\tools\perf-location-move.ps1 -Mode old -OutRoot $o
+.\tools\perf-location-coarse.ps1 -Mode old -OutRoot $o          # thêm -RealProviders để dùng Wi-Fi/BTS thật
+# Case 5: tắt rồi bật định vị, hai độ trễ
+.\tools\perf-capture-late-location.ps1 -Mode old -OutRoot $o
+.\tools\perf-capture-late-location.ps1 -Mode old -DelaySeconds 25 -OutRoot "$o\late25"
+# Bấm Lưu khi có widget (script tự xóa giao dịch đo sau mỗi lượt)
+.\tools\perf-save.ps1 -Mode old -Rounds 7 -OutRoot $o
+# Khởi động lạnh (lấy trung vị lượt 2..10)
+.\tools\perf-startup-amstart.ps1 -Mode old -SkipSeed -Runs 10 -OutRoot $o
+```
+
+`perf-location-common.ps1` là hàm dùng chung (ghim cờ, lưu và khôi phục quyền, dịch vụ vị trí, chip "Vị trí bật"), không chạy trực tiếp.
+
+### 11.3. Lấy số cho từng chỗ trống
+
+| Tên trong `{{SO:…}}` | File kết quả | Cột / dòng |
+| --- | --- | --- |
+| `chụp 10 ảnh: tổng` | `capture-ux-<mode>.csv` (TargetPhotos) | `burst_10_ms` |
+| `chụp 10 ảnh: xử lý xong` | như trên | `burst_10_done_ms` |
+| `bấm bị bỏ qua` | như trên | `ignored_taps` |
+| `chụp→sẵn sàng đợt 2` | như trên | `shot_ms` |
+| `capture.normalize: thời gian` / `: đỉnh native heap` | như trên | `normalize_ms` / `normalize_mb` |
+| `capture.staged: độ phân giải` / `: kích thước tệp tạm` | như trên | `staged_src` / `staged_kb` |
+| `vị trí trong nhà: lấy fix` / `: đã gắn` / `: ảnh có vị trí` | `location-indoor-<mode>.csv` | `fix_ms` / `attached_ms` / `attached` trên `taps` |
+| `đổi chỗ: ảnh 2 đúng nơi` / `: ảnh 2 cách điểm B` | `location-move-<mode>.csv`, dòng `photo = 2` | `correct_place` / `dist_to_B_m` |
+| `đổi chỗ: đã sửa vị trí` | màn hình console / `.log` | `vị trí: đã sửa … ms` (CŨ không có) |
+| `vị trí gần đúng: ảnh có vị trí` / `: đã gắn` | `location-coarse-<mode>.csv` | `attached` trên `taps` / `attached_ms` |
+| `bật lại định vị sau 8 s: ảnh có vị trí` / `: đã gắn` | `capture-late-location-<mode>.log` | dòng `vị trí: đã gắn` trên 2 ảnh |
+| `bật lại định vị sau 25 s: ảnh có vị trí` | `late25/…log` | như trên |
+| `mở camera→khung ngắm` / `mở camera: số lần bind` | `camera-open-<mode>.csv` | `open_ms` / `binds` |
+| `bấm Lưu→chi tiết` / `làm mới widget` / `bấm Lưu: số widget` | `save-<mode>.csv` | `save_ms` / `widget_ms` / `widgets` |
+| `khởi động: db.onOpen` / `: số lệnh SQL` / `: lên lịch WorkManager` | `startup-deferred-<mode>.csv`, lượt 2..10 | `db_open_ms` / `db_open_sql` / `work_ms` |
+| `khởi động lạnh: TTID` / `: TTFD` | như trên | `ttid_ms` / `ttfd_ms` |
+| `đợt 2: ngày đo` | — | ngày chạy script |
+| `thay đổi % <tên>` | tính từ hai số trên | (MỚI − CŨ) / CŨ × 100% như mục 4.3 của báo cáo (âm là giảm) |
+
+Giá trị thay vào là **số hoặc tỷ số** (đơn vị đã ghi sẵn trong tài liệu). Riêng `thay đổi % …` ghi kèm dấu và `%`. Chỉ số không đo được thì ghi "không có", không để trống.
+
+### 11.4. Lưu ý khi đọc
+
+- `chụp 10 ảnh: tổng` kết thúc lúc bấm xong tấm 10; `xử lý xong` mới là mốc không còn ảnh chờ.
+- Khởi động: lượt đầu ở MỚI có thể chạy đủ lệnh để đóng dấu. Số `lên lịch WorkManager` CŨ gồm cả khởi tạo WorkManager.
+- Case 2–4 dùng vị trí giả: kết quả nói về logic chọn vị trí, không phải chất lượng sóng thật.
+- Script bị ngắt giữa chừng: chạy khối dọn máy ở [KICH-BAN-DEMO.md](../02-thuyet-trinh/KICH-BAN-DEMO.md) §3.
+

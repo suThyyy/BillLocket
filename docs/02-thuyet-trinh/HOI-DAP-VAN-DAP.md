@@ -6,7 +6,7 @@ Buổi báo cáo của nhóm là **thứ 6, 4/12/2026**. Thầy Lê Bá Cường
 
 1. **Tự luyện:** mỗi người tự trả lời **to** từng câu, **không nhìn đáp án**, rồi mới đối chiếu. Câu nào vấp thì tick vào bảng bên dưới sau khi đã nói trôi chảy được 2 lần liên tiếp.
 2. **Hai buổi hỏi chéo:** người hỏi **chọn câu không thuộc phần của người trả lời** (ví dụ người làm Paging bị hỏi R8, người làm khởi động bị hỏi FTS4). Người hỏi bấm giờ, mỗi câu tối đa 1 phút.
-3. **Số chưa có:** chỗ nào ghi `[MÁY THẬT: ...]` là số đo trên realme RMX3370 đang chờ điền. Không tự bịa số. Số lấy từ emulator thì nói rõ là "emulator".
+3. **Số chưa có:** chỗ ghi `[MÁY THẬT: ...]` hoặc `{{SO:...}}` là số đo trên realme RMX3370 đang chờ điền (`{{SO:...}}` là đợt tối ưu 2, cùng tên với Bảng 4.9 của báo cáo). Không tự bịa số. Số emulator thì nói rõ là "emulator".
 4. Khung câu trả lời nói miệng: *người dùng thấy gì → nguyên nhân → công cụ đo → kỹ thuật → số trước/sau*.
 
 ### Bảng tick
@@ -59,6 +59,26 @@ Tick `x` khi thành viên tự trả lời được, không nhìn đáp án.
 | 42 |  |  |  |
 | 43 |  |  |  |
 | 44 |  |  |  |
+| 45 |  |  |  |
+| 46 |  |  |  |
+| 47 |  |  |  |
+| 48 |  |  |  |
+| 49 |  |  |  |
+| 50 |  |  |  |
+| 51 |  |  |  |
+| 52 |  |  |  |
+| 53 |  |  |  |
+| 54 |  |  |  |
+| 55 |  |  |  |
+| 56 |  |  |  |
+| 57 |  |  |  |
+| 58 |  |  |  |
+| 59 |  |  |  |
+| 60 |  |  |  |
+| 61 |  |  |  |
+| 62 |  |  |  |
+| 63 |  |  |  |
+| 64 |  |  |  |
 
 ## A. Bức tranh chung và phương pháp
 
@@ -223,11 +243,10 @@ App có server (như Nhóm 2) phân trang ở API, lọc ở máy chủ, nhờ C
 - Cấu hình ở `MainApplication.kt:48-56`: `maxSizePercent(context, 0.25)` nghĩa là bộ nhớ đệm RAM (Bitmap đã giải mã) tối đa **25% bộ nhớ hệ thống cấp cho app**, không phải 25% RAM máy. `maxSizeBytes(512 MB)` là trần dung lượng thư mục `cacheDir/image_cache`; vượt thì xóa mục cũ nhất.
 - Mục RAM tính theo số byte của Bitmap, nên ảnh to chiếm nhiều chỗ và đẩy ảnh khác ra. Vì Coil giải mã theo kích thước khung hiển thị, mỗi ô lịch chỉ tốn vài trăm KB. Theo thiết kế của Coil, đĩa cache chủ yếu dành cho ảnh tải qua mạng; ảnh BillLocket nằm sẵn trên máy (chưa kiểm tra riêng tác dụng của đĩa cache trong BillLocket). [MÁY THẬT: `dumpsys meminfo` khi lướt 12 tháng, nếu đo]
 
-**35. Demo hai app "Trước" và "Sau" có công bằng không?**
-- **Cùng mã nguồn**: hai biến thể build của một dự án. "Sau" là bản `benchmark` (R8 bật, có Baseline Profile, mọi `PerfFlags` bật). "Trước" (`before`) chỉ khác: `isMinifyEnabled = false`, cờ mặc định tắt (`PERF_DEFAULTS_ON = false`), và xóa profile đã biên dịch sau khi cài (`app/build.gradle.kts:53-60`). Cờ tắt thì chạy nhánh mã cũ (legacy) vẫn giữ trong repo.
-- **Cùng dữ liệu**: nạp bằng `seed = 42`, giống nhau từng dòng; cùng một điện thoại, mở xen kẽ trong vài giây.
-- **Khác gói** (`applicationIdSuffix = ".before"`) nên dữ liệu độc lập, không phá nhau.
-- Điều cần nói thật: lược đồ DB (kể cả index `(occurred_at, id)`, `Entities.kt:71`) giống nhau ở cả hai bản; cờ chỉ đổi đường truy vấn. Vì vậy "Trước" không phải bản "chưa có index trong schema" mà là bản chạy truy vấn cũ. Số đo chính thức lấy từ Macrobenchmark; demo chỉ để nhìn.
+**35. Demo một app có công tắc CŨ/MỚI thì có công bằng không?**
+- **Một APK** `benchmark`, một điện thoại, một bộ dữ liệu: chỉ đổi cờ `PerfFlags` trong màn "BillLocket Perf", nên mỗi lần gạt chỉ khác đúng nhánh mã đó. Cờ tắt thì chạy nhánh cũ vẫn giữ trong repo; bản release luôn chạy nhánh mới.
+- Điều cần nói thật: "CŨ" **không phải** app trước đề tài. Vẫn có R8, cùng lược đồ và index. R8 và Baseline Profile là thuộc tính lúc build nên chỉ chiếu số (Bảng 4.7). Một số sửa lỗi và việc gỡ `WorkManagerInitializer` tác động cả hai chế độ.
+- Số chính thức lấy từ script lặp nhiều lượt; demo để thấy hành vi.
 
 **36. Ngưỡng nào thì gọi là chậm?**
 Dùng chuẩn ngoài, không tự đặt:
@@ -257,9 +276,10 @@ Có xét, theo bảng đối chiếu 6 kỹ thuật của Nhóm 2:
 - **Bấm Quay lại và chọn Hủy nháp:** `discardAndNavigateBack()` hủy mọi coroutine trong `pendingNormalizations` và xóa tệp tạm qua `mediaStore.discardStaged(staged)`.
 - **Thoát đột ngột (tắt app giữa chừng):** coroutine chạy trong `viewModelScope` sẽ dừng, tệp tạm mồ côi được cơ chế dọn rác ảnh dọn sau; nếu cần bền bỉ vượt vòng đời màn hình, hướng tiếp theo là đẩy sang `WorkManager`.
 
-**40. Vì sao vị trí theo phiên chỉ giữ 5 phút chứ không gắn lại vị trí cũ 2 ngày trước?**
-- Vị trí cách đây 2 ngày có thể ở quận hoặc tỉnh khác hẳn nơi vừa mua hàng; tự gắn tọa độ đó sẽ làm sai lịch sử chi tiêu và bản đồ ảnh.
-- Giữ **5 phút** (`SESSION_FIX_MAX_AGE_MILLIS`) phản ánh đúng tình huống thực tế: người dùng chụp 2–5 tờ hóa đơn trong cùng một phiên ở cùng một cửa hàng/quầy thu ngân. Ở tầng hệ thống, `AndroidDeviceLocationPort` cũng giới hạn cache ≤ 10 phút và sai số ≤ 100 m.
+**40. Vì sao vị trí theo phiên chỉ giữ 45 giây (đợt 1 là 5 phút)?**
+- Giữ lâu thì người đã sang quán khác vẫn bị gắn tọa độ quán cũ (case 3). 45 s đủ cho một xấp hóa đơn chụp liền ở cùng quầy (`SESSION_FIX_MAX_AGE_MILLIS`).
+- Gắn tạm một fix cũ hơn 5 s thì app kiểm chứng ở nền và sửa nếu cần (câu 52).
+- Cache của `AndroidDeviceLocationPort` vẫn giới hạn tuổi ≤ 10 phút và sai số ≤ 100 m (≤ 3.000 m khi chỉ có quyền gần đúng), nhưng giờ chọn theo **độ mới** trước.
 
 **41. Trong phần chụp hóa đơn, khác nhau thế nào giữa "sửa lỗi" và "tối ưu"?**
 - **Sửa lỗi** là khắc phục hành vi sai: chạm ra ngoài hộp thoại hỏi vị trí (hoặc chọn "Không, vẫn chụp" một lần) lưu lựa chọn `DISABLED` vĩnh viễn và màn chụp không có chỗ bật lại → mọi ảnh hiện *"Chưa có vị trí"*. Nhóm tách `DismissLocationConsent` và thêm chip **"Vị trí bật/tắt"**; sau khi sửa, ở điều kiện thường (trong nhà, Wi-Fi), cả CŨ (10/10) và MỚI (15/15) đều gắn vị trí **100%**.
@@ -267,7 +287,7 @@ Có xét, theo bảng đối chiếu 6 kỹ thuật của Nhóm 2:
 
 **42. Con số 455 ms còn lại ở chế độ MỚI gồm những gì? Làm sao giảm thêm?**
 - 455 ms (min–max 434–492 ms, n = 15) là thời gian từ lúc bắt đầu chụp đến khi CameraX gọi `onCaptureStarted`: chủ yếu là CameraX và HAL camera thực hiện **lấy nét tự động (AF), đo sáng (AE) và chốt phơi sáng**. Vì kịch bản đo đặt máy úp xuống bàn (ảnh tối), AF/AE còn lâu hơn ngoài sáng.
-- Để giảm tiếp phần này, hướng phát triển là thử `CAPTURE_MODE_ZERO_SHUTTER_LAG` (lấy sẵn khung từ bộ đệm vòng, phụ thuộc phần cứng `isZslSupported()` và không dùng được khi bật flash). Nhóm chưa thử ZSL nên không khẳng định mức giảm.
+- Cách giảm tiếp là `CAPTURE_MODE_ZERO_SHUTTER_LAG` (lấy khung từ bộ đệm vòng, cần phần cứng hỗ trợ, không dùng khi bật flash). Đợt 2 nhóm **không bật** (câu 45) và chưa đo nên không khẳng định mức giảm.
 
 **43. Vì sao bấm 5 lần cách nhau 300 ms thì chế độ MỚI chỉ lưu 3/5 tấm chứ không phải 5/5 tấm?**
 - Vì mỗi lần chụp vẫn cần trung vị **455 ms** để tới `onCaptureStarted` và mở khóa nút chụp. Khi `adb` gửi 5 lần chạm cách nhau đều 300 ms, những lần chạm rơi vào lúc nút vẫn đang khóa trong cửa sổ ~455 ms bị bỏ qua nên lưu đều **3/5 tấm** ở cả 5/5 lượt.
@@ -276,3 +296,95 @@ Có xét, theo bảng đối chiếu 6 kỹ thuật của Nhóm 2:
 **44. Phép đo trải nghiệm chụp hóa đơn có những hạn chế gì?**
 - Thao tác bấm thực hiện qua `adb` (nhịp cố định 300 ms), máy đặt úp xuống bàn nên **ảnh tối** (có thể kéo dài AF/AE), mới đo trên **một máy** (RMX3370) với **cỡ mẫu nhỏ** (`n = 10` CŨ, `n = 15` MỚI; kịch bản vị trí đến muộn `n = 2`).
 - **Không đo được frame/jank** trong lúc chụp vì Macrobenchmark không chạy được trên ROM ColorOS (`OplusHansManager` đóng băng tiến trình instrumentation).
+
+## H. Đợt tối ưu 2: sáu case chụp, bấm Lưu, khởi động (câu 45–64)
+
+**45. Vì sao không bật Zero Shutter Lag?**
+- Đổi capture mode làm CameraX **bind lại** camera, đi ngược case 6 (bind một lần).
+- API ZSL trên bản CameraX đang dùng còn thử nghiệm, phụ thuộc phần cứng và không dùng với flash. Nhóm chưa đo, ghi ở hướng phát triển.
+
+**46. `ResolutionSelector` chọn kích thước nào? Ảnh có kém đi không?**
+- Chọn kích thước 4:3 **nhỏ nhất có cạnh dài ≥ 2560 px**, đúng bằng cạnh dài ảnh lưu; camera không đạt thì lấy kích thước lớn nhất. Ảnh lưu vẫn 2560 px, chỉ bỏ phần điểm ảnh chụp ra rồi thu nhỏ đi.
+- Tắt use case `IMAGE_ANALYSIS` không dùng; `ImageDecoder.setTargetSize` cho mọi định dạng (API 28+).
+- Số: độ phân giải {{SO:capture.staged: độ phân giải:CŨ}} → {{SO:capture.staged: độ phân giải:MỚI}}; tệp tạm {{SO:capture.staged: kích thước tệp tạm:CŨ}} → {{SO:capture.staged: kích thước tệp tạm:MỚI}} KB.
+
+**47. Vì sao camera bị bind hai lần? Sửa thế nào?**
+- `DisposableEffect` chạy lại (dispose rồi tạo mới) khi **key** đổi. Key cũ là `state.permission`; khung hình thứ hai đổi `UNKNOWN → GRANTED` nên `unbind()` rồi bind lại, dù quyền thật không đổi.
+- Key mới là Boolean `hasCameraPermission`, giá trị đúng ngay từ khung đầu. Đo tới `PreviewView.StreamState.STREAMING`: {{SO:mở camera→khung ngắm:CŨ}} → {{SO:mở camera→khung ngắm:MỚI}} ms; số lần bind {{SO:mở camera: số lần bind:CŨ}} → {{SO:mở camera: số lần bind:MỚI}}.
+
+**48. `chụp 10 ảnh: tổng` khác `xử lý xong` thế nào, sao cần cả hai?**
+- `tổng`: lúc người dùng bấm xong tấm thứ 10. `xử lý xong`: lúc không còn ảnh chờ chuẩn hóa.
+- Chỉ có `tổng` thì MỚI được lợi không công bằng vì còn ảnh xử lý ở nền; `xử lý xong` cùng mốc cho hai chế độ (review chéo chỉ ra).
+- Số: tổng {{SO:chụp 10 ảnh: tổng:CŨ}} → {{SO:chụp 10 ảnh: tổng:MỚI}} ms; xử lý xong {{SO:chụp 10 ảnh: xử lý xong:CŨ}} → {{SO:chụp 10 ảnh: xử lý xong:MỚI}} ms.
+
+**49. "CŨ" của "Vị trí khi chụp" là bản nào?**
+- Là hành vi **trước cả đợt tối ưu chụp ảnh lần 1**: không fix theo phiên, không gắn bù, nhớ lỗi 30 s, chờ mọi nguồn 12 s.
+- Không phải bản đợt 1, nên không lấy cột MỚI của Bảng 4.8 làm CŨ mới. Khi đo vị trí, cờ chụp ảnh ghim ở MỚI và ngược lại.
+
+**50. `raceForFix` làm gì? Vì sao 50 m và 1,5 s?**
+- Nghe fused, GPS, network cùng lúc. Fix đầu tiên sai số ≤ 50 m: trả ngay. Kém hơn: mở cửa sổ 1,5 s chờ fix tốt hơn. Hết 10 s trả fix tốt nhất đang có.
+- Trả xong thì hủy các coroutine con; `invokeOnCancellation` gỡ listener nên GPS được tắt.
+- 50 m đủ nhận ra cửa hàng; 1,5 s là đánh đổi giữa chờ và chính xác. Hai ngưỡng do nhóm chọn, chưa khảo sát tối ưu.
+- Cũ dùng `awaitAll`: nguồn chậm nhất quyết định thời gian. Số: {{SO:vị trí trong nhà: lấy fix:CŨ}} → {{SO:vị trí trong nhà: lấy fix:MỚI}} ms.
+
+**51. "Fix mới hơn" được chọn thế nào?**
+- Theo heuristic `isBetterLocation` của Android: mới hơn quá 15 s thì thắng; cũ hơn quá 15 s thì thua; trong khoảng đó xét sai số rồi nguồn. Tuổi tính theo lúc **máy đo**, không theo lúc app nhận.
+- Bản cũ lấy fix chính xác nhất trong 10 phút nên fix GPS rất chuẩn ở quán A thắng fix mới ở quán B.
+
+**52. Người đứng yên có bị kéo sang vị trí mạng kém không?**
+- Chỉ sửa khi **cả hai** đúng: lệch > max(100 m, sai số cũ + sai số mới) **và** sai số mới ≤ max(2 × sai số cũ, 100 m).
+- Ví dụ ảnh gắn GPS ±10 m, fix mạng mới ±400 m cách 300 m: không đạt điều kiện hai nên giữ nguyên. Đây là lỗi review chéo tìm ra và đã sửa.
+- Cả loạt ảnh dùng chung một yêu cầu kiểm chứng (một `Deferred`), không mở mỗi ảnh một cuộc đua.
+
+**53. Dùng mock location để đo có hợp lệ không?**
+- Hợp lệ cho câu hỏi **"app xử lý nguồn vị trí thế nào"**: test provider đi qua đúng `LocationManager`, và cho kịch bản lặp lại y hệt ở CŨ và MỚI (GPS im lặng, đổi chỗ đúng thời điểm).
+- **Không** chứng minh được thời gian bắt sóng hay độ chính xác thật trong nhà. Nhóm ghi rõ ở hạn chế; script trả máy về trạng thái cũ sau khi đo.
+
+**54. Sao cấp "vị trí gần đúng" mà bản cũ không gắn được ảnh nào?**
+- Gọi `GPS_PROVIDER` khi thiếu `ACCESS_FINE_LOCATION` ném `SecurityException`, hủy luôn fused và network; ngưỡng 500 m cũng loại fix gần đúng (sai số cỡ 2 km).
+- Mới: bỏ GPS khi thiếu FINE, nhận ≤ 3.000 m, **lưu sai số** (`accuracy_meters`) và ghi nhãn "Vị trí ước tính" khi > 500 m để không giả vờ chính xác. Số: {{SO:vị trí gần đúng: ảnh có vị trí:CŨ}} → {{SO:vị trí gần đúng: ảnh có vị trí:MỚI}}.
+
+**55. Bật lại định vị thì app biết bằng cách nào? Có hao pin không?**
+- `BroadcastReceiver` nghe `PROVIDERS_CHANGED_ACTION` / `MODE_CHANGED_ACTION`, đăng ký trong `callbackFlow`, gỡ ở `awaitClose`; chỉ sống khi còn ảnh chờ và trong `viewModelScope`.
+- Thử nhanh 8 lần cách 3 s; sau đó 30 s/lần, tối đa 10 phút khi còn ở màn chụp. Giới hạn này chặn hao pin; nhóm **chưa đo năng lượng**.
+- Số (bật sau 8 s): {{SO:bật lại định vị sau 8 s: ảnh có vị trí:CŨ}} → {{SO:bật lại định vị sau 8 s: ảnh có vị trí:MỚI}}.
+
+**56. Vì sao phải đặt widget mới thấy bấm Lưu nhanh hơn?**
+- Việc bị chặn là `updateAll` của 4 widget Glance. Không đặt widget nào thì gần như không có gì để vẽ lại nên CŨ cũng nhanh. Đây là điều kiện của kịch bản, phải nói ra.
+- S10 trước đây đo ở Repository nên không thấy phần này. Số: {{SO:bấm Lưu→chi tiết:CŨ}} → {{SO:bấm Lưu→chi tiết:MỚI}} ms với {{SO:bấm Lưu: số widget:MỚI}} widget.
+
+**57. Chạy nền thì widget có mất lần cập nhật cuối không?**
+- Debounce 300 ms: yêu cầu mới trong lúc chờ thì hủy job cũ, lập job mới. Yêu cầu đến khi đang vẽ thì đánh dấu `dirty`, vẽ xong chạy lại.
+- Chạy trên scope cấp ứng dụng nên rời màn vẫn chạy (`viewModelScope` sẽ bị hủy). `SupervisorJob` + `CoroutineExceptionHandler` để một lỗi không kéo đổ việc khác và vẫn được ghi log.
+- Giới hạn: tiến trình bị giết đúng lúc chờ thì lần đó mất, widget cập nhật ở lần ghi sau hoặc chu kỳ của widget.
+
+**58. `promote()` bỏ băm SHA-256 lần hai, chỉ so kích thước, có an toàn không?**
+- Tệp nằm trong thư mục riêng của app, được ghi rồi đổi tên; so kích thước bắt được tệp bị cắt cụt.
+- **Không** bắt được tệp hỏng mà giữ nguyên kích thước. Đây là đánh đổi có ý thức (rủi ro thấp), ghi ở hạn chế; muốn chặt hơn thì băm lại cho bản nháp khôi phục sau khi tiến trình chết.
+
+**59. `PRAGMA application_id` có an toàn không?**
+- Là số 32 bit trong header tệp SQLite, dành cho ứng dụng tự dùng; Room quản phiên bản bằng `user_version` nên không đụng nhau.
+- Không tin mỗi con dấu: còn kiểm tra đủ trigger, tài khoản mặc định, 45 danh mục. Thiếu thì chạy lại trong **một transaction**, đóng dấu cùng transaction nên không có trạng thái nửa vời.
+- Con dấu gồm phiên bản khởi tạo và phiên bản DB, nên migration làm chạy lại; nhập backup thì xóa dấu trong cùng transaction. Đổi dữ liệu mặc định phải nhớ tăng phiên bản khởi tạo.
+
+**60. Vì sao lần trước khởi tạo trì hoãn không giảm TTFD, lần này khác gì?**
+- Lần trước chỉ hoãn sao lưu; khi không có lần nhập dở thì việc đó gần như rỗng (A2a → A2: 448 → 452 ms).
+- Lần này nhắm hai việc chạy ở mọi lần mở: 60 lệnh SQL trong `onOpen` và WorkManager trên luồng chính.
+- Mức giảm đọc theo số đo: `db.onOpen` {{SO:khởi động: db.onOpen:CŨ}} → {{SO:khởi động: db.onOpen:MỚI}} ms; TTFD {{SO:khởi động lạnh: TTFD:CŨ}} → {{SO:khởi động lạnh: TTFD:MỚI}} ms. Nếu TTFD chênh trong nhiễu thì nói thẳng.
+
+**61. WorkManager khởi tạo theo yêu cầu nghĩa là gì? Số CŨ có công bằng không?**
+- Gỡ `WorkManagerInitializer`, `MainApplication` cài `Configuration.Provider`; WorkManager dựng ở lần `getInstance()` đầu tiên. MỚI gọi trên `Dispatchers.IO` sau khung hình đầu (`onActivityResumed` + `Choreographer.postFrameCallback`, dự phòng 2 s).
+- Việc gỡ initializer áp dụng **cả hai** chế độ. Ở CŨ, khởi tạo diễn ra trên main trong `onCreate`, nên số CŨ gồm khởi tạo + enqueue; tổng chặn main tương đương bản trước.
+- Số: {{SO:khởi động: lên lịch WorkManager:CŨ}} → {{SO:khởi động: lên lịch WorkManager:MỚI}} ms (MỚI chạy ở luồng nền).
+
+**62. Tiến trình bị giết trước khung hình đầu thì tác vụ đồng bộ có mất không?**
+- Lên lịch chạy lại ở mỗi lần mở app, nên lần sau đăng ký tiếp; tác vụ đã đăng ký được WorkManager lưu bền. Đường dự phòng 2 s xử lý trường hợp không có Activity.
+
+**63. Những sửa nào không có công tắc, sao không tính vào số cải thiện?**
+- Khóa đổi camera/flash khi còn ảnh đang chụp (trước mất ảnh); `OutOfMemoryError` trả lỗi "Ảnh không hợp lệ hoặc quá lớn" thay vì crash; không rò số đo khi chuẩn hóa lỗi.
+- Đó là sửa hành vi sai, áp dụng cho cả hai chế độ, không có trước/sau để so tốc độ.
+
+**64. Phép đo đợt 2 hạn chế gì?**
+- Một máy (RMX3370), `adb` bấm thay người, cỡ mẫu nhỏ; case 2–4 dùng vị trí giả; widget đặt tay; không đo năng lượng và khung hình.
+- Một APK nên "CŨ" vẫn có R8; vài thay đổi tác động cả hai chế độ (câu 35, 61, 63).
+
