@@ -7,7 +7,7 @@ enum class ReceiptDocumentKind { RECEIPT, TRANSFER, OTHER }
 
 enum class ReceiptAmountSource { PRINTED, COMPUTED, TRANSFER }
 
-/** What the BillLocket AI service read from one photo (docs/19, docs/20 §2). Every field is a suggestion. */
+/** What the BillLocket AI service read from one photo (docs/06-ky-thuat/19, docs/06-ky-thuat/20 §2). Every field is a suggestion. */
 data class ReceiptSuggestion(
     val documentKind: ReceiptDocumentKind,
     val amount: Long?,

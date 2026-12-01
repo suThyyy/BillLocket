@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Before/after switch for docs/21-PERFORMANCE-MEASUREMENT-PLAN.md.
+ * Before/after switch for docs/04-do-luong/21-PERFORMANCE-MEASUREMENT-PLAN.md.
  *
  * Release builds always run the optimized paths: nothing in `main` writes `false`, and the only UI that
  * can (PerfControlActivity) exists in the debug/benchmark source sets. Keeping the legacy path lets the
@@ -17,6 +17,11 @@ object PerfFlags {
     private const val KEY_OPTIMIZED_QUERIES = "optimized_queries"
     private const val KEY_FTS_SEARCH = "fts_search"
     private const val KEY_SQL_AGGREGATION = "sql_aggregation"
+    private const val KEY_PAGING_SEARCH = "paging_search"
+    private const val KEY_DEFERRED_STARTUP = "deferred_startup"
+    private const val KEY_CAPTURE_OPTIMIZED = "capture_optimized"
+    private const val KEY_LOCATION_OPTIMIZED = "location_optimized"
+    private const val KEY_SAVE_OPTIMIZED = "save_optimized"
 
     /** O1: `page()` filters/sorts/limits in SQL instead of loading every transaction into memory. */
     @Volatile
@@ -32,17 +37,120 @@ object PerfFlags {
         private set
 
     /**
-     * O4: calendar totals/thumbnails aggregated in SQL with `distinctUntilChanged`, and widget queries
-     * that stop at LIMIT. Read when a flow is collected, so re-open the screen after toggling.
+     * O3/O4: SQL aggregation for calendar, LIMIT-based widget photo/candidate queries,
+     * located-only map queries with cached category names, and `distinctUntilChanged` across
+     * calendar/widget/map/insights flows. Read when a flow is collected, so re-open the screen
+     * after toggling.
      */
     @Volatile
     var sqlAggregation: Boolean = true
         private set
 
+    /**
+     * Nhóm 1 (N2): Search loads results with Paging 3 over a keyset PagingSource (no row cap). Off = the
+     * old single `page()` call capped at `PageRequest.MAX_LIMIT` (200) rows. Read when the Search screen
+     * is opened, so re-open it after toggling.
+     */
+    @Volatile
+    var pagingSearch: Boolean = true
+        private set
+
+    /**
+     * Nhóm 4: `MainApplication.onCreate` only builds `AndroidPortableBackup` (and its DB/media graph)
+     * when an interrupted import needs recovery. Off = build it eagerly on every start, as before.
+     * Read once in `Application.onCreate`, so force-stop the app after toggling.
+     */
+    @Volatile
+    var deferredStartup: Boolean = true
+        private set
+
+    val deferredStartupLabel: String get() = if (deferredStartup) "MỚI" else "CŨ"
+
+    internal fun overrideDeferredStartup(enabled: Boolean) {
+        deferredStartup = enabled
+    }
+
+    /**
+     * Chụp hóa đơn: không khóa nút chụp khi chuẩn hóa (xử lý nền), giải mã gần kích thước đích,
+     * gắn vị trí theo phiên chụp và bổ sung cho ảnh chụp trước khi có vị trí.
+     */
+    @Volatile
+    var captureOptimized: Boolean = true
+        private set
+
+    val captureLabel: String get() = if (captureOptimized) "MỚI" else "CŨ"
+
+    internal fun overrideCaptureOptimized(enabled: Boolean) {
+        captureOptimized = enabled
+    }
+
+    fun setCaptureOptimized(context: Context, enabled: Boolean) {
+        captureOptimized = enabled
+        prefs(context).edit().putBoolean(KEY_CAPTURE_OPTIMIZED, enabled).apply()
+    }
+
+    /** Vị trí khi chụp: đua nguồn vị trí, ưu tiên fix mới, gắn bù khi bật lại định vị, hỗ trợ vị trí gần đúng. */
+    @Volatile
+    var locationOptimized: Boolean = true
+        private set
+
+    val locationLabel: String get() = if (locationOptimized) "MỚI" else "CŨ"
+
+    internal fun overrideLocationOptimized(enabled: Boolean) {
+        locationOptimized = enabled
+    }
+
+    fun setLocationOptimized(context: Context, enabled: Boolean) {
+        locationOptimized = enabled
+        prefs(context).edit().putBoolean(KEY_LOCATION_OPTIMIZED, enabled).apply()
+    }
+
+    /** Bấm Lưu giao dịch: làm mới widget và kiểm tra ngân sách chạy nền, không chặn chuyển màn. */
+    @Volatile
+    var saveOptimized: Boolean = true
+        private set
+
+    val saveLabel: String get() = if (saveOptimized) "MỚI" else "CŨ"
+
+    internal fun overrideSaveOptimized(enabled: Boolean) {
+        saveOptimized = enabled
+    }
+
+    fun setSaveOptimized(context: Context, enabled: Boolean) {
+        saveOptimized = enabled
+        prefs(context).edit().putBoolean(KEY_SAVE_OPTIMIZED, enabled).apply()
+    }
+
+    fun setAll(context: Context, enabled: Boolean) {
+        setOptimizedQueries(context, enabled)
+        setFtsSearch(context, enabled)
+        setSqlAggregation(context, enabled)
+        setPagingSearch(context, enabled)
+        setCaptureOptimized(context, enabled)
+        setLocationOptimized(context, enabled)
+        setSaveOptimized(context, enabled)
+        setDeferredStartup(context, enabled)
+    }
+
     fun load(context: Context) {
-        optimizedQueries = prefs(context).getBoolean(KEY_OPTIMIZED_QUERIES, true)
-        ftsSearch = prefs(context).getBoolean(KEY_FTS_SEARCH, true)
-        sqlAggregation = prefs(context).getBoolean(KEY_SQL_AGGREGATION, true)
+        captureOptimized = prefs(context).getBoolean(KEY_CAPTURE_OPTIMIZED, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
+        locationOptimized = prefs(context).getBoolean(KEY_LOCATION_OPTIMIZED, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
+        saveOptimized = prefs(context).getBoolean(KEY_SAVE_OPTIMIZED, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
+        optimizedQueries = prefs(context).getBoolean(KEY_OPTIMIZED_QUERIES, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
+        ftsSearch = prefs(context).getBoolean(KEY_FTS_SEARCH, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
+        sqlAggregation = prefs(context).getBoolean(KEY_SQL_AGGREGATION, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
+        pagingSearch = prefs(context).getBoolean(KEY_PAGING_SEARCH, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
+        deferredStartup = prefs(context).getBoolean(KEY_DEFERRED_STARTUP, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
+    }
+
+    fun setPagingSearch(context: Context, enabled: Boolean) {
+        pagingSearch = enabled
+        prefs(context).edit().putBoolean(KEY_PAGING_SEARCH, enabled).apply()
+    }
+
+    fun setDeferredStartup(context: Context, enabled: Boolean) {
+        deferredStartup = enabled
+        prefs(context).edit().putBoolean(KEY_DEFERRED_STARTUP, enabled).commit()
     }
 
     fun setSqlAggregation(context: Context, enabled: Boolean) {
@@ -85,6 +193,7 @@ object PerfStats {
     fun record(operation: String, mode: String, millis: Long, rows: Int) {
         val sample = Sample(operation, mode, millis, rows)
         _recent.update { (listOf(sample) + it).take(MAX) }
+        runCatching { android.util.Log.i("PerfStats", "$operation mode=$mode ms=$millis rows=$rows") }
         listener?.invoke(sample)
     }
 

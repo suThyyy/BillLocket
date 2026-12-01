@@ -24,10 +24,12 @@ import com.billlocket.app.data.local.model.MapImageMarker
 import com.billlocket.app.data.local.model.PeriodTotals
 import com.billlocket.app.data.local.model.CalendarDayTotalsRow
 import com.billlocket.app.data.local.model.CalendarThumbnailRow
+import com.billlocket.app.data.local.model.MapPhotoRow
 import com.billlocket.app.data.local.model.TransactionPageRow
 import com.billlocket.app.data.local.model.TransactionSummary
 import com.billlocket.app.data.local.model.TransactionWithImages
 import com.billlocket.app.data.local.model.WidgetCandidate
+import com.billlocket.app.data.local.model.WidgetPhotoRow
 import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
@@ -344,11 +346,11 @@ interface TransactionDao {
     )
     suspend fun search(query: String, limit: Int): List<TransactionSummary>
 
-    /** O1 (docs/21): filtered, ordered, LIMITed page built by TransactionPageQuery. */
+    /** O1 (docs/04-do-luong/21): filtered, ordered, LIMITed page built by TransactionPageQuery. */
     @RawQuery
     suspend fun pageRows(query: SupportSQLiteQuery): List<TransactionPageRow>
 
-    /** O4 (docs/21): calendar totals per day, summed by SQLite instead of in Kotlin. */
+    /** O4 (docs/04-do-luong/21): calendar totals per day, summed by SQLite instead of in Kotlin. */
     @Query(
         """
         SELECT t.local_date_epoch_day,
@@ -407,6 +409,104 @@ interface TransactionDao {
         """
     )
     suspend fun latestActiveAtOrBefore(nowEpochMillis: Long): TransactionEntity?
+
+    /**
+     * H4: cheap O(log N) invalidation trigger across transactions/images/categories so
+     * `observeWidgetPhoto` can re-evaluate `clock.nowEpochMillis()` on every write without
+     * loading the full table.
+     */
+    @Query(
+        """
+        SELECT COALESCE((SELECT MAX(rowid) FROM transactions), 0)
+          + COALESCE((SELECT MAX(rowid) FROM transaction_images), 0)
+          + COALESCE((SELECT MAX(rowid) FROM categories), 0)
+        """
+    )
+    fun observeWidgetPhotoTrigger(): Flow<Long>
+
+    /**
+     * H4/H5: walks index_transactions_occurred_at_id newest-first from [nowEpochMillis],
+     * seeks transaction_images by (transaction_id, position) and stops at [limit].
+     */
+    @Query(
+        """
+        SELECT t.id AS transaction_id, i.id AS image_id, i.content_uri, t.occurred_at,
+          t.amount_minor, t.currency_code, t.category_id, c.name AS category_name
+        FROM transactions t
+        CROSS JOIN transaction_images i ON i.transaction_id = t.id
+        CROSS JOIN categories c ON c.id = t.category_id
+        WHERE +t.deleted_at IS NULL AND t.occurred_at <= :nowEpochMillis
+        ORDER BY t.occurred_at DESC, t.id DESC, i.position ASC
+        LIMIT :limit
+        """
+    )
+    suspend fun widgetPhotoCandidatesAtOrBefore(nowEpochMillis: Long, limit: Int): List<WidgetPhotoRow>
+
+    /** H4: O(1) primary-key lookup for a pinned widget transaction photo. */
+    @Query(
+        """
+        SELECT t.id AS transaction_id, i.id AS image_id, i.content_uri, t.occurred_at,
+          t.amount_minor, t.currency_code, t.category_id, c.name AS category_name
+        FROM transactions t
+        CROSS JOIN transaction_images i ON i.transaction_id = t.id
+        CROSS JOIN categories c ON c.id = t.category_id
+        WHERE t.id = :transactionId AND t.deleted_at IS NULL AND t.occurred_at <= :nowEpochMillis
+        ORDER BY i.position ASC
+        LIMIT 1
+        """
+    )
+    suspend fun widgetPhotoById(transactionId: String, nowEpochMillis: Long): WidgetPhotoRow?
+
+    /** H7: located images within a date range, skipping unlocated rows and unused columns. */
+    @Query(
+        """
+        SELECT i.id AS image_id, t.id AS transaction_id, i.content_uri,
+          i.latitude, i.longitude, i.accuracy_meters, i.place_name,
+          i.location_source, i.location_confirmed_at,
+          t.amount_minor, t.currency_code, t.category_id,
+          t.occurred_at, t.local_date_epoch_day, t.zone_id, t.note
+        FROM transactions t
+        JOIN transaction_images i ON i.transaction_id = t.id
+        WHERE t.deleted_at IS NULL
+          AND t.local_date_epoch_day BETWEEN :fromDay AND :toDay
+          AND i.latitude IS NOT NULL
+          AND (:type IS NULL OR t.type = :type)
+          AND (:accountId IS NULL OR t.account_id = :accountId)
+          AND (:categoryId IS NULL OR t.category_id = :categoryId)
+        ORDER BY t.occurred_at DESC, t.id DESC, i.position ASC, i.id ASC
+        """
+    )
+    fun observeMapPhotosInRange(
+        fromDay: Long,
+        toDay: Long,
+        type: String? = null,
+        accountId: String? = null,
+        categoryId: String? = null,
+    ): Flow<List<MapPhotoRow>>
+
+    /** H7: unbounded located-image query, avoiding the legacy ±1M-year date range hack. */
+    @Query(
+        """
+        SELECT i.id AS image_id, t.id AS transaction_id, i.content_uri,
+          i.latitude, i.longitude, i.accuracy_meters, i.place_name,
+          i.location_source, i.location_confirmed_at,
+          t.amount_minor, t.currency_code, t.category_id,
+          t.occurred_at, t.local_date_epoch_day, t.zone_id, t.note
+        FROM transaction_images i
+        JOIN transactions t ON t.id = i.transaction_id
+        WHERE i.latitude IS NOT NULL
+          AND t.deleted_at IS NULL
+          AND (:type IS NULL OR t.type = :type)
+          AND (:accountId IS NULL OR t.account_id = :accountId)
+          AND (:categoryId IS NULL OR t.category_id = :categoryId)
+        ORDER BY t.occurred_at DESC, t.id DESC, i.position ASC, i.id ASC
+        """
+    )
+    fun observeMapPhotosAll(
+        type: String? = null,
+        accountId: String? = null,
+        categoryId: String? = null,
+    ): Flow<List<MapPhotoRow>>
 }
 
 @Dao
@@ -483,6 +583,9 @@ interface BudgetDao {
 
     @Query("SELECT * FROM budgets WHERE month_start_epoch_day = :monthStart ORDER BY scope_key, id")
     fun observeMonth(monthStart: Long): Flow<List<BudgetEntity>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM budgets WHERE month_start_epoch_day = :monthStart)")
+    suspend fun hasBudgetsInMonth(monthStart: Long): Boolean
 }
 
 @Dao
@@ -576,7 +679,7 @@ interface ProjectionDao {
     suspend fun widgetCandidates(limit: Int): List<WidgetCandidate>
 
     /**
-     * O4 (docs/21): same rows as [widgetCandidates]. CROSS JOIN fixes the join order so SQLite walks
+     * O4 (docs/04-do-luong/21): same rows as [widgetCandidates]. CROSS JOIN fixes the join order so SQLite walks
      * index_transactions_occurred_at_id newest-first and stops after [limit] images, instead of
      * joining and sorting every image in a TEMP B-TREE.
      */

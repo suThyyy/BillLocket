@@ -86,6 +86,8 @@
     <string name="capture_open_settings">Open Settings</string>
     <string name="capture_cancel">Cancel</string>
     <string name="capture_location_on">Location on</string>
+    <string name="capture_location_off">Location off</string>
+    <string name="capture_processing_photo">Processing photo</string>
     <string name="capture_discard_title">Discard draft?</string>
     <string name="capture_discard_message">Unsaved photos will be deleted.</string>
     <string name="capture_discard_confirm">Discard</string>
@@ -97,6 +99,9 @@
     <string name="capture_location_resolving">Getting location</string>
     <string name="capture_location_attached">Location added</string>
     <string name="capture_location_unavailable">No location · Add later</string>
+    <string name="capture_location_estimated">Approximate location (±%1$s)</string>
+    <string name="capture_location_updated">Location updated</string>
+    <string name="capture_location_retry">No location · Tap to retry</string>
     <string name="capture_location_permission_denied">Location permission is off. Your photo is still saved.</string>
     <string name="capture_flash_desc">Flash</string>
     <string name="capture_flash_toggle_desc">Toggle flash</string>

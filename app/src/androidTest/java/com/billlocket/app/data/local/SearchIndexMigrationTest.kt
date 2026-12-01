@@ -8,7 +8,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** O3 (docs/21): migration 1 -> 2 re-indexes existing notes so diacritic-free search finds them. */
+/** O3 (docs/04-do-luong/21): migration 1 -> 2 re-indexes existing notes so diacritic-free search finds them. */
 @RunWith(AndroidJUnit4::class)
 class SearchIndexMigrationTest {
     @get:Rule

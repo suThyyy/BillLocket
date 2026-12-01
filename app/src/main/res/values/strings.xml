@@ -86,6 +86,8 @@
     <string name="capture_open_settings">Mở cài đặt</string>
     <string name="capture_cancel">Hủy</string>
     <string name="capture_location_on">Vị trí bật</string>
+    <string name="capture_location_off">Vị trí tắt</string>
+    <string name="capture_processing_photo">Đang xử lý ảnh</string>
     <string name="capture_discard_title">Bỏ bản nháp?</string>
     <string name="capture_discard_message">Các ảnh chưa lưu sẽ bị xóa.</string>
     <string name="capture_discard_confirm">Bỏ</string>
@@ -97,6 +99,9 @@
     <string name="capture_location_resolving">Đang lấy vị trí</string>
     <string name="capture_location_attached">Đã thêm vị trí</string>
     <string name="capture_location_unavailable">Chưa có vị trí · Có thể thêm sau</string>
+    <string name="capture_location_estimated">Vị trí ước tính (±%1$s)</string>
+    <string name="capture_location_updated">Đã cập nhật vị trí</string>
+    <string name="capture_location_retry">Chưa có vị trí · Chạm để thử lại</string>
     <string name="capture_location_permission_denied">Không có quyền vị trí. Ảnh vẫn được lưu.</string>
     <string name="capture_flash_desc">Đèn flash</string>
     <string name="capture_flash_toggle_desc">Bật hoặc tắt đèn flash</string>

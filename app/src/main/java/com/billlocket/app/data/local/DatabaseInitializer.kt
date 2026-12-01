@@ -2,8 +2,9 @@ package com.billlocket.app.data.local
 
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
-
 import com.billlocket.app.domain.model.BuiltInCategoryIds
+import com.billlocket.app.perf.PerfFlags
+import com.billlocket.app.perf.PerfStats
 
 object DatabaseInitializer {
     const val INITIAL_ACCOUNT_ID = "00000000-0000-4000-8000-000000000001"
@@ -14,65 +15,143 @@ object DatabaseInitializer {
     const val SALARY_CATEGORY_ID = "20000000-0000-4000-8000-000000000001"
     const val BONUS_CATEGORY_ID = "20000000-0000-4000-8000-000000000002"
 
+    internal const val EXPECTED_GUARD_COUNT = 14
+    internal const val DEFAULT_CATEGORY_COUNT = 45
+    private const val INIT_REVISION = 1
+
+    internal fun expectedApplicationId(dbVersion: Int): Int =
+        (0x424C shl 16) or ((INIT_REVISION and 0xFF) shl 8) or (dbVersion and 0xFF)
+
+    /** Clears the initialization stamp so the next open re-verifies guards and default seeds. */
+    fun invalidateInitMarker(db: SupportSQLiteDatabase) {
+        if (!db.isReadOnly) {
+            db.execSQL("PRAGMA application_id = 0")
+        }
+    }
+
     val callback =
         object : RoomDatabase.Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
-                installGuards(db)
-                seedDefaults(db)
+                if (!PerfFlags.deferredStartup) {
+                    installGuards(db)
+                    seedDefaults(db)
+                    return
+                }
+                runInSingleTransaction(db) {
+                    installGuards(db)
+                    seedDefaults(db)
+                    stampInitMarker(db, resolvedVersion(db))
+                }
             }
 
             override fun onOpen(db: SupportSQLiteDatabase) {
+                val started = System.nanoTime()
+                val deferred = PerfFlags.deferredStartup
                 db.setForeignKeyConstraintsEnabled(true)
-                installGuards(db)
-                seedDefaults(db)
+                val statements = if (!deferred) {
+                    installGuards(db) + seedDefaults(db)
+                } else if (isInitialized(db) || db.isReadOnly) {
+                    0
+                } else {
+                    runInSingleTransaction(db) {
+                        val executed = installGuards(db) + seedDefaults(db)
+                        stampInitMarker(db, resolvedVersion(db))
+                        executed
+                    }
+                }
+                val elapsedMs = (System.nanoTime() - started) / 1_000_000
+                PerfStats.record("khởi động: db.onOpen", if (deferred) "MỚI" else "CŨ", elapsedMs, statements)
             }
         }
 
-    private fun installGuards(db: SupportSQLiteDatabase) {
-        guard(
+    private fun resolvedVersion(db: SupportSQLiteDatabase): Int =
+        db.version.takeIf { it > 0 } ?: BillLocketDatabase.SCHEMA_VERSION
+
+    private fun stampInitMarker(db: SupportSQLiteDatabase, dbVersion: Int) {
+        db.execSQL("PRAGMA application_id = ${expectedApplicationId(dbVersion)}")
+    }
+
+    private fun isInitialized(db: SupportSQLiteDatabase): Boolean {
+        val expected = expectedApplicationId(resolvedVersion(db))
+        val currentAppId = db.query("PRAGMA application_id").use { cursor ->
+            if (cursor.moveToFirst()) cursor.getInt(0) else 0
+        }
+        if (currentAppId != expected) return false
+        return db.query(
+            """
+            SELECT
+              (SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name LIKE '%_guard'),
+              (SELECT COUNT(*) FROM accounts WHERE id = ?),
+              (SELECT COUNT(*) FROM categories WHERE is_default = 1)
+            """.trimIndent(),
+            arrayOf(INITIAL_ACCOUNT_ID),
+        ).use { cursor ->
+            cursor.moveToFirst() &&
+                cursor.getInt(0) >= EXPECTED_GUARD_COUNT &&
+                cursor.getInt(1) >= 1 &&
+                cursor.getInt(2) >= DEFAULT_CATEGORY_COUNT
+        }
+    }
+
+    private inline fun <T> runInSingleTransaction(db: SupportSQLiteDatabase, block: () -> T): T {
+        db.beginTransaction()
+        try {
+            val result = block()
+            db.setTransactionSuccessful()
+            return result
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun installGuards(db: SupportSQLiteDatabase): Int {
+        var count = 0
+        count += guard(
             db,
             table = "accounts",
             condition =
                 "trim(NEW.name) = '' OR trim(NEW.normalized_name) = '' OR NEW.type NOT IN ('CASH','BANK','EWALLET') OR NEW.sort_order < 0 OR length(NEW.currency_code) <> 3",
         )
-        guard(
+        count += guard(
             db,
             table = "categories",
             condition =
                 "trim(NEW.name) = '' OR trim(NEW.normalized_name) = '' OR NEW.transaction_type NOT IN ('INCOME','EXPENSE') OR NEW.sort_order < 0",
         )
-        guard(
+        count += guard(
             db,
             table = "transactions",
             condition =
                 "NEW.amount_minor <= 0 OR NEW.type NOT IN ('INCOME','EXPENSE') OR length(NEW.currency_code) <> 3 OR trim(NEW.zone_id) = '' OR EXISTS (SELECT 1 FROM categories c WHERE c.id = NEW.category_id AND c.transaction_type <> NEW.type)",
         )
-        guard(
+        count += guard(
             db,
             table = "transaction_images",
             condition =
                 "NEW.position < 0 OR NEW.width_px <= 0 OR NEW.height_px <= 0 OR NEW.size_bytes < 0 OR trim(NEW.content_uri) = '' OR trim(NEW.mime_type) = '' OR (NEW.latitude IS NULL) <> (NEW.longitude IS NULL) OR NEW.latitude < -90 OR NEW.latitude > 90 OR NEW.longitude < -180 OR NEW.longitude > 180 OR (NEW.accuracy_meters IS NOT NULL AND NEW.accuracy_meters <= 0) OR (NEW.latitude IS NOT NULL AND (NEW.location_source NOT IN ('CURRENT','EXIF','MANUAL') OR NEW.location_confirmed_at IS NULL)) OR (NEW.latitude IS NULL AND (NEW.accuracy_meters IS NOT NULL OR NEW.place_name IS NOT NULL OR NEW.location_source IS NOT NULL OR NEW.location_confirmed_at IS NOT NULL))",
         )
-        guard(
+        count += guard(
             db,
             table = "transfers",
             condition =
                 "NEW.amount_minor <= 0 OR NEW.from_account_id = NEW.to_account_id OR length(NEW.currency_code) <> 3 OR trim(NEW.zone_id) = ''",
         )
-        guard(
+        count += guard(
             db,
             table = "budgets",
             condition =
                 "NEW.limit_minor <= 0 OR NEW.warning_percent < 1 OR NEW.warning_percent > 99 OR length(NEW.currency_code) <> 3 OR (NEW.category_id IS NULL AND NEW.scope_key <> 'OVERALL') OR (NEW.category_id IS NOT NULL AND NEW.scope_key <> NEW.category_id) OR EXISTS (SELECT 1 FROM categories c WHERE c.id = NEW.category_id AND c.transaction_type <> 'EXPENSE')",
         )
-        guard(
+        count += guard(
             db,
             table = "budget_threshold_events",
             condition = "NEW.threshold_percent < 1 OR NEW.threshold_percent > 100",
         )
+        return count
     }
 
-    private fun guard(db: SupportSQLiteDatabase, table: String, condition: String) {
+    private fun guard(db: SupportSQLiteDatabase, table: String, condition: String): Int {
+        var count = 0
         listOf("insert" to "INSERT", "update" to "UPDATE").forEach { (suffix, operation) ->
             db.execSQL(
                 """
@@ -83,10 +162,13 @@ object DatabaseInitializer {
                 END
                 """.trimIndent()
             )
+            count++
         }
+        return count
     }
 
-    private fun seedDefaults(db: SupportSQLiteDatabase) {
+    private fun seedDefaults(db: SupportSQLiteDatabase): Int {
+        var count = 0
         db.execSQL(
             """
             INSERT OR IGNORE INTO accounts
@@ -95,6 +177,7 @@ object DatabaseInitializer {
             """.trimIndent(),
             arrayOf(INITIAL_ACCOUNT_ID),
         )
+        count++
         val categories =
             listOf(
                 // 31 Expense Categories
@@ -155,6 +238,8 @@ object DatabaseInitializer {
                 """.trimIndent(),
                 values,
             )
+            count++
         }
+        return count
     }
 }

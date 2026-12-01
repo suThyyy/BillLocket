@@ -29,7 +29,7 @@ private val LocketBorder = Color(0x33FFD600)
 private val LocketMuted = Color(0xFF9E9E9E)
 private val LocketWarning = Color(0xFFFFB74D)
 
-/** Tells the user which fields a sentence filled, with undo (docs/20 §3.5). */
+/** Tells the user which fields a sentence filled, with undo (docs/06-ky-thuat/20 §3.5). */
 @Composable
 fun QuickEntryCard(
     state: QuickEntryState,

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,7 +63,7 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectUiState()
-    // TTFD for Macrobenchmark (docs/21): Home is "fully drawn" once the calendar month has loaded.
+    // TTFD for Macrobenchmark (docs/04-do-luong/21): Home is "fully drawn" once the calendar month has loaded.
     ReportDrawnWhen { !state.isLoading }
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
@@ -71,7 +72,8 @@ fun HomeScreen(
             HomeEffect.OpenSearch -> onOpenSearch()
         }
     }
-    val summaries = state.days.associateBy(CalendarDaySummary::epochDay)
+    val summaries = remember(state.days) { state.days.associateBy(CalendarDaySummary::epochDay) }
+    val onAction: (HomeAction) -> Unit = remember(viewModel) { viewModel::onAction }
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -82,11 +84,11 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { HomeHeader { viewModel.onAction(HomeAction.Search) } }
-        item { MonthTotalsCard(state, viewModel::onAction) }
-        item { HomeFilters(state, viewModel::onAction) }
-        item { CalendarCard(state, summaries, viewModel::onAction) }
+        item { MonthTotalsCard(state.days, state.amountVisibility, onAction) }
+        item { HomeFilters(state.typeFilter, state.accountFilter, state.accounts, onAction) }
+        item { CalendarCard(state, summaries, onAction) }
         item {
-            val allMonthPhotos = summaries.values.flatMap { it.thumbnailUris }
+            val allMonthPhotos = remember(summaries) { summaries.values.flatMap { it.thumbnailUris } }
             HomeMonthlyRecapBanner(
                 month = state.month,
                 photoCount = allMonthPhotos.size,
@@ -133,9 +135,9 @@ private fun HomeHeader(onSearch: () -> Unit) {
 }
 
 @Composable
-private fun MonthTotalsCard(state: HomeState, onAction: (HomeAction) -> Unit) {
-    val income = state.days.sumOf { it.income.minorUnits }
-    val expense = state.days.sumOf { it.expense.minorUnits }
+private fun MonthTotalsCard(days: List<CalendarDaySummary>, amountVisibility: AmountVisibility, onAction: (HomeAction) -> Unit) {
+    val income = remember(days) { days.sumOf { it.income.minorUnits } }
+    val expense = remember(days) { days.sumOf { it.expense.minorUnits } }
     val locale = activeAppLocale()
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -146,22 +148,22 @@ private fun MonthTotalsCard(state: HomeState, onAction: (HomeAction) -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.home_month_expense_total), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    Text(money(expense, state.amountVisibility, locale), style = MaterialTheme.typography.displaySmall)
+                    Text(money(expense, amountVisibility, locale), style = MaterialTheme.typography.displaySmall)
                     Text(stringResource(R.string.home_total_spent), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Surface(onClick = { onAction(HomeAction.ToggleTotals) }, shape = CircleShape, color = MaterialTheme.colorScheme.background.copy(alpha = 0.65f)) {
                     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                         Icon(
-                            if (state.amountVisibility == AmountVisibility.SHOWN) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                            stringResource(if (state.amountVisibility == AmountVisibility.SHOWN) R.string.home_hide_amount else R.string.home_show_amount),
+                            if (amountVisibility == AmountVisibility.SHOWN) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                            stringResource(if (amountVisibility == AmountVisibility.SHOWN) R.string.home_hide_amount else R.string.home_show_amount),
                         )
                     }
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TotalPill(stringResource(R.string.home_expense), expense, state.amountVisibility, Icons.Filled.ArrowUpward, Color(0xFFFF716D), Modifier.weight(1f))
-                TotalPill(stringResource(R.string.home_income), income, state.amountVisibility, Icons.Filled.ArrowDownward, Color(0xFF66D19E), Modifier.weight(1f))
+                TotalPill(stringResource(R.string.home_expense), expense, amountVisibility, Icons.Filled.ArrowUpward, Color(0xFFFF716D), Modifier.weight(1f))
+                TotalPill(stringResource(R.string.home_income), income, amountVisibility, Icons.Filled.ArrowDownward, Color(0xFF66D19E), Modifier.weight(1f))
             }
         }
     }
@@ -182,13 +184,13 @@ private fun TotalPill(label: String, value: Long, visibility: AmountVisibility, 
 }
 
 @Composable
-private fun HomeFilters(state: HomeState, onAction: (HomeAction) -> Unit) {
+private fun HomeFilters(typeFilter: TransactionType?, accountFilter: AccountId?, accounts: List<Account>, onAction: (HomeAction) -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { BillFilterChip(stringResource(R.string.home_filter_all), state.typeFilter == null) { onAction(HomeAction.TypeFilterChanged(null)) } }
-        item { BillFilterChip(stringResource(R.string.home_expense), state.typeFilter == TransactionType.EXPENSE) { onAction(HomeAction.TypeFilterChanged(TransactionType.EXPENSE)) } }
-        item { BillFilterChip(stringResource(R.string.home_income), state.typeFilter == TransactionType.INCOME) { onAction(HomeAction.TypeFilterChanged(TransactionType.INCOME)) } }
-        items(state.accounts, key = { it.id.value }) { account ->
-            BillFilterChip(account.name, state.accountFilter == account.id) { onAction(HomeAction.AccountFilterChanged(account.id.takeUnless { it == state.accountFilter })) }
+        item { BillFilterChip(stringResource(R.string.home_filter_all), typeFilter == null) { onAction(HomeAction.TypeFilterChanged(null)) } }
+        item { BillFilterChip(stringResource(R.string.home_expense), typeFilter == TransactionType.EXPENSE) { onAction(HomeAction.TypeFilterChanged(TransactionType.EXPENSE)) } }
+        item { BillFilterChip(stringResource(R.string.home_income), typeFilter == TransactionType.INCOME) { onAction(HomeAction.TypeFilterChanged(TransactionType.INCOME)) } }
+        items(accounts, key = { it.id.value }) { account ->
+            BillFilterChip(account.name, accountFilter == account.id) { onAction(HomeAction.AccountFilterChanged(account.id.takeUnless { it == accountFilter })) }
         }
     }
 }
@@ -255,12 +257,13 @@ private fun CalendarCard(state: HomeState, summaries: Map<Long, CalendarDaySumma
                     )
                 }
             }
-            calendarCells(state.month).chunked(7).forEach { week ->
+            val weeks = remember(state.month) { calendarCells(state.month).chunked(7) }
+            weeks.forEach { week ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     week.forEach { date ->
                         CalendarCell(
                             date,
-                            state.selectedEpochDay,
+                            date?.toEpochDay() == state.selectedEpochDay,
                             date?.toEpochDay()?.let(summaries::get),
                             onAction,
                             Modifier.weight(1f),
@@ -273,8 +276,7 @@ private fun CalendarCard(state: HomeState, summaries: Map<Long, CalendarDaySumma
 }
 
 @Composable
-private fun CalendarCell(date: LocalDate?, selectedEpochDay: Long, summary: CalendarDaySummary?, onAction: (HomeAction) -> Unit, modifier: Modifier) {
-    val selected = date?.toEpochDay() == selectedEpochDay
+private fun CalendarCell(date: LocalDate?, selected: Boolean, summary: CalendarDaySummary?, onAction: (HomeAction) -> Unit, modifier: Modifier) {
     val hasPhotos = summary?.thumbnailUris?.isNotEmpty() == true
     val shape = RoundedCornerShape(12.dp)
     Box(

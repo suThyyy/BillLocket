@@ -13,21 +13,41 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.request.crossfade
+import androidx.tracing.Trace
+import androidx.work.Configuration
+import com.billlocket.app.backup.AndroidPortableBackup
+import com.billlocket.app.di.ApplicationScope
+import com.billlocket.app.media.MediaWorkScheduler
+import com.billlocket.app.perf.PerfFlags
+import com.billlocket.app.perf.PerfTrace
+import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
-import com.billlocket.app.media.MediaWorkScheduler
-import com.billlocket.app.backup.AndroidPortableBackup
+import kotlinx.coroutines.CoroutineScope
 import okio.Path.Companion.toPath
 
 @HiltAndroidApp
-class MainApplication : Application() {
+class MainApplication : Application(), Configuration.Provider {
 
-    @Inject lateinit var portableBackup: AndroidPortableBackup
+    @Inject lateinit var portableBackup: Lazy<AndroidPortableBackup>
+    @Inject @ApplicationScope lateinit var appScope: CoroutineScope
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().build()
+
+    override fun onCreate() {
+        Trace.beginSection(PerfTrace.APP_ON_CREATE)
+        try { onCreateTraced() } finally { Trace.endSection() }
+    }
 
     @OptIn(ExperimentalCoilApi::class)
-    override fun onCreate() {
+    private fun onCreateTraced() {
         super.onCreate()
-        com.billlocket.app.perf.PerfFlags.load(this)
+        PerfFlags.load(this)
+
+        // Recovery must finish before any screen reads media/images, so it stays synchronous;
+        // only the common no-recovery start skips constructing the backup graph.
+        if (!PerfFlags.deferredStartup || AndroidPortableBackup.hasInterruptedImport(this)) portableBackup.get()
 
         // Method 1: Using setSafe (recommended)
         SingletonImageLoader.setSafe {
@@ -47,6 +67,10 @@ class MainApplication : Application() {
                 .build()
         }
 
-        MediaWorkScheduler.schedule(this)
+        MediaWorkScheduler.scheduleOnStartup(
+            context = this,
+            deferred = PerfFlags.deferredStartup,
+            appScope = appScope,
+        )
     }
 }

@@ -22,6 +22,18 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CaptureViewModelImmediateDispatcherTest {
+    @org.junit.Before
+    fun legacyCaptureMode() {
+        com.billlocket.app.perf.PerfFlags.overrideCaptureOptimized(false)
+        com.billlocket.app.perf.PerfFlags.overrideLocationOptimized(false)
+    }
+
+    @org.junit.After
+    fun restoreCaptureMode() {
+        com.billlocket.app.perf.PerfFlags.overrideCaptureOptimized(true)
+        com.billlocket.app.perf.PerfFlags.overrideLocationOptimized(true)
+    }
+
     private val testDispatcher = UnconfinedTestDispatcher()
 
     @Before

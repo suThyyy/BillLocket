@@ -1,0 +1,164 @@
+﻿
+## round 1
+--------- beginning of main
+12-01 13:59:28.261 25775 26345 I PerfCapture: capture.staged mode=CŨ bytes=2383729 kb=2327 src=3456x3456 out=2560x2560 outKb=736
+12-01 13:59:28.263 25775 25775 I PerfCapture: capture.normalize ms=439 nativePeakDeltaMb=96
+12-01 13:59:28.263 25775 25775 I PerfStats: capture.normalize mode=native +96 MB ms=439 rows=96
+12-01 13:59:28.294 25775 25775 I PerfStats: vị trí: đã gắn mode=MỚI ms=954 rows=1
+12-01 13:59:28.294 25775 25775 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1393 rows=1
+12-01 13:59:28.294 25775 25775 I PerfStats: bấm bị bỏ qua mode=CŨ ms=9225 rows=24
+12-01 13:59:28.463 25775 25775 I PerfStats: vị trí: lấy fix mode=MỚI ms=4 rows=61
+12-01 13:59:29.833 25775 26345 I PerfCapture: capture.staged mode=CŨ bytes=2376932 kb=2321 src=3456x3456 out=2560x2560 outKb=731
+12-01 13:59:29.835 25775 25775 I PerfCapture: capture.normalize ms=455 nativePeakDeltaMb=45
+12-01 13:59:29.835 25775 25775 I PerfStats: capture.normalize mode=native +45 MB ms=455 rows=45
+12-01 13:59:29.870 25775 25775 I PerfStats: vị trí: đã gắn mode=MỚI ms=956 rows=1
+12-01 13:59:29.870 25775 25775 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1411 rows=1
+12-01 13:59:29.870 25775 25775 I PerfStats: bấm bị bỏ qua mode=CŨ ms=10801 rows=28
+12-01 13:59:31.461 25775 26344 I PerfCapture: capture.staged mode=CŨ bytes=2395763 kb=2339 src=3456x3456 out=2560x2560 outKb=741
+12-01 13:59:31.465 25775 25775 I PerfCapture: capture.normalize ms=498 nativePeakDeltaMb=96
+12-01 13:59:31.465 25775 25775 I PerfStats: capture.normalize mode=native +96 MB ms=498 rows=96
+12-01 13:59:31.484 25775 25775 I PerfStats: vị trí: đã gắn mode=MỚI ms=994 rows=1
+12-01 13:59:31.484 25775 25775 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1464 rows=1
+12-01 13:59:31.484 25775 25775 I PerfStats: bấm bị bỏ qua mode=CŨ ms=12415 rows=32
+12-01 13:59:31.597 25775 25775 I PerfStats: vị trí: lấy fix mode=MỚI ms=3 rows=94
+12-01 13:59:31.841 25775 25775 I PerfStats: vị trí: lấy fix mode=MỚI ms=1821 rows=61
+12-01 13:59:33.034 25775 26346 I PerfCapture: capture.staged mode=CŨ bytes=2413205 kb=2356 src=3456x3456 out=2560x2560 outKb=750
+12-01 13:59:33.036 25775 25775 I PerfCapture: capture.normalize ms=485 nativePeakDeltaMb=93
+12-01 13:59:33.036 25775 25775 I PerfStats: capture.normalize mode=native +93 MB ms=485 rows=93
+12-01 13:59:33.062 25775 25775 I PerfStats: vị trí: đã gắn mode=MỚI ms=996 rows=1
+12-01 13:59:33.062 25775 25775 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1469 rows=1
+12-01 13:59:33.063 25775 25775 I PerfStats: bấm bị bỏ qua mode=CŨ ms=13993 rows=36
+12-01 13:59:33.156 25775 25775 I PerfStats: vị trí: lấy fix mode=MỚI ms=7 rows=94
+12-01 13:59:34.610 25775 26345 I PerfCapture: capture.staged mode=CŨ bytes=2448494 kb=2391 src=3456x3456 out=2560x2560 outKb=766
+12-01 13:59:34.613 25775 25775 I PerfCapture: capture.normalize ms=470 nativePeakDeltaMb=96
+12-01 13:59:34.613 25775 25775 I PerfStats: capture.normalize mode=native +96 MB ms=470 rows=96
+12-01 13:59:34.642 25775 25775 I PerfStats: vị trí: đã gắn mode=MỚI ms=1001 rows=1
+12-01 13:59:34.642 25775 25775 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1493 rows=1
+12-01 13:59:34.642 25775 25775 I PerfStats: bấm bị bỏ qua mode=CŨ ms=15572 rows=40
+12-01 13:59:34.642 25775 25775 I PerfStats: chụp 10 ảnh: tổng mode=CŨ ms=15572 rows=10
+12-01 13:59:34.642 25775 25775 I PerfStats: chụp 10 ảnh: xử lý xong mode=CŨ ms=15572 rows=10
+## round 2
+--------- beginning of main
+12-01 14:00:12.065 26244 27400 I PerfCapture: capture.staged mode=CŨ bytes=2345100 kb=2290 src=3456x3456 out=2560x2560 outKb=717
+12-01 14:00:12.067 26244 26244 I PerfCapture: capture.normalize ms=447 nativePeakDeltaMb=96
+12-01 14:00:12.068 26244 26244 I PerfStats: capture.normalize mode=native +96 MB ms=447 rows=96
+12-01 14:00:12.126 26244 26244 I PerfStats: vị trí: đã gắn mode=MỚI ms=984 rows=1
+12-01 14:00:12.126 26244 26244 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1431 rows=1
+12-01 14:00:12.126 26244 26244 I PerfStats: bấm bị bỏ qua mode=CŨ ms=3295 rows=9
+12-01 14:00:12.261 26244 26244 I PerfStats: vị trí: lấy fix mode=MỚI ms=3 rows=27
+12-01 14:00:13.646 26244 27400 I PerfCapture: capture.staged mode=CŨ bytes=2441538 kb=2384 src=3456x3456 out=2560x2560 outKb=764
+12-01 14:00:13.650 26244 26244 I PerfCapture: capture.normalize ms=454 nativePeakDeltaMb=96
+12-01 14:00:13.651 26244 26244 I PerfStats: capture.normalize mode=native +96 MB ms=454 rows=96
+12-01 14:00:13.663 26244 26244 I PerfStats: vị trí: đã gắn mode=MỚI ms=944 rows=1
+12-01 14:00:13.663 26244 26244 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1406 rows=1
+12-01 14:00:13.663 26244 26244 I PerfStats: bấm bị bỏ qua mode=CŨ ms=4831 rows=13
+12-01 14:00:13.833 26244 26244 I PerfStats: vị trí: lấy fix mode=MỚI ms=5 rows=27
+12-01 14:00:15.258 26244 27401 I PerfCapture: capture.staged mode=CŨ bytes=2435058 kb=2377 src=3456x3456 out=2560x2560 outKb=761
+12-01 14:00:15.262 26244 26244 I PerfCapture: capture.normalize ms=460 nativePeakDeltaMb=96
+12-01 14:00:15.262 26244 26244 I PerfStats: capture.normalize mode=native +96 MB ms=460 rows=96
+12-01 14:00:15.273 26244 26244 I PerfStats: vị trí: đã gắn mode=MỚI ms=979 rows=1
+12-01 14:00:15.273 26244 26244 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1445 rows=1
+12-01 14:00:15.274 26244 26244 I PerfStats: bấm bị bỏ qua mode=CŨ ms=6442 rows=17
+12-01 14:00:15.686 26244 26244 I PerfStats: vị trí: lấy fix mode=MỚI ms=327 rows=27
+12-01 14:00:16.790 26244 27401 I PerfCapture: capture.staged mode=CŨ bytes=2401412 kb=2345 src=3456x3456 out=2560x2560 outKb=744
+12-01 14:00:16.792 26244 26244 I PerfCapture: capture.normalize ms=447 nativePeakDeltaMb=96
+12-01 14:00:16.792 26244 26244 I PerfStats: capture.normalize mode=native +96 MB ms=447 rows=96
+12-01 14:00:16.814 26244 26244 I PerfStats: vị trí: đã gắn mode=MỚI ms=946 rows=1
+12-01 14:00:16.814 26244 26244 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1455 rows=1
+12-01 14:00:16.814 26244 26244 I PerfStats: bấm bị bỏ qua mode=CŨ ms=7983 rows=21
+12-01 14:00:16.949 26244 26244 I PerfStats: vị trí: lấy fix mode=MỚI ms=6 rows=60
+12-01 14:00:18.316 26244 27399 I PerfCapture: capture.staged mode=CŨ bytes=2387782 kb=2331 src=3456x3456 out=2560x2560 outKb=738
+12-01 14:00:18.318 26244 26244 I PerfCapture: capture.normalize ms=471 nativePeakDeltaMb=96
+12-01 14:00:18.318 26244 26244 I PerfStats: capture.normalize mode=native +96 MB ms=471 rows=96
+12-01 14:00:18.347 26244 26244 I PerfStats: vị trí: đã gắn mode=MỚI ms=964 rows=1
+12-01 14:00:18.347 26244 26244 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1403 rows=1
+12-01 14:00:18.347 26244 26244 I PerfStats: bấm bị bỏ qua mode=CŨ ms=9515 rows=25
+12-01 14:00:18.509 26244 26244 I PerfStats: vị trí: lấy fix mode=MỚI ms=4 rows=60
+12-01 14:00:19.910 26244 27401 I PerfCapture: capture.staged mode=CŨ bytes=2414368 kb=2357 src=3456x3456 out=2560x2560 outKb=749
+12-01 14:00:19.912 26244 26244 I PerfCapture: capture.normalize ms=472 nativePeakDeltaMb=93
+12-01 14:00:19.912 26244 26244 I PerfStats: capture.normalize mode=native +93 MB ms=472 rows=93
+12-01 14:00:19.952 26244 26244 I PerfStats: vị trí: đã gắn mode=MỚI ms=994 rows=1
+12-01 14:00:19.952 26244 26244 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1447 rows=1
+12-01 14:00:19.952 26244 26244 I PerfStats: bấm bị bỏ qua mode=CŨ ms=11121 rows=29
+12-01 14:00:21.482 26244 27399 I PerfCapture: capture.staged mode=CŨ bytes=2491635 kb=2433 src=3456x3456 out=2560x2560 outKb=786
+12-01 14:00:21.485 26244 26244 I PerfCapture: capture.normalize ms=476 nativePeakDeltaMb=96
+12-01 14:00:21.486 26244 26244 I PerfStats: capture.normalize mode=native +96 MB ms=476 rows=96
+12-01 14:00:21.517 26244 26244 I PerfStats: vị trí: đã gắn mode=MỚI ms=983 rows=1
+12-01 14:00:21.517 26244 26244 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1456 rows=1
+12-01 14:00:21.517 26244 26244 I PerfStats: bấm bị bỏ qua mode=CŨ ms=12685 rows=33
+12-01 14:00:21.611 26244 26244 I PerfStats: vị trí: lấy fix mode=MỚI ms=2 rows=93
+12-01 14:00:21.882 26244 26244 I PerfStats: vị trí: lấy fix mode=MỚI ms=1821 rows=60
+12-01 14:00:23.000 26244 27399 I PerfCapture: capture.staged mode=CŨ bytes=2460047 kb=2402 src=3456x3456 out=2560x2560 outKb=772
+12-01 14:00:23.003 26244 26244 I PerfCapture: capture.normalize ms=460 nativePeakDeltaMb=96
+12-01 14:00:23.003 26244 26244 I PerfStats: capture.normalize mode=native +96 MB ms=460 rows=96
+12-01 14:00:23.024 26244 26244 I PerfStats: vị trí: đã gắn mode=MỚI ms=975 rows=1
+12-01 14:00:23.024 26244 26244 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1415 rows=1
+12-01 14:00:23.024 26244 26244 I PerfStats: bấm bị bỏ qua mode=CŨ ms=14193 rows=37
+12-01 14:00:23.177 26244 26244 I PerfStats: vị trí: lấy fix mode=MỚI ms=3 rows=93
+12-01 14:00:24.547 26244 27399 I PerfCapture: capture.staged mode=CŨ bytes=2371695 kb=2316 src=3456x3456 out=2560x2560 outKb=729
+12-01 14:00:24.549 26244 26244 I PerfCapture: capture.normalize ms=443 nativePeakDeltaMb=96
+12-01 14:00:24.549 26244 26244 I PerfStats: capture.normalize mode=native +96 MB ms=443 rows=96
+12-01 14:00:24.596 26244 26244 I PerfStats: vị trí: đã gắn mode=MỚI ms=971 rows=1
+12-01 14:00:24.596 26244 26244 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1422 rows=1
+12-01 14:00:24.596 26244 26244 I PerfStats: bấm bị bỏ qua mode=CŨ ms=15765 rows=41
+12-01 14:00:24.596 26244 26244 I PerfStats: chụp 10 ảnh: tổng mode=CŨ ms=15765 rows=10
+12-01 14:00:24.596 26244 26244 I PerfStats: chụp 10 ảnh: xử lý xong mode=CŨ ms=15765 rows=10
+## round 3
+--------- beginning of main
+12-01 14:01:03.406 26308 28223 I PerfCapture: capture.staged mode=CŨ bytes=2401927 kb=2345 src=3456x3456 out=2560x2560 outKb=744
+12-01 14:01:03.411 26308 26308 I PerfCapture: capture.normalize ms=468 nativePeakDeltaMb=45
+12-01 14:01:03.411 26308 26308 I PerfStats: capture.normalize mode=native +45 MB ms=468 rows=45
+12-01 14:01:03.459 26308 26308 I PerfStats: vị trí: đã gắn mode=MỚI ms=971 rows=1
+12-01 14:01:03.459 26308 26308 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1458 rows=1
+12-01 14:01:03.460 26308 26308 I PerfStats: bấm bị bỏ qua mode=CŨ ms=4557 rows=12
+12-01 14:01:03.558 26308 26308 I PerfStats: vị trí: lấy fix mode=MỚI ms=3 rows=30
+12-01 14:01:04.949 26308 28223 I PerfCapture: capture.staged mode=CŨ bytes=2416490 kb=2359 src=3456x3456 out=2560x2560 outKb=752
+12-01 14:01:04.953 26308 26308 I PerfCapture: capture.normalize ms=445 nativePeakDeltaMb=96
+12-01 14:01:04.953 26308 26308 I PerfStats: capture.normalize mode=native +96 MB ms=445 rows=96
+12-01 14:01:04.995 26308 26308 I PerfStats: vị trí: đã gắn mode=MỚI ms=995 rows=1
+12-01 14:01:04.995 26308 26308 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1439 rows=1
+12-01 14:01:04.995 26308 26308 I PerfStats: bấm bị bỏ qua mode=CŨ ms=6092 rows=16
+12-01 14:01:05.469 26308 26308 I PerfStats: vị trí: lấy fix mode=MỚI ms=324 rows=30
+12-01 14:01:06.510 26308 28223 I PerfCapture: capture.staged mode=CŨ bytes=2356647 kb=2301 src=3456x3456 out=2560x2560 outKb=724
+12-01 14:01:06.513 26308 26308 I PerfCapture: capture.normalize ms=449 nativePeakDeltaMb=96
+12-01 14:01:06.513 26308 26308 I PerfStats: capture.normalize mode=native +96 MB ms=449 rows=96
+12-01 14:01:06.525 26308 26308 I PerfStats: vị trí: đã gắn mode=MỚI ms=949 rows=1
+12-01 14:01:06.526 26308 26308 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1380 rows=1
+12-01 14:01:06.526 26308 26308 I PerfStats: bấm bị bỏ qua mode=CŨ ms=7623 rows=20
+12-01 14:01:06.712 26308 26308 I PerfStats: vị trí: lấy fix mode=MỚI ms=3 rows=59
+12-01 14:01:08.140 26308 28223 I PerfCapture: capture.staged mode=CŨ bytes=2400926 kb=2344 src=3456x3456 out=2560x2560 outKb=745
+12-01 14:01:08.143 26308 26308 I PerfCapture: capture.normalize ms=444 nativePeakDeltaMb=96
+12-01 14:01:08.143 26308 26308 I PerfStats: capture.normalize mode=native +96 MB ms=444 rows=96
+12-01 14:01:08.172 26308 26308 I PerfStats: vị trí: đã gắn mode=MỚI ms=1019 rows=1
+12-01 14:01:08.173 26308 26308 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1464 rows=1
+12-01 14:01:08.173 26308 26308 I PerfStats: bấm bị bỏ qua mode=CŨ ms=9270 rows=24
+12-01 14:01:08.280 26308 26308 I PerfStats: vị trí: lấy fix mode=MỚI ms=4 rows=59
+12-01 14:01:09.649 26308 28223 I PerfCapture: capture.staged mode=CŨ bytes=2544760 kb=2485 src=3456x3456 out=2560x2560 outKb=810
+12-01 14:01:09.652 26308 26308 I PerfCapture: capture.normalize ms=445 nativePeakDeltaMb=92
+12-01 14:01:09.652 26308 26308 I PerfStats: capture.normalize mode=native +92 MB ms=445 rows=92
+12-01 14:01:09.678 26308 26308 I PerfStats: vị trí: đã gắn mode=MỚI ms=951 rows=1
+12-01 14:01:09.678 26308 26308 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1401 rows=1
+12-01 14:01:09.678 26308 26308 I PerfStats: bấm bị bỏ qua mode=CŨ ms=10776 rows=28
+12-01 14:01:11.256 26308 28223 I PerfCapture: capture.staged mode=CŨ bytes=2412342 kb=2355 src=3456x3456 out=2560x2560 outKb=749
+12-01 14:01:11.260 26308 26308 I PerfCapture: capture.normalize ms=464 nativePeakDeltaMb=96
+12-01 14:01:11.260 26308 26308 I PerfStats: capture.normalize mode=native +96 MB ms=464 rows=96
+12-01 14:01:11.291 26308 26308 I PerfStats: vị trí: đã gắn mode=MỚI ms=990 rows=1
+12-01 14:01:11.291 26308 26308 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1455 rows=1
+12-01 14:01:11.291 26308 26308 I PerfStats: bấm bị bỏ qua mode=CŨ ms=12388 rows=32
+12-01 14:01:11.400 26308 26308 I PerfStats: vị trí: lấy fix mode=MỚI ms=4 rows=92
+12-01 14:01:11.655 26308 26308 I PerfStats: vị trí: lấy fix mode=MỚI ms=1820 rows=59
+12-01 14:01:12.798 26308 28223 I PerfCapture: capture.staged mode=CŨ bytes=2376823 kb=2321 src=3456x3456 out=2560x2560 outKb=731
+12-01 14:01:12.802 26308 26308 I PerfCapture: capture.normalize ms=468 nativePeakDeltaMb=93
+12-01 14:01:12.802 26308 26308 I PerfStats: capture.normalize mode=native +93 MB ms=468 rows=93
+12-01 14:01:12.812 26308 26308 I PerfStats: vị trí: đã gắn mode=MỚI ms=937 rows=1
+12-01 14:01:12.812 26308 26308 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1416 rows=1
+12-01 14:01:12.812 26308 26308 I PerfStats: bấm bị bỏ qua mode=CŨ ms=13909 rows=36
+12-01 14:01:12.963 26308 26308 I PerfStats: vị trí: lấy fix mode=MỚI ms=5 rows=92
+12-01 14:01:14.369 26308 28222 I PerfCapture: capture.staged mode=CŨ bytes=2407758 kb=2351 src=3456x3456 out=2560x2560 outKb=747
+12-01 14:01:14.371 26308 26308 I PerfCapture: capture.normalize ms=453 nativePeakDeltaMb=96
+12-01 14:01:14.371 26308 26308 I PerfStats: capture.normalize mode=native +96 MB ms=453 rows=96
+12-01 14:01:14.389 26308 26308 I PerfStats: vị trí: đã gắn mode=MỚI ms=939 rows=1
+12-01 14:01:14.389 26308 26308 I PerfStats: chụp→sẵn sàng mode=CŨ ms=1431 rows=1
+12-01 14:01:14.389 26308 26308 I PerfStats: bấm bị bỏ qua mode=CŨ ms=15487 rows=40
+12-01 14:01:14.390 26308 26308 I PerfStats: chụp 10 ảnh: tổng mode=CŨ ms=15487 rows=10
+12-01 14:01:14.390 26308 26308 I PerfStats: chụp 10 ảnh: xử lý xong mode=CŨ ms=15487 rows=10

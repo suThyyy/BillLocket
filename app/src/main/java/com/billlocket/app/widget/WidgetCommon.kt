@@ -244,7 +244,7 @@ suspend fun loadLatestTransactionData(context: Context): LatestTransactionWidget
     val defaultCategoryName = locContext.getString(com.billlocket.app.R.string.home_transactions_header)
     val now = System.currentTimeMillis()
     val entry = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
-    // O4 (docs/21): the fast query stops after 15 images instead of sorting every image.
+    // O4 (docs/04-do-luong/21): the fast query stops after 15 images instead of sorting every image.
     val candidates = (if (PerfFlags.sqlAggregation) entry.projectionDao().widgetCandidatesFast(15) else entry.projectionDao().widgetCandidates(15))
         .filter { it.occurredAt <= now }
     val eligible = candidates.firstOrNull { entry.media().exists(it.contentUri) }

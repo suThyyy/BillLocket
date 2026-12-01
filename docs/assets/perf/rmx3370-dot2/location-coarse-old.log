@@ -1,0 +1,18 @@
+﻿--------- beginning of main
+12-01 13:54:55.408 21946 21946 I PerfStats: mở camera→khung ngắm mode=MỚI ms=683 rows=1
+12-01 13:54:56.769 21946 21946 I PerfStats: page mode=CŨ ms=7308 rows=3
+12-01 13:54:58.259 21946 21946 I PerfStats: chụp→sẵn sàng mode=MỚI ms=434 rows=1
+12-01 13:54:58.886 21946 21946 I PerfStats: capture.normalize mode=native +56 MB ms=267 rows=56
+12-01 13:54:59.893 21946 21946 I PerfStats: chụp→sẵn sàng mode=MỚI ms=455 rows=1
+12-01 13:55:00.499 21946 21946 I PerfStats: capture.normalize mode=native +56 MB ms=263 rows=56
+12-01 13:55:01.528 21946 21946 I PerfStats: chụp→sẵn sàng mode=MỚI ms=475 rows=1
+12-01 13:55:02.088 21946 21946 I PerfStats: capture.normalize mode=native +56 MB ms=236 rows=56
+12-01 13:55:06.906 21946 21946 I PerfStats: vị trí: lấy fix mode=CŨ ms=12021 rows=0
+12-01 13:55:06.907 21946 21946 I PerfStats: vị trí: không có mode=CŨ ms=8647 rows=0
+12-01 13:55:11.437 21946 21946 I PerfStats: vị trí: lấy fix mode=CŨ ms=12009 rows=0
+12-01 13:55:11.437 21946 21946 I PerfStats: vị trí: không có mode=CŨ ms=11543 rows=0
+12-01 13:55:13.053 21946 21946 I PerfStats: vị trí: lấy fix mode=CŨ ms=12012 rows=0
+12-01 13:55:13.054 21946 21946 I PerfStats: vị trí: không có mode=CŨ ms=11525 rows=0
+--- nhãn ---
+Vị trí bật
+Chưa có vị trí · Có thể thêm sau

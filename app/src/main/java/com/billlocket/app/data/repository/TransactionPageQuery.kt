@@ -6,7 +6,7 @@ import com.billlocket.app.domain.model.PageRequest
 import com.billlocket.app.domain.model.TransactionFilter
 
 /**
- * O1 (docs/21-PERFORMANCE-MEASUREMENT-PLAN.md): builds the SQL that replaces "load every transaction,
+ * O1 (docs/04-do-luong/21-PERFORMANCE-MEASUREMENT-PLAN.md): builds the SQL that replaces "load every transaction,
  * filter/sort/take in Kotlin". Filtering, ordering and the LIMIT run inside SQLite, and only
  * `limit + 1` rows (one extra to know whether a next page exists) are materialised.
  *

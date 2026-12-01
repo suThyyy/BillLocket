@@ -12,12 +12,12 @@
             android:name=".perf.PerfSeedActivity"
             android:exported="true"
             android:theme="@style/Theme.BillLocket" />
-        <!-- Before/after switch + timings (docs/21). Second launcher icon for demos. -->
+        <!-- Before/after switch + timings (docs/04-do-luong/21). Second launcher icon for demos. -->
         <activity
             android:name=".perf.PerfControlActivity"
             android:exported="true"
-            android:label="BillLocket Perf"
-            android:taskAffinity="com.billlocket.app.perf"
+            android:label="${perfControlLabel}"
+            android:taskAffinity="${applicationId}.perf"
             android:theme="@style/Theme.BillLocket">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -27,7 +27,7 @@
 
         <provider
             android:name=".perf.PerfInitProvider"
-            android:authorities="com.billlocket.app.perf.init"
+            android:authorities="${applicationId}.perf.init"
             android:exported="false" />
     </application>
 </manifest>

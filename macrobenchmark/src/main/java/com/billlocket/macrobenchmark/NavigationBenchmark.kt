@@ -1,5 +1,6 @@
 package com.billlocket.macrobenchmark
 
+import com.billlocket.macrobenchmark.Perf.launchHome
 import androidx.benchmark.macro.ExperimentalMetricApi
 import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.MemoryUsageMetric
@@ -31,7 +32,7 @@ class NavigationBenchmark {
         iterations = Perf.iterations,
         setupBlock = {
             killProcess()
-            startActivityAndWait()
+            launchHome()
             waitForHome()
         },
     ) {
@@ -50,7 +51,7 @@ class NavigationBenchmark {
         iterations = Perf.iterations,
         setupBlock = {
             killProcess()
-            startActivityAndWait()
+            launchHome()
             waitForHome()
         },
     ) {

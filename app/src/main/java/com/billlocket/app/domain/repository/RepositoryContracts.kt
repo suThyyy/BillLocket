@@ -3,6 +3,7 @@ package com.billlocket.app.domain.repository
 import com.billlocket.app.domain.model.*
 import com.billlocket.app.domain.result.Outcome
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 interface TransactionRepository {
     fun observe(id: TransactionId): Flow<TransactionDetails?>
@@ -55,6 +56,16 @@ interface BudgetRepository {
     suspend fun pendingThresholds(monthStartEpochDay: Long): Outcome<List<ThresholdCrossing>>
     suspend fun markThresholdDelivered(id: BudgetId, percent: Int, at: Long): Outcome<Unit>
     suspend fun resetThresholdIfBelow(id: BudgetId, percent: Int): Outcome<Unit>
+    suspend fun evaluateMonthThresholds(monthStartEpochDay: Long): Outcome<List<ThresholdCrossing>> {
+        val monthBudgets = observeMonth(monthStartEpochDay).first()
+        if (monthBudgets.isEmpty()) return Outcome.Success(emptyList())
+        monthBudgets.forEach { budget ->
+            val percent = if (budget.limit.minorUnits <= 0) 0 else ((budget.spent.minorUnits.toDouble() / budget.limit.minorUnits) * 100).toInt()
+            if (percent < budget.warningPercent) resetThresholdIfBelow(budget.id, budget.warningPercent)
+            if (percent < 100) resetThresholdIfBelow(budget.id, 100)
+        }
+        return pendingThresholds(monthStartEpochDay)
+    }
 }
 
 interface InsightsRepository {

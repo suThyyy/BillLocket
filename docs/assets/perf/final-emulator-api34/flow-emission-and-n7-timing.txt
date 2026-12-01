@@ -1,0 +1,19 @@
+﻿--------- beginning of main
+n7_row,10000,page(all,50),6.996,9.145,7.187,7.800,-0.191,-2.7%,51
+n7_row,10000,page(all,200),17.322,20.799,14.838,19.707,2.484,14.3%,201
+n7_row,10000,page(search_fts,200),19.341,21.912,17.595,23.525,1.746,9.0%,201
+n7_row,10000,page(month,200),12.839,14.984,14.421,17.167,-1.582,-12.3%,201
+n7_row,50000,page(all,50),9.397,10.805,7.038,7.992,2.359,25.1%,51
+n7_row,50000,page(all,200),16.008,18.029,14.340,15.241,1.668,10.4%,201
+n7_row,50000,page(search_fts,200),34.678,44.539,33.428,46.453,1.250,3.6%,201
+n7_row,50000,page(month,200),18.130,22.210,14.128,22.076,4.002,22.1%,201
+flow_emission_header,mode,flow,writes,before_distinct,after_distinct,re_emissions,suppressed
+flow_emission,old,calendar,1,2,2,1,0
+flow_emission,old,widgetPhoto,1,2,2,1,0
+flow_emission,old,mapPhotos,1,2,2,1,0
+flow_emission,old,insightsPeriod,1,2,2,1,0
+flow_emission,new,calendar,1,3,1,0,2
+flow_emission,new,widgetPhoto,1,2,1,0,1
+flow_emission,new,mapPhotos,1,2,1,0,1
+flow_emission,new,insightsPeriod,1,2,1,0,1
+calendar re-emissions after 5 unrelated writes: legacy=5 sql=0

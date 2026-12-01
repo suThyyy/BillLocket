@@ -150,7 +150,7 @@ class AndroidMonthlyRecapExporter @Inject constructor(
     }
 
     private companion object {
-        const val AUTHORITY = "com.billlocket.app.fileprovider"
+        val AUTHORITY = "${com.billlocket.app.BuildConfig.APPLICATION_ID}.fileprovider"
         const val FILE_PREFIX = "monthly-recap-"
         const val WIDTH = 1080
         const val HEIGHT = 1350

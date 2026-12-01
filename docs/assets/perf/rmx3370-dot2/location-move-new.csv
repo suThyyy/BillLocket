@@ -1,0 +1,5 @@
+﻿mode,round,photo,image_id,lat,lng,accuracy_m,age_ms,source,event,dist_to_A_m,dist_to_B_m,correct_place
+new,1,1,670581ac-6b59-4177-9035-f3caab10f2e0,21.028511,105.854200,8.0,5494,warm/fused,gắn,0,7909,yes
+new,1,2,c5cc68ce-e05a-422e-9040-91ab69b9396f,21.028200,105.778000,8.0,1248,verify/fused,sửa,7909,0,yes
+new,2,1,516bf409-7465-4768-8f6c-a16c91b21d6c,21.028511,105.854200,8.0,5492,warm/fused,gắn,0,7909,yes
+new,2,2,56d7a260-d64a-4a29-a1ff-74bac5183643,21.028200,105.778000,8.0,1170,verify/fused,sửa,7909,0,yes

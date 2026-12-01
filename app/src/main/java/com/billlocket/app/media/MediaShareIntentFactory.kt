@@ -5,7 +5,7 @@ import android.content.Intent
 import android.net.Uri
 
 object MediaShareIntentFactory {
-    private const val AUTHORITY = "com.billlocket.app.fileprovider"
+    private val AUTHORITY = "${com.billlocket.app.BuildConfig.APPLICATION_ID}.fileprovider"
 
     fun create(readOnlyShareUri: String): Intent {
         val uri = Uri.parse(readOnlyShareUri)

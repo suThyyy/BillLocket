@@ -48,9 +48,10 @@ abstract class BillLocketDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "billlocket.db"
+        const val SCHEMA_VERSION = 2
 
         /**
-         * 1 -> 2 (O3, docs/21): no schema change; re-indexes `transaction_search` with folded text
+         * 1 -> 2 (O3, docs/04-do-luong/21): no schema change; re-indexes `transaction_search` with folded text
          * (see [SearchText]) so search is case- and Vietnamese-diacritic-insensitive.
          */
         val MIGRATION_1_2 = object : Migration(1, 2) {

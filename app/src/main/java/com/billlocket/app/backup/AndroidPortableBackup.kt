@@ -49,6 +49,14 @@ class AndroidPortableBackup @Inject constructor(
 ) : BackupPort {
     init { recoverInterruptedImports() }
 
+    companion object {
+        /** One directory listing; lets app start skip building this class when no import was interrupted. */
+        fun hasInterruptedImport(context: Context): Boolean =
+            recoveryRoot(context).listFiles()?.any { it.isDirectory && it.name.startsWith("import-") } == true
+
+        private fun recoveryRoot(context: Context) = File(context.noBackupFilesDir, "recovery")
+    }
+
     override suspend fun export(options: BackupOptions, destination: OutputStream): Outcome<BackupSummary> = backupOutcome("backup_export") {
         val work = tempDirectory("export")
         try {
@@ -98,7 +106,7 @@ class AndroidPortableBackup @Inject constructor(
 
     override suspend fun importReplace(source: InputStream): Outcome<BackupSummary> = backupOutcome("backup_import") {
         val extracted = extractAndValidate(source)
-        val recovery = File(context.noBackupFilesDir, "recovery/import-${UUID.randomUUID()}")
+        val recovery = File(recoveryRoot(context), "import-${UUID.randomUUID()}")
         val currentImages = File(context.filesDir, "media/images")
         val previousImages = File(recovery, "images")
         val incomingImages = File(extracted.root, "media")
@@ -168,8 +176,7 @@ class AndroidPortableBackup @Inject constructor(
     private fun tempDirectory(prefix: String) = File(context.noBackupFilesDir, "import-staging/$prefix-${UUID.randomUUID()}").apply { mkdirs() }
 
     private fun recoverInterruptedImports() {
-        val root = File(context.noBackupFilesDir, "recovery")
-        root.listFiles()?.filter { it.isDirectory && it.name.startsWith("import-") }?.forEach { recovery ->
+        recoveryRoot(context).listFiles()?.filter { it.isDirectory && it.name.startsWith("import-") }?.forEach { recovery ->
             val previous = File(recovery, "images")
             val current = File(context.filesDir, "media/images")
             val journal = runCatching { JSONObject(File(recovery, "journal.json").readText()) }.getOrNull()
@@ -273,6 +280,7 @@ private fun replaceDatabase(db: SupportSQLiteDatabase, data: JSONObject) {
     val mapping = linkedMapOf("accounts" to "accounts", "categories" to "categories", "transactions" to "transactions", "images" to "transaction_images", "transfers" to "transfers", "budgets" to "budgets", "thresholdEvents" to "budget_threshold_events")
     mapping.forEach { (jsonName, table) -> data.getJSONArray(jsonName).eachObject { row -> require(db.insert(table, 0, row.toValues()) != -1L) } }
     com.billlocket.app.data.local.SearchText.rebuildIndex(db)
+    com.billlocket.app.data.local.DatabaseInitializer.invalidateInitMarker(db)
 }
 
 private fun JSONObject.toValues() = ContentValues().also { values ->

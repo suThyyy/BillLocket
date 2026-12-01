@@ -21,7 +21,7 @@ import kotlin.math.roundToLong
 import kotlin.random.Random
 
 /**
- * Deterministic perf dataset for docs/21-PERFORMANCE-MEASUREMENT-PLAN.md (D1/D2/D3).
+ * Deterministic perf dataset for docs/04-do-luong/21-PERFORMANCE-MEASUREMENT-PLAN.md (D1/D2/D3).
  *
  * Writes straight through SQLite (same tables, triggers and FTS rows the repository writes) so
  * 50k rows seed in seconds. Same [PerfSeedSpec] => byte-identical rows on every run.
@@ -43,12 +43,14 @@ data class PerfSeedSpec(
     val markerKey: String get() = "v$VERSION:$count:$seed:$months:$imageRatio:$locationRatio"
 
     companion object {
-        const val VERSION = 1
-        fun defaultMonths(count: Int) = when {
-            count <= 1_000 -> 12
-            count <= 10_000 -> 36
-            else -> 60
-        }
+        const val VERSION = 2
+
+        /** Heavy personal logger (~9/day): history grows in years, monthly density stays realistic. */
+        const val HEAVY_USER_PER_MONTH = 280
+
+        fun defaultMonths(count: Int) =
+            if (count <= 1_000) 12
+            else ((count + HEAVY_USER_PER_MONTH - 1) / HEAVY_USER_PER_MONTH).coerceIn(12, 240)
     }
 }
 

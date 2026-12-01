@@ -35,7 +35,12 @@ import com.billlocket.app.ui.common.collectUiState
 import com.billlocket.app.ui.common.BillLocketEmptyState
 import com.billlocket.app.ui.common.BillLocketErrorBanner
 import androidx.compose.ui.res.stringResource
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import java.time.LocalDate
+import java.util.Locale
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -153,42 +158,98 @@ fun TransactionSearchScreen(
                     }) { Text(stringResource(R.string.action_cancel)) }
                 }
             }
-            if (state.isLoading) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("search_loading"))
-            state.errorMessage?.let { msg ->
-                val text = if (msg == "Không thể tải giao dịch") stringResource(R.string.search_error_load_failed) else msg
-                BillLocketErrorBanner(text)
+            if (viewModel.pagingEnabled) {
+                PagedResults(viewModel.results.collectAsLazyPagingItems(), locale, onOpenTransaction, Modifier.weight(1f))
+            } else {
+                LegacyResults(state, locale, onOpenTransaction, Modifier.weight(1f))
             }
-            if (!state.isLoading && state.results.isEmpty()) {
-                BillLocketEmptyState(Icons.AutoMirrored.Filled.ReceiptLong, stringResource(R.string.search_no_results), stringResource(R.string.search_no_results_hint))
-            }
-            LazyColumn(
-                modifier = Modifier.weight(1f).testTag("search_results"),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(state.results, key = { it.id.value }) { result ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenTransaction(result.id) },
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (result.representativeImageUri != null) {
-                                AsyncImage(result.representativeImageUri, stringResource(R.string.capture_photo_desc, 1), Modifier.size(58.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
-                            } else {
-                                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), contentColor = MaterialTheme.colorScheme.primary) {
-                                    Box(Modifier.size(58.dp), contentAlignment = Alignment.Center) { Text(result.categoryName.take(1), style = MaterialTheme.typography.titleLarge) }
-                                }
-                            }
-                            Column(Modifier.weight(1f)) {
-                                Text(result.note ?: result.categoryName, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                                Text("${result.categoryName} • ${result.accountName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text(BillLocketFormatters.formatMoney(result.amount.minorUnits, locale), style = MaterialTheme.typography.labelLarge, color = if (result.type == TransactionType.EXPENSE) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color(0xFF66D19E))
-                        }
-                    }
+        }
+    }
+}
+
+@Composable
+private fun PagedResults(
+    items: LazyPagingItems<TransactionSummary>,
+    locale: Locale,
+    onOpenTransaction: (TransactionId) -> Unit,
+    modifier: Modifier,
+) {
+    val refresh = items.loadState.refresh
+    if (refresh is LoadState.Loading) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("search_loading"))
+    if (refresh is LoadState.Error) BillLocketErrorBanner(stringResource(R.string.search_error_load_failed))
+    if (refresh is LoadState.NotLoading && items.itemCount == 0) {
+        BillLocketEmptyState(Icons.AutoMirrored.Filled.ReceiptLong, stringResource(R.string.search_no_results), stringResource(R.string.search_no_results_hint))
+    }
+    LazyColumn(
+        modifier = modifier.testTag("search_results"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(count = items.itemCount, key = items.itemKey { it.id.value }) { index ->
+            items[index]?.let { SearchResultRow(it, locale, onOpenTransaction) }
+        }
+        when (val append = items.loadState.append) {
+            is LoadState.Loading -> item(key = "append_loading") {
+                Box(Modifier.fillMaxWidth().padding(12.dp).testTag("search_append_loading"), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                 }
             }
+            is LoadState.Error -> item(key = "append_error") {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    BillLocketErrorBanner(stringResource(R.string.search_error_load_failed))
+                    TextButton(onClick = items::retry) { Text(stringResource(R.string.map_retry)) }
+                }
+            }
+            is LoadState.NotLoading -> Unit
+        }
+    }
+}
+
+@Composable
+private fun LegacyResults(
+    state: TransactionSearchState,
+    locale: Locale,
+    onOpenTransaction: (TransactionId) -> Unit,
+    modifier: Modifier,
+) {
+    if (state.isLoading) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("search_loading"))
+    state.errorMessage?.let { msg ->
+        val text = if (msg == "Không thể tải giao dịch") stringResource(R.string.search_error_load_failed) else msg
+        BillLocketErrorBanner(text)
+    }
+    if (!state.isLoading && state.results.isEmpty()) {
+        BillLocketEmptyState(Icons.AutoMirrored.Filled.ReceiptLong, stringResource(R.string.search_no_results), stringResource(R.string.search_no_results_hint))
+    }
+    LazyColumn(
+        modifier = modifier.testTag("search_results"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(state.results, key = { it.id.value }) { result ->
+            SearchResultRow(result, locale, onOpenTransaction)
+        }
+    }
+}
+
+@Composable
+private fun SearchResultRow(result: TransactionSummary, locale: Locale, onOpenTransaction: (TransactionId) -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable { onOpenTransaction(result.id) },
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (result.representativeImageUri != null) {
+                AsyncImage(result.representativeImageUri, stringResource(R.string.capture_photo_desc, 1), Modifier.size(58.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
+            } else {
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), contentColor = MaterialTheme.colorScheme.primary) {
+                    Box(Modifier.size(58.dp), contentAlignment = Alignment.Center) { Text(result.categoryName.take(1), style = MaterialTheme.typography.titleLarge) }
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(result.note ?: result.categoryName, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                Text("${result.categoryName} • ${result.accountName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(BillLocketFormatters.formatMoney(result.amount.minorUnits, locale), style = MaterialTheme.typography.labelLarge, color = if (result.type == TransactionType.EXPENSE) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color(0xFF66D19E))
         }
     }
 }

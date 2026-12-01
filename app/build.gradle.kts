@@ -7,6 +7,7 @@ plugins {
     // id("kotlin-kapt")
     id("com.google.dagger.hilt.android")
     alias(libs.plugins.secrets.gradle.plugin)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 android {
@@ -20,6 +21,8 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        buildConfigField("boolean", "PERF_DEFAULTS_ON", "true")
+        manifestPlaceholders["perfControlLabel"] = "BillLocket Perf"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
@@ -29,13 +32,16 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // -PperfNoMinify=true builds release/benchmark without R8 to measure its contribution.
+            val minify = !project.hasProperty("perfNoMinify")
+            isMinifyEnabled = minify
+            isShrinkResources = minify
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
         }
-        // Release-like build for Macrobenchmark (docs/21-PERFORMANCE-MEASUREMENT-PLAN.md).
+        // Release-like build for Macrobenchmark (docs/04-do-luong/21-PERFORMANCE-MEASUREMENT-PLAN.md).
         // Same applicationId as debug/release: content-provider authorities are hard-coded.
         create("benchmark") {
             initWith(getByName("release"))
@@ -43,11 +49,29 @@ android {
             matchingFallbacks += listOf("release")
             isDebuggable = false
         }
+        // "Before" app for the side-by-side demo: installs next to benchmark, R8 off, every PerfFlags off.
+        create("before") {
+            initWith(getByName("benchmark"))
+            applicationIdSuffix = ".before"
+            isMinifyEnabled = false
+            isShrinkResources = false
+            buildConfigField("boolean", "PERF_DEFAULTS_ON", "false")
+            manifestPlaceholders["perfControlLabel"] = "Perf (Trước)"
+        }
     }
     sourceSets {
         // Shared perf tooling (dataset generator + seed activity); never part of release.
         getByName("debug").java.srcDir("src/perf/java")
         getByName("benchmark").java.srcDir("src/perf/java")
+        getByName("before").apply {
+            java.srcDir("src/perf/java")
+            manifest.srcFile("src/benchmark/AndroidManifest.xml")
+        }
+        // Baseline Profile generation runs on the plugin's non-minified copy of release; it needs the seeder.
+        maybeCreate("nonMinifiedRelease").apply {
+            java.srcDir("src/perf/java")
+            manifest.srcFile("src/benchmark/AndroidManifest.xml")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -58,10 +82,22 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+}
+
+// N4: ./gradlew :app:compileDebugKotlin -PcomposeReports=true [-PcomposeStrongSkipping=false]
+if (providers.gradleProperty("composeReports").orNull == "true") {
+    composeCompiler {
+        reportsDestination = layout.buildDirectory.dir("compose_compiler")
+        metricsDestination = layout.buildDirectory.dir("compose_compiler")
+        if (providers.gradleProperty("composeStrongSkipping").orNull == "false") {
+            featureFlags.add(org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag.StrongSkipping.disabled())
         }
     }
 }
@@ -89,6 +125,10 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
 
     implementation(libs.androidx.tracing.ktx)
+    implementation(libs.androidx.paging.runtime)
+    implementation(libs.androidx.paging.compose)
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.exifinterface)
@@ -113,16 +153,24 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.json)
+    testImplementation(libs.androidx.paging.testing)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
     androidTestImplementation(libs.androidx.navigation.testing)
     androidTestImplementation(libs.androidx.room.testing)
+    androidTestImplementation(libs.androidx.paging.testing)
 
     // debug libraries
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+}
+
+baselineProfile {
+    mergeIntoMain = true
+    // Generation needs a device; never run it implicitly from assembleRelease.
+    automaticGenerationDuringBuild = false
 }
 
 secrets {

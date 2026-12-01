@@ -21,8 +21,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -47,17 +47,25 @@ import com.billlocket.app.ui.theme.AppTheme
  * Scripted use (Macrobenchmark / adb), applies the flag and finishes immediately:
  * ```
  * adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity --ez optimized false
+ * adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity --ez paging false
  * ```
- * The flag is read on every `page()` call, so no restart is needed.
+ * The flag is read on every `page()` call, so no restart is needed (except `--ez deferredStartup`,
+ * read once at process start).
  */
 class PerfControlActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS) || intent.hasExtra(EXTRA_AGGREGATION)) {
+        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS) || intent.hasExtra(EXTRA_AGGREGATION) || intent.hasExtra(EXTRA_PAGING) || intent.hasExtra(EXTRA_DEFERRED_STARTUP) || intent.hasExtra(EXTRA_CAPTURE) || intent.hasExtra(EXTRA_LOCATION) || intent.hasExtra(EXTRA_SAVE) || intent.hasExtra(EXTRA_ALL)) {
+            if (intent.hasExtra(EXTRA_ALL)) PerfFlags.setAll(this, intent.getBooleanExtra(EXTRA_ALL, true))
             if (intent.hasExtra(EXTRA_OPTIMIZED)) PerfFlags.setOptimizedQueries(this, intent.getBooleanExtra(EXTRA_OPTIMIZED, true))
             if (intent.hasExtra(EXTRA_FTS)) PerfFlags.setFtsSearch(this, intent.getBooleanExtra(EXTRA_FTS, true))
             if (intent.hasExtra(EXTRA_AGGREGATION)) PerfFlags.setSqlAggregation(this, intent.getBooleanExtra(EXTRA_AGGREGATION, true))
-            setContentView(TextView(this).apply { text = "PERF_FLAGS mode=${PerfFlags.modeLabel}" })
+            if (intent.hasExtra(EXTRA_PAGING)) PerfFlags.setPagingSearch(this, intent.getBooleanExtra(EXTRA_PAGING, true))
+            if (intent.hasExtra(EXTRA_DEFERRED_STARTUP)) PerfFlags.setDeferredStartup(this, intent.getBooleanExtra(EXTRA_DEFERRED_STARTUP, true))
+            if (intent.hasExtra(EXTRA_CAPTURE)) PerfFlags.setCaptureOptimized(this, intent.getBooleanExtra(EXTRA_CAPTURE, true))
+            if (intent.hasExtra(EXTRA_LOCATION)) PerfFlags.setLocationOptimized(this, intent.getBooleanExtra(EXTRA_LOCATION, true))
+            if (intent.hasExtra(EXTRA_SAVE)) PerfFlags.setSaveOptimized(this, intent.getBooleanExtra(EXTRA_SAVE, true))
+            setContentView(TextView(this).apply { text = "PERF_FLAGS mode=${PerfFlags.modeLabel} paging=${PerfFlags.pagingSearch} deferredStartup=${PerfFlags.deferredStartup} capture=${PerfFlags.captureLabel} location=${PerfFlags.locationLabel} save=${PerfFlags.saveLabel}" })
             finish()
             return
         }
@@ -69,12 +77,26 @@ class PerfControlActivity : ComponentActivity() {
         var optimized by remember { mutableStateOf(PerfFlags.optimizedQueries) }
         var fts by remember { mutableStateOf(PerfFlags.ftsSearch) }
         var aggregation by remember { mutableStateOf(PerfFlags.sqlAggregation) }
+        var paging by remember { mutableStateOf(PerfFlags.pagingSearch) }
+        var deferredStartup by remember { mutableStateOf(PerfFlags.deferredStartup) }
+        var capture by remember { mutableStateOf(PerfFlags.captureOptimized) }
+        var location by remember { mutableStateOf(PerfFlags.locationOptimized) }
+        var save by remember { mutableStateOf(PerfFlags.saveOptimized) }
         var toasts by remember { mutableStateOf(PerfToasts.enabled(this)) }
         val samples by PerfStats.recent.collectAsState()
 
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("BillLocket – Đo hiệu năng", style = MaterialTheme.typography.headlineSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(false to "Tất cả CŨ", true to "Tất cả MỚI").forEach { (on, label) ->
+                        OutlinedButton(onClick = {
+                            PerfFlags.setAll(this@PerfControlActivity, on)
+                            optimized = on; fts = on; aggregation = on; paging = on
+                            deferredStartup = on; capture = on; location = on; save = on
+                        }) { Text(label) }
+                    }
+                }
 
                 SwitchRow(
                     title = if (optimized) "Chế độ TỐI ƯU (mới)" else "Chế độ CŨ (trước tối ưu)",
@@ -95,12 +117,52 @@ class PerfControlActivity : ComponentActivity() {
                     }
                 }
                 SwitchRow(
-                    title = if (aggregation) "Lịch & widget: tổng hợp bằng SQL" else "Lịch & widget: cách CŨ",
-                    subtitle = if (aggregation) "SUM/GROUP BY + distinctUntilChanged (mở lại màn hình sau khi đổi)" else "Nạp mọi giao dịch của tháng rồi gom nhóm bằng Kotlin",
+                    title = if (aggregation) "Lịch, widget & bản đồ: SQL + lọc phát lại" else "Lịch, widget & bản đồ: cách CŨ",
+                    subtitle = if (aggregation) "SUM/GROUP BY, LIMIT, cache danh mục + distinctUntilChanged (mở lại màn hình sau khi đổi)" else "Nạp toàn bộ bảng/tháng rồi lọc bằng Kotlin, không distinctUntilChanged",
                     checked = aggregation,
                 ) {
                     aggregation = it
                     PerfFlags.setSqlAggregation(this@PerfControlActivity, it)
+                }
+                SwitchRow(
+                    title = if (paging) "Tìm kiếm: Paging 3 (keyset)" else "Tìm kiếm: một lần 200 dòng (CŨ)",
+                    subtitle = if (paging) "Tải từng trang theo con trỏ (occurred_at, id), không giới hạn kết quả" else "Một lần page() với LIMIT 200 (mở lại Tìm kiếm sau khi đổi)",
+                    checked = paging,
+                ) {
+                    paging = it
+                    PerfFlags.setPagingSearch(this@PerfControlActivity, it)
+                }
+                SwitchRow(
+                    title = if (deferredStartup) "Khởi động: MỚI" else "Khởi động: CŨ",
+                    subtitle = if (deferredStartup) "Bỏ 60 lệnh SQL lặp khi mở DB, lên lịch WorkManager sau khung hình đầu, trì hoãn sao lưu (buộc dừng app sau khi đổi)" else "Chạy lại 60 lệnh SQL mỗi lần mở DB, WorkManager + sao lưu trên luồng chính",
+                    checked = deferredStartup,
+                ) {
+                    deferredStartup = it
+                    PerfFlags.setDeferredStartup(this@PerfControlActivity, it)
+                }
+                SwitchRow(
+                    title = if (capture) "Chụp ảnh: MỚI (không chờ)" else "Chụp ảnh: CŨ (chờ xử lý)",
+                    subtitle = if (capture) "Xử lý ảnh chạy nền, chụp tiếp ngay (mở lại màn chụp sau khi đổi)" else "Khóa nút chụp đến khi xử lý xong từng ảnh",
+                    checked = capture,
+                ) {
+                    capture = it
+                    PerfFlags.setCaptureOptimized(this@PerfControlActivity, it)
+                }
+                SwitchRow(
+                    title = if (location) "Vị trí khi chụp: MỚI" else "Vị trí khi chụp: CŨ",
+                    subtitle = if (location) "Nguồn nào có trước dùng trước, ưu tiên vị trí mới, gắn bù khi bật lại định vị (mở lại màn chụp)" else "Chờ đủ mọi nguồn 12 s, dùng lại vị trí cũ tới 10 phút, lỗi thì bỏ",
+                    checked = location,
+                ) {
+                    location = it
+                    PerfFlags.setLocationOptimized(this@PerfControlActivity, it)
+                }
+                SwitchRow(
+                    title = if (save) "Bấm Lưu: MỚI (không chờ widget)" else "Bấm Lưu: CŨ (chờ widget)",
+                    subtitle = if (save) "Làm mới widget và ngân sách chạy nền sau khi chuyển màn" else "Làm mới lần lượt 4 widget xong mới chuyển màn",
+                    checked = save,
+                ) {
+                    save = it
+                    PerfFlags.setSaveOptimized(this@PerfControlActivity, it)
                 }
                 SwitchRow("Hiện thời gian bằng toast", "Mỗi lần tải danh sách hiện \"page(): … ms\"", toasts) {
                     toasts = it
@@ -118,8 +180,8 @@ class PerfControlActivity : ComponentActivity() {
 
                 Text("Lần đo gần đây", style = MaterialTheme.typography.titleMedium)
                 if (samples.isEmpty()) Text("Chưa có. Mở Tìm kiếm / Home / Thống kê rồi quay lại đây.")
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(samples) { s ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    samples.forEach { s ->
                         Row(Modifier.fillMaxWidth()) {
                             Text("${s.operation} · ${s.mode}", Modifier.weight(1f))
                             Text("${s.millis} ms · ${s.rows} dòng", style = MaterialTheme.typography.titleSmall)
@@ -154,6 +216,12 @@ class PerfControlActivity : ComponentActivity() {
         const val EXTRA_OPTIMIZED = "optimized"
         const val EXTRA_FTS = "fts"
         const val EXTRA_AGGREGATION = "aggregation"
+        const val EXTRA_PAGING = "paging"
+        const val EXTRA_DEFERRED_STARTUP = "deferredStartup"
+        const val EXTRA_CAPTURE = "capture"
+        const val EXTRA_LOCATION = "location"
+        const val EXTRA_SAVE = "save"
+        const val EXTRA_ALL = "all"
     }
 }
 

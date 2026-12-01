@@ -1,0 +1,65 @@
+﻿
+## round 1
+--------- beginning of main
+12-01 13:46:33.504 11667 11667 I PerfStats: vị trí: lấy fix mode=CŨ ms=5 rows=95
+12-01 13:46:33.986 11667 11667 I PerfStats: mở camera→khung ngắm mode=MỚI ms=633 rows=1
+12-01 13:46:35.514 11667 11667 I PerfStats: page mode=CŨ ms=7387 rows=3
+12-01 13:46:36.900 11667 11667 I PerfStats: chụp→sẵn sàng mode=MỚI ms=488 rows=1
+12-01 13:46:37.518 11667 11667 I PerfStats: capture.normalize mode=native +56 MB ms=236 rows=56
+12-01 13:46:37.562 11667 11667 I PerfLocation: gắn mode=CŨ imageId=8b4c68eb-a375-4881-a6c5-8a7c6fda96b8 lat=21.044212 lng=105.815835 accuracy=95.0 ageMs=18395 source=warm/network
+12-01 13:46:37.562 11667 11667 I PerfStats: vị trí: đã gắn mode=CŨ ms=662 rows=1
+12-01 13:46:38.475 11667 11667 I PerfStats: chụp→sẵn sàng mode=MỚI ms=435 rows=1
+12-01 13:46:39.171 11667 11667 I PerfStats: capture.normalize mode=native +56 MB ms=285 rows=56
+12-01 13:46:39.231 11667 11667 I PerfLocation: gắn mode=CŨ imageId=b262edb4-6ef3-44b8-a5b0-56164731e22b lat=21.044212 lng=105.815835 accuracy=95.0 ageMs=20064 source=warm/network
+12-01 13:46:39.231 11667 11667 I PerfStats: vị trí: đã gắn mode=CŨ ms=756 rows=1
+12-01 13:46:40.051 11667 11667 I PerfStats: chụp→sẵn sàng mode=MỚI ms=418 rows=1
+12-01 13:46:40.631 11667 11667 I PerfStats: capture.normalize mode=native +56 MB ms=252 rows=56
+12-01 13:46:40.684 11667 11667 I PerfLocation: gắn mode=CŨ imageId=f7d4146f-4714-4aa3-a338-9649154e19a7 lat=21.044212 lng=105.815835 accuracy=95.0 ageMs=21517 source=warm/network
+12-01 13:46:40.684 11667 11667 I PerfStats: vị trí: đã gắn mode=CŨ ms=633 rows=1
+--- nhãn ---
+Vị trí bật
+Đã thêm vị trí
+## round 2
+--------- beginning of main
+12-01 13:47:15.258 12355 12355 I PerfStats: mở camera→khung ngắm mode=MỚI ms=663 rows=1
+12-01 13:47:16.564 12355 12355 I PerfStats: page mode=CŨ ms=7221 rows=3
+12-01 13:47:17.699 12355 12355 I PerfStats: chụp→sẵn sàng mode=MỚI ms=426 rows=1
+12-01 13:47:18.453 12355 12355 I PerfStats: capture.normalize mode=native +49 MB ms=303 rows=49
+12-01 13:47:19.336 12355 12355 I PerfStats: chụp→sẵn sàng mode=MỚI ms=449 rows=1
+12-01 13:47:19.925 12355 12355 I PerfStats: capture.normalize mode=native +51 MB ms=259 rows=51
+12-01 13:47:20.969 12355 12355 I PerfStats: chụp→sẵn sàng mode=MỚI ms=469 rows=1
+12-01 13:47:21.579 12355 12355 I PerfStats: capture.normalize mode=native +56 MB ms=255 rows=56
+12-01 13:47:26.760 12355 12355 I PerfStats: vị trí: lấy fix mode=CŨ ms=12020 rows=150
+12-01 13:47:26.786 12355 12355 I PerfStats: vị trí: đã gắn mode=CŨ ms=9087 rows=1
+12-01 13:47:26.787 12355 12355 I PerfLocation: gắn mode=CŨ imageId=23bdcc7c-bcfb-4fce-8de2-1b7cf9c56191 lat=21.028511 lng=105.854200 accuracy=150.0 ageMs=11335 source=fresh/fused
+12-01 13:47:30.898 12355 12355 I PerfStats: vị trí: lấy fix mode=CŨ ms=12022 rows=150
+12-01 13:47:30.918 12355 12355 I PerfStats: vị trí: đã gắn mode=CŨ ms=11582 rows=1
+12-01 13:47:30.919 12355 12355 I PerfLocation: gắn mode=CŨ imageId=a9ab7bd8-bead-42d6-aa81-bc653ea461c9 lat=21.028511 lng=105.854200 accuracy=150.0 ageMs=12032 source=fresh/fused
+12-01 13:47:32.508 12355 12355 I PerfStats: vị trí: lấy fix mode=CŨ ms=12022 rows=150
+12-01 13:47:32.518 12355 12355 I PerfStats: vị trí: đã gắn mode=CŨ ms=11549 rows=1
+12-01 13:47:32.518 12355 12355 I PerfLocation: gắn mode=CŨ imageId=7bc4cfe6-7eb4-469f-ab7b-0cbbaf500a7f lat=21.028511 lng=105.854200 accuracy=150.0 ageMs=11331 source=fresh/fused
+--- nhãn ---
+Vị trí bật
+Đã thêm vị trí
+## round 3
+--------- beginning of main
+12-01 13:47:55.990 12834 12834 I PerfStats: mở camera→khung ngắm mode=MỚI ms=646 rows=1
+12-01 13:47:57.404 12834 12834 I PerfStats: page mode=CŨ ms=7314 rows=3
+12-01 13:47:58.482 12834 12834 I PerfStats: chụp→sẵn sàng mode=MỚI ms=437 rows=1
+12-01 13:47:59.105 12834 12834 I PerfStats: capture.normalize mode=native +56 MB ms=254 rows=56
+12-01 13:48:00.119 12834 12834 I PerfStats: chụp→sẵn sàng mode=MỚI ms=457 rows=1
+12-01 13:48:00.678 12834 12834 I PerfStats: capture.normalize mode=native +56 MB ms=240 rows=56
+12-01 13:48:01.752 12834 12834 I PerfStats: chụp→sẵn sàng mode=MỚI ms=475 rows=1
+12-01 13:48:02.345 12834 12834 I PerfStats: capture.normalize mode=native +56 MB ms=236 rows=56
+12-01 13:48:07.500 12834 12834 I PerfStats: vị trí: lấy fix mode=CŨ ms=12012 rows=150
+12-01 13:48:07.515 12834 12834 I PerfStats: vị trí: đã gắn mode=CŨ ms=9033 rows=1
+12-01 13:48:07.515 12834 12834 I PerfLocation: gắn mode=CŨ imageId=9ca10901-4ad1-4ee8-8682-2ac0df36c7b0 lat=21.028511 lng=105.854200 accuracy=150.0 ageMs=11322 source=fresh/fused
+12-01 13:48:11.661 12834 12834 I PerfStats: vị trí: lấy fix mode=CŨ ms=12009 rows=150
+12-01 13:48:11.677 12834 12834 I PerfStats: vị trí: đã gắn mode=CŨ ms=11558 rows=1
+12-01 13:48:11.677 12834 12834 I PerfLocation: gắn mode=CŨ imageId=1a68aaed-8154-4e9f-958e-6544a32b4dc0 lat=21.028511 lng=105.854200 accuracy=150.0 ageMs=10938 source=fresh/fused
+12-01 13:48:13.280 12834 12834 I PerfStats: vị trí: lấy fix mode=CŨ ms=12014 rows=150
+12-01 13:48:13.297 12834 12834 I PerfStats: vị trí: đã gắn mode=CŨ ms=11544 rows=1
+12-01 13:48:13.297 12834 12834 I PerfLocation: gắn mode=CŨ imageId=e311311b-1153-4e2e-b67f-71225f2571c5 lat=21.028511 lng=105.854200 accuracy=150.0 ageMs=11411 source=fresh/fused
+--- nhãn ---
+Vị trí bật
+Đã thêm vị trí

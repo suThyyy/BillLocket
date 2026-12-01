@@ -1,0 +1,41 @@
+﻿
+## round 1
+--------- beginning of main
+12-01 14:03:55.778 30478 30478 I PerfStats: vị trí: lấy fix mode=MỚI ms=5 rows=57
+12-01 14:03:56.309 30478 30478 I PerfStats: mở camera→khung ngắm mode=CŨ ms=684 rows=2
+## round 2
+--------- beginning of main
+12-01 14:04:04.980 31061 31061 I PerfStats: vị trí: lấy fix mode=MỚI ms=6 rows=57
+12-01 14:04:05.520 31061 31061 I PerfStats: mở camera→khung ngắm mode=CŨ ms=686 rows=2
+## round 3
+--------- beginning of main
+12-01 14:04:13.853 31141 31141 I PerfStats: vị trí: lấy fix mode=MỚI ms=4 rows=57
+12-01 14:04:14.444 31141 31141 I PerfStats: mở camera→khung ngắm mode=CŨ ms=742 rows=2
+## round 4
+--------- beginning of main
+12-01 14:04:23.076 31393 31393 I PerfStats: vị trí: lấy fix mode=MỚI ms=5 rows=57
+12-01 14:04:23.605 31393 31393 I PerfStats: mở camera→khung ngắm mode=CŨ ms=700 rows=2
+## round 5
+--------- beginning of main
+12-01 14:04:31.952 31586 31586 I PerfStats: vị trí: lấy fix mode=MỚI ms=5 rows=57
+12-01 14:04:32.548 31586 31586 I PerfStats: mở camera→khung ngắm mode=CŨ ms=746 rows=2
+## round 6
+--------- beginning of main
+12-01 14:04:41.061 31763 31763 I PerfStats: vị trí: lấy fix mode=MỚI ms=6 rows=57
+12-01 14:04:41.590 31763 31763 I PerfStats: mở camera→khung ngắm mode=CŨ ms=710 rows=2
+## round 7
+--------- beginning of main
+12-01 14:04:50.042 32035 32035 I PerfStats: vị trí: lấy fix mode=MỚI ms=4 rows=57
+12-01 14:04:50.584 32035 32035 I PerfStats: mở camera→khung ngắm mode=CŨ ms=693 rows=2
+## round 8
+--------- beginning of main
+12-01 14:04:59.075 32238 32238 I PerfStats: vị trí: lấy fix mode=MỚI ms=4 rows=57
+12-01 14:04:59.607 32238 32238 I PerfStats: mở camera→khung ngắm mode=CŨ ms=678 rows=2
+## round 9
+--------- beginning of main
+12-01 14:05:08.120 32415 32415 I PerfStats: vị trí: lấy fix mode=MỚI ms=4 rows=57
+12-01 14:05:08.720 32415 32415 I PerfStats: mở camera→khung ngắm mode=CŨ ms=756 rows=2
+## round 10
+--------- beginning of main
+12-01 14:05:17.170 32597 32597 I PerfStats: vị trí: lấy fix mode=MỚI ms=5 rows=57
+12-01 14:05:17.710 32597 32597 I PerfStats: mở camera→khung ngắm mode=CŨ ms=695 rows=2

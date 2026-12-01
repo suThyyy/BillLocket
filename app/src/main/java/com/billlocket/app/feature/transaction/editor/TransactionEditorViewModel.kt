@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.billlocket.app.domain.model.*
 import com.billlocket.app.domain.port.Clock
+import com.billlocket.app.perf.PerfFlags
+import com.billlocket.app.perf.PerfStats
+import com.billlocket.app.perf.PerfTrace
 import com.billlocket.app.domain.port.MediaStorePort
 import com.billlocket.app.domain.repository.*
 import com.billlocket.app.domain.result.Outcome
@@ -70,7 +73,7 @@ sealed interface TransactionEditorAction {
     data object ApplyReceiptCategory : TransactionEditorAction
     data object ApplyReceiptNote : TransactionEditorAction
     data object DismissReceiptSuggestion : TransactionEditorAction
-    /** Fill the form from one typed or spoken sentence (docs/20 §3). */
+    /** Fill the form from one typed or spoken sentence (docs/06-ky-thuat/20 §3). */
     data class QuickEntry(val text: String, val source: QuickEntrySource) : TransactionEditorAction
     data object UndoQuickEntry : TransactionEditorAction
     data object DismissQuickEntry : TransactionEditorAction
@@ -98,7 +101,7 @@ class TransactionEditorViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val createTransaction: CreateTransactionWithMedia,
     private val updateTransaction: UpdateTransactionWithMedia,
-    private val evaluateBudgetThresholds: EvaluateBudgetThresholds,
+    private val budgetThresholdScheduler: BudgetThresholdScheduler,
     private val mediaStore: MediaStorePort,
     private val clock: Clock,
     private val suggestionEngine: ImageCategorySuggestionEngine,
@@ -418,6 +421,8 @@ class TransactionEditorViewModel @Inject constructor(
 
     private fun save() = viewModelScope.launch {
         if (_state.value.isSaving) return@launch
+        val saveStartedAtNanos = System.nanoTime()
+        val saveMode = PerfFlags.saveLabel
         val current = _state.value
         val amount = parseVndAmount(current.amountText)
         val account = current.accounts.firstOrNull { it.id == current.selectedAccountId }
@@ -448,7 +453,7 @@ class TransactionEditorViewModel @Inject constructor(
             images = emptyList(),
         )
         val sourceId = current.sourceTransactionId
-        val result = if (sourceId == null) {
+        val result = PerfTrace.suspending(PerfTrace.SAVE) { if (sourceId == null) {
             val prepared = current.images.mapNotNull(DraftImage::asPrepared)
             createTransaction(command, prepared)
         } else {
@@ -472,13 +477,18 @@ class TransactionEditorViewModel @Inject constructor(
                 is Outcome.Success -> Outcome.Success(sourceId)
                 is Outcome.Failure -> updated
             }
-        }
+        }.also { saved ->
+            if (saved is Outcome.Success) {
+                val monthStart = YearMonth.from(LocalDate.ofEpochDay(command.occurred.localDateEpochDay)).atDay(1).toEpochDay()
+                budgetThresholdScheduler.schedule(monthStart)
+            }
+        } }
         when (result) {
             is Outcome.Success -> {
-                val monthStart = YearMonth.from(LocalDate.ofEpochDay(command.occurred.localDateEpochDay)).atDay(1).toEpochDay()
-                evaluateBudgetThresholds(monthStart)
                 drafts.delete(draftId)
+                val elapsedMs = (System.nanoTime() - saveStartedAtNanos) / 1_000_000
                 effectChannel.send(TransactionEditorEffect.NavigateDetail(result.value, sourceId != null))
+                PerfStats.record("bấm Lưu→chi tiết", saveMode, elapsedMs, current.images.size)
             }
             is Outcome.Failure -> _state.value = _state.value.copy(
                 isSaving = false,
@@ -611,7 +621,7 @@ class TransactionEditorViewModel @Inject constructor(
     }
 
     /**
-     * Ask the AI service about the primary photo of a new expense (docs/20 §2.4). Runs at most once
+     * Ask the AI service about the primary photo of a new expense (docs/06-ky-thuat/20 §2.4). Runs at most once
      * per photo; any failure leaves the editor exactly as it works without the service.
      */
     private fun checkAndTriggerReceipt(images: List<DraftImage> = _state.value.images) {

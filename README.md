@@ -372,8 +372,10 @@ BillLocket/
 │       ├── test/                  # JVM unit tests
 │       └── androidTest/           # Instrumentation tests
 ├── docs/
-│   ├── assets/readme/            # Ảnh demo trong README
-│   └── *.md                       # Đặc tả và quyết định kỹ thuật
+│   ├── README.md                 # Mục lục tài liệu dự án & tối ưu hiệu năng
+│   ├── 01-bao-cao/ … 05-ban-giao/# Báo cáo, thuyết trình, khảo sát, đo lường, bàn giao
+│   ├── 06-ky-thuat/              # Đặc tả và quyết định kỹ thuật
+│   └── assets/readme/            # Ảnh demo trong README
 ├── gradle/                        # Wrapper và version catalog
 ├── local.defaults.properties      # Giá trị Maps an toàn mặc định
 └── README.md
@@ -383,20 +385,18 @@ BillLocket/
 
 | Tài liệu | Nội dung |
 | --- | --- |
-| [Tầm nhìn sản phẩm](docs/00-VISION.md) | Vấn đề, người dùng mục tiêu và nguyên tắc sản phẩm |
-| [Yêu cầu V1](docs/01-REQUIREMENTS.md) | Phạm vi chức năng và tiêu chí chấp nhận |
-| [Kiến trúc](docs/03-ARCHITECTURE.md) | Ranh giới presentation, domain, data và platform |
-| [Thiết kế cơ sở dữ liệu](docs/04-DATABASE.md) | Room schema, quan hệ, index và migration |
-| [Quy tắc nghiệp vụ](docs/05-BUSINESS-RULES.md) | Quy tắc tiền, giao dịch, chuyển khoản và ngân sách |
-| [Repository và use case](docs/06-REPOSITORIES-USE-CASES.md) | Hợp đồng dữ liệu và trách nhiệm các lớp |
-| [Google Maps](docs/07-MAP-PROVIDER.md) | Quyết định nhà cung cấp và cách bảo vệ API key |
-| [Media và backup](docs/08-MEDIA-STORAGE-BACKUP.md) | Lưu ảnh, cleanup, export và restore |
-| [Đặc tả hiện tại](docs/15-CURRENT-PRODUCT-SPEC-AND-ROADMAP.md) | Trạng thái sản phẩm và roadmap |
-| [Voice, localization và AI](docs/16-VOICE-LOCALIZATION-AI-PLAN.md) | Thiết kế các tiện ích hỗ trợ thông minh |
-| [Kế hoạch ổn định demo](docs/17-DEMO-STABILIZATION-PLAN.md) | Tiêu chí ổn định và kiểm thử thiết bị |
-| [Sổ tay bảo vệ đồ án](docs/BILLOCKET-DEFENSE-HANDBOOK.md) | Tra cứu nhanh kiến trúc, tính năng và câu hỏi vấn đáp |
-| [Architecture Decisions](docs/DECISIONS.md) | Các ADR quan trọng của dự án |
-| [Tính năng tương lai](docs/FUTURE_FEATURES.md) | Ý tưởng chưa thuộc phạm vi V1 |
+| [Mục lục tài liệu](docs/README.md) | Toàn bộ báo cáo, thuyết trình, khảo sát, đo lường và tài liệu kỹ thuật |
+| [Tầm nhìn sản phẩm](docs/06-ky-thuat/00-VISION.md) | Vấn đề, người dùng mục tiêu và nguyên tắc sản phẩm |
+| [Yêu cầu V1](docs/06-ky-thuat/01-REQUIREMENTS.md) | Phạm vi chức năng và tiêu chí chấp nhận |
+| [Kiến trúc](docs/06-ky-thuat/03-ARCHITECTURE.md) | Ranh giới presentation, domain, data và platform |
+| [Thiết kế cơ sở dữ liệu](docs/06-ky-thuat/04-DATABASE.md) | Room schema, quan hệ, index và migration |
+| [Quy tắc nghiệp vụ](docs/06-ky-thuat/05-BUSINESS-RULES.md) | Quy tắc tiền, giao dịch, chuyển khoản và ngân sách |
+| [Repository và use case](docs/06-ky-thuat/06-REPOSITORIES-USE-CASES.md) | Hợp đồng dữ liệu và trách nhiệm các lớp |
+| [Google Maps](docs/06-ky-thuat/07-MAP-PROVIDER.md) | Quyết định nhà cung cấp và cách bảo vệ API key |
+| [Media và backup](docs/06-ky-thuat/08-MEDIA-STORAGE-BACKUP.md) | Lưu ảnh, cleanup, export và restore |
+| [Đặc tả hiện tại](docs/06-ky-thuat/15-CURRENT-PRODUCT-SPEC-AND-ROADMAP.md) | Trạng thái sản phẩm và roadmap |
+| [Architecture Decisions](docs/06-ky-thuat/DECISIONS.md) | Các ADR quan trọng của dự án |
+| [Tính năng tương lai](docs/06-ky-thuat/FUTURE_FEATURES.md) | Ý tưởng chưa thuộc phạm vi V1 |
 
 ## Trạng thái và giới hạn hiện tại
 

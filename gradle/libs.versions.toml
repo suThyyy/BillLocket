@@ -29,8 +29,12 @@ secretsGradlePlugin = "2.0.1"
 mlkitImageLabeling = "17.0.9"
 json = "20240303"
 benchmarkMacro = "1.5.0"
+# 1.5.0 Gradle plugin breaks KSP 2.0.21-1.0.27 on Windows ("Illegal char <?> ... provider(?)").
+baselineprofilePlugin = "1.4.1"
 uiautomator = "2.3.0"
 tracing = "1.2.0"
+paging = "3.3.6"
+profileinstaller = "1.4.1"
 
 [libraries]
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
@@ -75,11 +79,16 @@ mlkit-image-labeling = { module = "com.google.mlkit:image-labeling", version.ref
 json = { module = "org.json:json", version.ref = "json" }
 androidx-benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "benchmarkMacro" }
 androidx-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }
+androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 androidx-tracing-ktx = { module = "androidx.tracing:tracing-ktx", version.ref = "tracing" }
+androidx-paging-runtime = { module = "androidx.paging:paging-runtime", version.ref = "paging" }
+androidx-paging-compose = { module = "androidx.paging:paging-compose", version.ref = "paging" }
+androidx-paging-testing = { module = "androidx.paging:paging-testing", version.ref = "paging" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-test = { id = "com.android.test", version.ref = "agp" }
+androidx-baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineprofilePlugin" }
 jetbrains-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 jetbrains-kotlin-plugin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

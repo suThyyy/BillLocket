@@ -1,0 +1,342 @@
+{
+  "_ghi_chu": "Lead chỉ sửa file này. 's8': số S8 máy thật RMX3370 (trung vị ms, thứ tự 1k, 10k, 20k, 50k), từ docs/assets/perf/real-rmx3370/s8-repository-timing.csv. 'khoi_dong': khởi động lạnh 20k, n = 9, mỗi mục [trung vị, min, max] ms, từ startup-*.csv. 'chup': trải nghiệm chụp ảnh 16 MP (chụp→sẵn sàng, chuẩn hóa, native heap, vị trí đến muộn) trên cùng APK benchmark 01/12/2026, từ capture-ux-old/new.csv và capture-late-location-*.log. Phần trăm và hệ số tự tính. 'em': số emulator trong BAO-CAO.md. 'dot2': số đợt tối ưu 2 trên RMX3370 (trung vị), từ docs/assets/perf/rmx3370-dot2/KET-QUA.md, trùng Bảng 4.9 của BAO-CAO.md. 'nhom': thông tin bìa. Sinh lại: python tools/slides/build_slides.py",
+  "nhom": {
+    "so_nhom": "[Số nhóm]",
+    "ngay": "Thứ Sáu 04/12/2026",
+    "tv1": "[Họ tên – MSSV]",
+    "tv2": "[Họ tên – MSSV]",
+    "tv3": "[Họ tên – MSSV]",
+    "may": "realme RMX3370 · Snapdragon 870 · 8 GB RAM · Android 13 · 120 Hz"
+  },
+  "s8": {
+    "page_old": [
+      85.89,
+      473.51,
+      1144.19,
+      4981.05
+    ],
+    "page_new": [
+      27.12,
+      29.62,
+      21.19,
+      33.81
+    ],
+    "cafe_old": [
+      67.35,
+      441.9,
+      1134.46,
+      5004.91
+    ],
+    "cafe_fts": [
+      37.98,
+      27.99,
+      38.38,
+      41.44
+    ],
+    "none_old": [
+      74.49,
+      445.06,
+      1144.99,
+      6539.57
+    ],
+    "none_like": [
+      30.96,
+      25.81,
+      49.12,
+      91.33
+    ],
+    "none_fts": [
+      21.71,
+      18.53,
+      17.82,
+      31.02
+    ],
+    "widget_old": [
+      30.9,
+      319.2,
+      853.04,
+      5617.53
+    ],
+    "widget_new": [
+      1.56,
+      0.19,
+      1.48,
+      1.08
+    ],
+    "cal_old": [
+      12.35,
+      24.08,
+      19.52,
+      24.8
+    ],
+    "cal_new": [
+      7.02,
+      11.56,
+      8.74,
+      18.94
+    ],
+    "create_old": [
+      10.39,
+      9.07,
+      4.95,
+      12.89
+    ],
+    "create_new": [
+      6.03,
+      6.83,
+      7.61,
+      11.22
+    ],
+    "refresh_old": [
+      163.64,
+      859.25,
+      2035.47,
+      12228.57
+    ],
+    "refresh_new": [
+      82.39,
+      52.38,
+      44.49,
+      93.67
+    ]
+  },
+  "khoi_dong": {
+    "A0": {
+      "ttid": [
+        243,
+        233,
+        268
+      ],
+      "ttfd": [
+        598,
+        546,
+        643
+      ]
+    },
+    "A1": {
+      "ttid": [
+        252,
+        240,
+        277
+      ],
+      "ttfd": [
+        606,
+        545,
+        669
+      ]
+    },
+    "A2a": {
+      "ttid": [
+        206,
+        200,
+        232
+      ],
+      "ttfd": [
+        448,
+        407,
+        483
+      ]
+    },
+    "A2": {
+      "ttid": [
+        211,
+        193,
+        238
+      ],
+      "ttfd": [
+        452,
+        401,
+        468
+      ]
+    },
+    "A3": {
+      "ttid": [
+        217,
+        208,
+        239
+      ],
+      "ttfd": [
+        448,
+        425,
+        471
+      ]
+    }
+  },
+  "chup": {
+    "cu": {
+      "shot_ms": [
+        1232,
+        1243,
+        1337,
+        1290,
+        1312,
+        1338,
+        1280,
+        1335,
+        1309,
+        1225
+      ],
+      "norm_ms": [
+        378,
+        341,
+        404,
+        349,
+        344,
+        400,
+        346,
+        396,
+        383,
+        339
+      ],
+      "mb": [
+        96,
+        96,
+        96,
+        96,
+        96,
+        96,
+        96,
+        96,
+        96,
+        96
+      ],
+      "photos_per_5": "2/5",
+      "late_loc": "0/2"
+    },
+    "moi": {
+      "shot_ms": [
+        449,
+        477,
+        448,
+        455,
+        472,
+        434,
+        475,
+        490,
+        485,
+        446,
+        445,
+        443,
+        492,
+        464,
+        438
+      ],
+      "norm_ms": [
+        234,
+        219,
+        242,
+        250,
+        265,
+        250,
+        267,
+        239,
+        273,
+        262,
+        269,
+        275,
+        241,
+        278,
+        240
+      ],
+      "mb": [
+        76,
+        76,
+        76,
+        76,
+        76,
+        76,
+        81,
+        76,
+        76,
+        76,
+        76,
+        77,
+        76,
+        76,
+        76
+      ],
+      "photos_per_5": "3/5",
+      "late_loc": "2/2",
+      "late_range_s": "25,7–27,8"
+    }
+  },
+  "dot2": {
+    "burst_cu": "15.572",
+    "burst_moi": "6.094",
+    "burst_pct": "−61%",
+    "burst_done_cu": "15.572",
+    "burst_done_moi": "6.692",
+    "burst_done_pct": "−57%",
+    "ignored_cu": "40",
+    "ignored_moi": "10",
+    "camera_cu": "695",
+    "camera_moi": "668",
+    "camera_pct": "−4%",
+    "bind_cu": "2",
+    "bind_moi": "1",
+    "indoor_fix_cu": "12.015",
+    "indoor_fix_moi": "2.125",
+    "indoor_att_cu": "11.546",
+    "indoor_att_moi": "650",
+    "move_ok_cu": "0/2",
+    "move_ok_moi": "2/2",
+    "move_fix_ms": "670–692",
+    "coarse_ok_cu": "0/3",
+    "coarse_ok_moi": "3/3",
+    "late_ok_cu": "0/2",
+    "late_ok_moi": "2/2",
+    "save_cu": "265",
+    "save_moi": "32",
+    "save_pct": "−88%",
+    "widget_cu": "123",
+    "widget_moi": "48",
+    "widgets": "2",
+    "ttid_cu": "206",
+    "ttid_moi": "205",
+    "ttfd_cu": "363",
+    "ttfd_moi": "342",
+    "ttfd_pct": "−6%",
+    "dbopen_cu": "24",
+    "dbopen_moi": "1",
+    "sql_cu": "60",
+    "sql_moi": "0",
+    "work_cu": "3",
+    "work_moi": "9"
+  },
+  "em": {
+    "page_old_1k": "90",
+    "page_old_10k": "612",
+    "page_old_50k": "5.121",
+    "page_new_1k": "8,8",
+    "page_new_10k": "7,1",
+    "page_new_50k": "8,5",
+    "page_pct": "−99,8%",
+    "page_x": "605",
+    "heap_old_50k_mb": "37",
+    "widget_old_50k": "4.133",
+    "widget_new_50k": "0,6",
+    "widget_cand_old_50k": "95",
+    "widget_cand_new_50k": "0,5",
+    "cal_old_50k": "28,4",
+    "cal_new_50k": "7,4",
+    "cal_pct": "−73,9%",
+    "none_old_50k": "5.136",
+    "none_like_50k": "42,2",
+    "none_fts_50k": "7,2",
+    "paging_range": "20–47",
+    "search_r0": "77",
+    "search_r1": "17",
+    "search_pct": "−78%",
+    "heap_r0": "47,2",
+    "heap_r1": "22,4",
+    "ttfd_r0": "2.432",
+    "ttfd_r1": "1.735",
+    "apk_pct": "−21,7%",
+    "dex_pct": "−88,9%",
+    "dex_files": "4 → 1",
+    "flow_old": "1",
+    "flow_new": "0",
+    "n7_range": "1,25–4,00",
+    "n4_skippable": "143/143"
+  }
+}

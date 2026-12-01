@@ -27,3 +27,4 @@ rootProject.name = "BillLocket"
 
 include(":app")
 include(":macrobenchmark")
+include(":baselineprofile")
