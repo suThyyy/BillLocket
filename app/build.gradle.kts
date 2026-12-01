@@ -41,7 +41,7 @@ android {
                 "proguard-rules.pro",
             )
         }
-        // Release-like build for Macrobenchmark (docs/21-PERFORMANCE-MEASUREMENT-PLAN.md).
+        // Release-like build for Macrobenchmark (docs/04-do-luong/21-PERFORMANCE-MEASUREMENT-PLAN.md).
         // Same applicationId as debug/release: content-provider authorities are hard-coded.
         create("benchmark") {
             initWith(getByName("release"))

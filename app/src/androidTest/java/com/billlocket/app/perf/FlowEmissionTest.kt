@@ -46,7 +46,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * S7 + H4/H5/H7 verification (docs/21):
+ * S7 + H4/H5/H7 verification (docs/04-do-luong/21):
  * - Checks parity of optimized `observeWidgetPhoto`, `widgetPhotoCandidates`, and `observeMapPhotos`
  *   against their legacy implementations.
  * - Measures Flow re-emissions (before and after `distinctUntilChanged`) across calendar, widget

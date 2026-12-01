@@ -3,7 +3,7 @@ plugins {
     alias(libs.plugins.jetbrains.kotlin.android)
 }
 
-// Macrobenchmarks for docs/21-PERFORMANCE-MEASUREMENT-PLAN.md.
+// Macrobenchmarks for docs/04-do-luong/21-PERFORMANCE-MEASUREMENT-PLAN.md.
 // Run:  ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest
 //       -Pandroid.testInstrumentationRunnerArguments.perfCount=10000
 android {

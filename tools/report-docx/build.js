@@ -1,4 +1,4 @@
-// Markdown (docs/report/BAO-CAO.md) -> Word, theo bố cục báo cáo Nhóm 2.
+// Markdown (docs/01-bao-cao/BAO-CAO.md) -> Word, theo bố cục báo cáo Nhóm 2.
 const fs = require('fs');
 const path = require('path');
 const d = require('docx');

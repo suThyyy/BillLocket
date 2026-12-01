@@ -13,7 +13,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 
 /**
- * Shared config for all benchmarks (docs/21-PERFORMANCE-MEASUREMENT-PLAN.md).
+ * Shared config for all benchmarks (docs/04-do-luong/21-PERFORMANCE-MEASUREMENT-PLAN.md).
  * Override with instrumentation args, e.g. `-Pandroid.testInstrumentationRunnerArguments.perfCount=50000`.
  *
  * - perfCount       (10000) dataset size: D1=1000, D2=10000, D3=50000

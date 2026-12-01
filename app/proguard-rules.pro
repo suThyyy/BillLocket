@@ -1,4 +1,4 @@
-# R8 rules for BillLocket (docs/report/logs/startup.md lists why each rule exists).
+# R8 rules for BillLocket (inline comments below list why each rule exists).
 # Libraries in use (Room, Hilt, WorkManager, Glance, Compose, coroutines, ML Kit, Maps) ship their own
 # consumer rules; only app-specific reflection and persisted names are covered here.
 

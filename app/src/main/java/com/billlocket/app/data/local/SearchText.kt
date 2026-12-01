@@ -4,7 +4,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import java.text.Normalizer
 
 /**
- * O3 (docs/21-PERFORMANCE-MEASUREMENT-PLAN.md): text stored in and matched against the FTS4 table
+ * O3 (docs/04-do-luong/21-PERFORMANCE-MEASUREMENT-PLAN.md): text stored in and matched against the FTS4 table
  * `transaction_search`.
  *
  * The FTS4 `simple` tokenizer only folds ASCII case, so a raw note "Cà phê" could not be found by

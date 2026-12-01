@@ -2,7 +2,7 @@
 
 Demo chạy trên **một điện thoại**, hai app cài song song, cùng bộ dữ liệu **D2b = 20.000 giao dịch (6 năm)**. Mỗi đoạn mở bằng một câu theo khung **Vấn đề – Công cụ – Kỳ vọng** (góp ý G3 của thầy), rồi làm cùng một thao tác trên bản **Trước**, sau đó bản **Sau**.
 
-Nguồn: [KHAO-SAT-KICH-BAN-DU-LIEU.md](KHAO-SAT-KICH-BAN-DU-LIEU.md) §4, [KHAO-SAT-UX-CHUP-ANH.md](KHAO-SAT-UX-CHUP-ANH.md) §6, [HUONG-DAN-DO.md](HUONG-DAN-DO.md) §3.1. Slide 13 tóm tắt các đoạn chính.
+Nguồn: [KHAO-SAT-KICH-BAN-DU-LIEU.md](../03-khao-sat/KHAO-SAT-KICH-BAN-DU-LIEU.md) §4, [KHAO-SAT-UX-CHUP-ANH.md](../03-khao-sat/KHAO-SAT-UX-CHUP-ANH.md) §6, [HUONG-DAN-DO.md](../04-do-luong/HUONG-DAN-DO.md) §3.1. Slide 13 tóm tắt các đoạn chính.
 
 | App | Tên trên máy | Gói | APK | Biểu tượng đo |
 | --- | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ Nguồn: [KHAO-SAT-KICH-BAN-DU-LIEU.md](KHAO-SAT-KICH-BAN-DU-LIEU.md) §4, [KHAO
 
 > **Cảnh báo:** `com.billlocket.app` trùng gói với app BillLocket thường. Cài bản `benchmark` và chạy `PerfSeedActivity` sẽ **xóa toàn bộ giao dịch đang có** của gói đó. Chỉ làm trên máy dành riêng cho đo và demo, không dùng máy đang lưu dữ liệu thật.
 
-Chạy trong PowerShell, tại thư mục gốc repo (đã đặt `JAVA_HOME`, `ANDROID_HOME` như [HUONG-DAN-DO.md](HUONG-DAN-DO.md) §1.1):
+Chạy trong PowerShell, tại thư mục gốc repo (đã đặt `JAVA_HOME`, `ANDROID_HOME` như [HUONG-DAN-DO.md](../04-do-luong/HUONG-DAN-DO.md) §1.1):
 
 ```powershell
 .\gradlew.bat :app:assembleBefore :app:assembleBenchmark

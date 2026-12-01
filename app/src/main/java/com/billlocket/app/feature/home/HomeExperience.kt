@@ -63,7 +63,7 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectUiState()
-    // TTFD for Macrobenchmark (docs/21): Home is "fully drawn" once the calendar month has loaded.
+    // TTFD for Macrobenchmark (docs/04-do-luong/21): Home is "fully drawn" once the calendar month has loaded.
     ReportDrawnWhen { !state.isLoading }
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {

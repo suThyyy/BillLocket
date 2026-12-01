@@ -30,7 +30,7 @@ import java.time.LocalDate
 import java.util.UUID
 
 /**
- * O1 safety net (docs/21): the SQL `page()` must return exactly what the legacy in-memory `page()`
+ * O1 safety net (docs/04-do-luong/21): the SQL `page()` must return exactly what the legacy in-memory `page()`
  * returned (same rows, order, names, thumbnails and next cursor) for every filter the app uses.
  */
 @RunWith(AndroidJUnit4::class)

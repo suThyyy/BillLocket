@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 
 root = sys.argv[1]
 perf = os.path.join(root, 'docs', 'assets', 'perf')
-out = os.path.join(root, 'docs', 'assets', 'report')
+out = os.path.join(root, 'docs', '01-bao-cao', 'hinh')
 os.makedirs(out, exist_ok=True)
 plt.rcParams.update({'font.family': 'Times New Roman', 'font.size': 12, 'axes.spines.top': False, 'axes.spines.right': False})
 GREY, BLUE = '#9a9a9a', '#1f5aa6'

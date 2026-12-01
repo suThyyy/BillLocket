@@ -1,6 +1,6 @@
 # Xuất báo cáo Word
 
-Chuyển `docs/report/BAO-CAO.md` thành `docs/report/BAO-CAO.docx` (và bản PDF xem trước) theo bố cục báo cáo Nhóm 2: khổ Letter, lề 2,54 cm, Times New Roman 13, tiêu đề chương in hoa đậm 18 căn giữa, mục lục và danh mục hình/bảng/đoạn mã tự động có số trang, số trang góc phải dưới.
+Chuyển `docs/01-bao-cao/BAO-CAO.md` thành `docs/01-bao-cao/BAO-CAO.docx` (và bản PDF xem trước) theo bố cục báo cáo Nhóm 2: khổ Letter, lề 2,54 cm, Times New Roman 13, tiêu đề chương in hoa đậm 18 căn giữa, mục lục và danh mục hình/bảng/đoạn mã tự động có số trang, số trang góc phải dưới.
 
 Yêu cầu: Node.js, Python có Pillow và matplotlib (`pip install pillow matplotlib`), Microsoft Word (để cập nhật mục lục và xuất PDF).
 
@@ -8,10 +8,10 @@ Yêu cầu: Node.js, Python có Pillow và matplotlib (`pip install pillow matpl
 cd tools\report-docx
 npm install
 python arch.py arch.png
-python overview.py ..\..\docs\assets\report\buc-tranh-tong-the.png
+python overview.py ..\..\docs\01-bao-cao\hinh\buc-tranh-tong-the.png
 python charts.py ..\..
-node build.js ..\..\docs\report\BAO-CAO.md raw.docx arch.png logo.png
-.\finalize.ps1 -In "$PWD\raw.docx" -OutDocx "$PWD\..\..\docs\report\BAO-CAO.docx" -OutPdf "$PWD\..\..\docs\report\BAO-CAO.pdf"
+node build.js ..\..\docs\01-bao-cao\BAO-CAO.md raw.docx arch.png logo.png
+.\finalize.ps1 -In "$PWD\raw.docx" -OutDocx "$PWD\..\..\docs\01-bao-cao\BAO-CAO.docx" -OutPdf "$PWD\..\..\docs\01-bao-cao\BAO-CAO.pdf"
 ```
 
 | Tệp | Vai trò |

@@ -35,7 +35,7 @@ private val LocketBorder = Color(0x33FFD600)
 private val LocketMuted = Color(0xFF9E9E9E)
 private val LocketWarning = Color(0xFFFFB74D)
 
-/** Suggestions read by the BillLocket AI service from the primary photo (docs/20 §2.4). */
+/** Suggestions read by the BillLocket AI service from the primary photo (docs/06-ky-thuat/20 §2.4). */
 @Composable
 fun ReceiptSuggestionCard(
     state: ReceiptSuggestionState,

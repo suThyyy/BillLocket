@@ -34,7 +34,7 @@ import java.time.YearMonth
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 
-/** O4 (docs/21): SQL calendar/widget paths return what the legacy paths returned, and emit less. */
+/** O4 (docs/04-do-luong/21): SQL calendar/widget paths return what the legacy paths returned, and emit less. */
 @RunWith(AndroidJUnit4::class)
 class CalendarFlowTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()

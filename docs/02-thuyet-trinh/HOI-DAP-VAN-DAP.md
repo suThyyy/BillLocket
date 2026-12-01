@@ -1,6 +1,6 @@
 # Câu hỏi vấn đáp dự kiến — BillLocket
 
-Buổi báo cáo của nhóm là **thứ 6, 4/12/2026**. Thầy Lê Bá Cường hỏi **bất kỳ thành viên nào** về cơ chế kỹ thuật, kể cả phần mình không trực tiếp làm, và chấm **chung cho cả nhóm** (xem `GOP-Y-GIANG-VIEN.md`). Thầy từng chê Nhóm 8 sơ sài vì không trả lời được từng thành viên (câu LRU), và chê Nhóm 3 chỉ giảm dung lượng APK (câu R8 cắt thư viện thế nào). Mỗi câu nên nói được: *vấn đề → cơ chế → trong BillLocket làm ở đâu → số đo*.
+Buổi báo cáo của nhóm là **thứ 6, 4/12/2026**. Thầy Lê Bá Cường hỏi **bất kỳ thành viên nào** về cơ chế kỹ thuật, kể cả phần mình không trực tiếp làm, và chấm **chung cho cả nhóm** (xem [GOP-Y-GIANG-VIEN.md](../03-khao-sat/GOP-Y-GIANG-VIEN.md)). Thầy từng chê Nhóm 8 sơ sài vì không trả lời được từng thành viên (câu LRU), và chê Nhóm 3 chỉ giảm dung lượng APK (câu R8 cắt thư viện thế nào). Mỗi câu nên nói được: *vấn đề → cơ chế → trong BillLocket làm ở đâu → số đo*.
 
 ## Cách dùng
 
@@ -78,7 +78,7 @@ Có 7 mảng: khởi động, dựng hình/độ mượt, bộ nhớ, dữ liệ
 - `CompilationMode.None` xóa mã đã biên dịch trước mỗi lượt, để đo trường hợp xấu nhất; `Partial(BaselineProfileMode.Require)` thì cài kèm Baseline Profile.
 
 **4. Vì sao đo trên emulator có hạn chế?**
-Emulator dùng chung CPU, RAM và GPU giả lập với máy tính, nên TTID và frame time tuyệt đối sai lệch. Số emulator chỉ dùng so sánh tương đối giữa các cấu hình; số chính thức đo trên máy thật theo `HUONG-DAN-DO.md`.
+Emulator dùng chung CPU, RAM và GPU giả lập với máy tính, nên TTID và frame time tuyệt đối sai lệch. Số emulator chỉ dùng so sánh tương đối giữa các cấu hình; số chính thức đo trên máy thật theo `docs/04-do-luong/HUONG-DAN-DO.md`.
 
 ## B. Nhóm 1–2: dữ liệu cục bộ
 

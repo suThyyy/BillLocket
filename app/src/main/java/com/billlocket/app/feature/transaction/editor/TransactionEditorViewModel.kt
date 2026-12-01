@@ -71,7 +71,7 @@ sealed interface TransactionEditorAction {
     data object ApplyReceiptCategory : TransactionEditorAction
     data object ApplyReceiptNote : TransactionEditorAction
     data object DismissReceiptSuggestion : TransactionEditorAction
-    /** Fill the form from one typed or spoken sentence (docs/20 §3). */
+    /** Fill the form from one typed or spoken sentence (docs/06-ky-thuat/20 §3). */
     data class QuickEntry(val text: String, val source: QuickEntrySource) : TransactionEditorAction
     data object UndoQuickEntry : TransactionEditorAction
     data object DismissQuickEntry : TransactionEditorAction
@@ -615,7 +615,7 @@ class TransactionEditorViewModel @Inject constructor(
     }
 
     /**
-     * Ask the AI service about the primary photo of a new expense (docs/20 §2.4). Runs at most once
+     * Ask the AI service about the primary photo of a new expense (docs/06-ky-thuat/20 §2.4). Runs at most once
      * per photo; any failure leaves the editor exactly as it works without the service.
      */
     private fun checkAndTriggerReceipt(images: List<DraftImage> = _state.value.images) {

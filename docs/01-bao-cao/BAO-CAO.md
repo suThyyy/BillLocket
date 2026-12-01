@@ -156,7 +156,7 @@
 Hiệu năng một app Android gồm nhiều mảng, mỗi mảng có công cụ đo và kỹ thuật riêng. Hình 1.1 và Bảng 1.1 đặt các mảng cạnh nhau và đánh dấu phần đề tài tập trung.
 
 <div align="center">
-<img src="../assets/report/buc-tranh-tong-the.png" width="640" alt="Các mảng hiệu năng của ứng dụng di động và phạm vi đề tài" />
+<img src="hinh/buc-tranh-tong-the.png" width="640" alt="Các mảng hiệu năng của ứng dụng di động và phạm vi đề tài" />
 </div>
 
 *Hình 1.1. Các mảng hiệu năng của ứng dụng di động và phạm vi của đề tài*
@@ -624,19 +624,19 @@ Quy trình đo: trên máy thật giữ pin > 50%, đóng app nền, cài sạch
 R0 là bản gốc, R1 bật cả ba nhóm tối ưu dữ liệu. Số khởi động trên emulator chỉ có 2–5 lần hợp lệ và khoảng min–max chồng lấn, nên kết luận về khởi động lấy từ máy thật (mục 4.5.3). Frame time trên emulator đi qua GPU giả lập nên chỉ để tham khảo.
 
 <div align="center">
-<img src="../assets/report/do-thi-page-theo-n.png" width="600" alt="Thời gian page theo số giao dịch" />
+<img src="hinh/do-thi-page-theo-n.png" width="600" alt="Thời gian page theo số giao dịch" />
 </div>
 
 *Hình 4.1. Thời gian `repo.page(all, 50)` theo số giao dịch: bản cũ tăng theo N, bản mới gần như phẳng (emulator)*
 
 <div align="center">
-<img src="../assets/report/do-thi-paging-theo-trang.png" width="600" alt="Thời gian tải mỗi trang theo độ sâu trang" />
+<img src="hinh/do-thi-paging-theo-trang.png" width="600" alt="Thời gian tải mỗi trang theo độ sâu trang" />
 </div>
 
 *Hình 4.2. Thời gian tải mỗi trang của Tìm kiếm với keyset theo độ sâu trang (emulator)*
 
 <div align="center">
-<img src="../assets/report/do-thi-bang-b-tim-kiem.png" width="620" alt="Thời gian tìm kiếm và heap qua các bước tối ưu" />
+<img src="hinh/do-thi-bang-b-tim-kiem.png" width="620" alt="Thời gian tìm kiếm và heap qua các bước tối ưu" />
 </div>
 
 *Hình 4.3. Thời gian tìm kiếm và heap đỉnh qua các bước tối ưu R0–R4 (emulator, D1)*
@@ -646,7 +646,7 @@ R0 là bản gốc, R1 bật cả ba nhóm tối ưu dữ liệu. Số khởi đ
 Phép đo truy vấn S8 đã chạy trên realme RMX3370 (Snapdragon 870, 8 GB, Android 13) ở 1k / 10k / 20k / 50k giao dịch. Mỗi số là trung vị của 7 lần đo sau 2 lần làm nóng, trên bản build debug và cơ sở dữ liệu trong bộ nhớ. Vì vậy số này chỉ dùng để so tương đối giữa bản cũ và bản mới; thời gian tuyệt đối trên bản release sẽ thấp hơn. Khởi động lạnh và chụp ảnh đo trên bản build benchmark (release, không debuggable).
 
 <div align="center">
-<img src="../assets/report/do-thi-may-that-theo-n.png" width="640" alt="Thời gian theo số giao dịch trên máy thật" />
+<img src="hinh/do-thi-may-that-theo-n.png" width="640" alt="Thời gian theo số giao dịch trên máy thật" />
 </div>
 
 *Hình 4.4. Thời gian theo số giao dịch trên thiết bị thật: mở lịch sử, tìm từ không có, bấm Lưu rồi Home và widget tính lại (trung vị 7 lần, trục log)*

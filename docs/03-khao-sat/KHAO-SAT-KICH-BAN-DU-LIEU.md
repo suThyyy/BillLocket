@@ -5,7 +5,7 @@ Tài liệu này trả lời hai câu hỏi của nhóm:
 1. Bộ dữ liệu 1k / 10k / 50k giao dịch có hợp với cách một người dùng thật dùng app nhiều năm không?
 2. Demo "app trước và sau tối ưu" như Nhóm 2 thì làm thế nào với BillLocket?
 
-Kết luận dẫn tới thay đổi trong [KE-HOACH-HOAN-THIEN.md](KE-HOACH-HOAN-THIEN.md).
+Kết luận dẫn tới các điều chỉnh trong [HUONG-DAN-DO.md](../04-do-luong/HUONG-DAN-DO.md) và [BAO-CAO.md](../01-bao-cao/BAO-CAO.md).
 
 ## 1. BillLocket là app offline: mọi chi phí nằm trên máy người dùng
 
@@ -144,7 +144,7 @@ Mỗi đoạn mở bằng một câu theo khung "**vấn đề – công cụ �
 
 ## 5. Việc cần làm sau khảo sát
 
-1. Đổi `defaultMonths` theo mật độ 280/tháng, tăng `VERSION`, thêm D2b vào script đo và [HUONG-DAN-DO.md](HUONG-DAN-DO.md).
+1. Đổi `defaultMonths` theo mật độ 280/tháng, tăng `VERSION`, thêm D2b vào script đo và [HUONG-DAN-DO.md](../04-do-luong/HUONG-DAN-DO.md).
 2. Thêm biến thể `before` và ô số trên màn hình.
 3. Đo kích thước ảnh thật (10 ảnh chụp qua app).
 4. Sửa báo cáo:

@@ -26,7 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * EXPLAIN QUERY PLAN evidence + N7 thumbnail subquery evaluation (docs/21, docs/report/00-PLAN-REVIEW.md).
+ * EXPLAIN QUERY PLAN evidence + N7 thumbnail subquery evaluation (docs/04-do-luong/21, docs/01-bao-cao/BAO-CAO.md).
  *
  * Run on device/emulator:
  * ```

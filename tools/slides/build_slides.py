@@ -20,8 +20,8 @@ from lxml import etree
 sys.stdout.reconfigure(encoding="utf-8")
 ROOT = Path(__file__).resolve().parents[2]
 DATA = json.loads((Path(__file__).parent / "data.json").read_text(encoding="utf-8"))
-IMG = ROOT / "docs" / "assets" / "report"
-OUT = ROOT / "docs" / "report" / "slides" / "BillLocket-TUPMDD.pptx"
+IMG = ROOT / "docs" / "01-bao-cao" / "hinh"
+OUT = ROOT / "docs" / "02-thuyet-trinh" / "BillLocket-TUPMDD.pptx"
 
 W, H = 13.333, 7.5
 FONT = "Calibri"

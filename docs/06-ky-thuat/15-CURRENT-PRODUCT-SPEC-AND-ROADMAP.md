@@ -342,7 +342,7 @@ Common behavior:
 
 ### G1 — Google Maps configuration and release rehearsal
 
-BL-040 resolved the architecture/documentation mismatch: ADR-016 and `docs/07-MAP-PROVIDER.md` now define Google Maps Compose as the active renderer. Remaining operational checks are intentionally narrower:
+BL-040 resolved the architecture/documentation mismatch: ADR-016 and `docs/06-ky-thuat/07-MAP-PROVIDER.md` now define Google Maps Compose as the active renderer. Remaining operational checks are intentionally narrower:
 
 - keep the real key only in ignored `secrets.properties`;
 - restrict it to `com.billlocket.app`, the installed signing certificate and Maps SDK for Android;

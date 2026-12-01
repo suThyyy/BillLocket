@@ -1,7 +1,7 @@
-# Xuất từng slide ra PNG để kiểm tra bằng mắt (cần PowerPoint trên Windows).
+﻿# Xuất từng slide ra PNG để kiểm tra bằng mắt (cần PowerPoint trên Windows).
 # Dùng: powershell -File tools/slides/render.ps1 [-OutDir <thư mục>]
 param(
-    [string]$Pptx = (Join-Path $PSScriptRoot '..\..\docs\report\slides\BillLocket-TUPMDD.pptx'),
+    [string]$Pptx = (Join-Path $PSScriptRoot '..\..\docs\02-thuyet-trinh\BillLocket-TUPMDD.pptx'),
     [string]$OutDir = (Join-Path $env:TEMP 'billlocket-slides-render')
 )
 $Pptx = (Resolve-Path $Pptx).Path

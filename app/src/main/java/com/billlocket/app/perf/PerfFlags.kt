@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Before/after switch for docs/21-PERFORMANCE-MEASUREMENT-PLAN.md.
+ * Before/after switch for docs/04-do-luong/21-PERFORMANCE-MEASUREMENT-PLAN.md.
  *
  * Release builds always run the optimized paths: nothing in `main` writes `false`, and the only UI that
  * can (PerfControlActivity) exists in the debug/benchmark source sets. Keeping the legacy path lets the

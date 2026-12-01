@@ -69,7 +69,7 @@ data class QuickEntryFill(
 )
 
 /**
- * docs/20 §3.3: amount and date from the rules win when found; the service supplies the rest.
+ * docs/06-ky-thuat/20 §3.3: amount and date from the rules win when found; the service supplies the rest.
  * Category and account must exist, be active and (for category) match the final type.
  */
 fun mergeQuickEntry(

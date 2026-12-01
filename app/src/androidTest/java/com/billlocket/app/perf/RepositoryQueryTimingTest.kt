@@ -41,7 +41,7 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * S8 in docs/21-PERFORMANCE-MEASUREMENT-PLAN.md: repository/DAO timing without UI, on an in-memory DB.
+ * S8 in docs/04-do-luong/21-PERFORMANCE-MEASUREMENT-PLAN.md: repository/DAO timing without UI, on an in-memory DB.
  *
  * Opt-in (skipped otherwise):
  * ```

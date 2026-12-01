@@ -241,7 +241,7 @@ Các hạng mục dưới đây **đã làm trong 4 nhóm + topic chụp ảnh**
 
 ## 3. Đề xuất 5 tính năng mới có "bài toán tối ưu" rõ để nghiên cứu
 
-Các đề xuất dưới đây **không trùng** với phần đã cài đặt (FTS4, AI server Qwen trong `docs/19–20`, ML Kit Image Labeling) và đều có **bài toán tối ưu hiệu năng/pin/bộ nhớ/dung lượng** rõ ràng để thực nghiệm và vẽ đồ thị:
+Các đề xuất dưới đây **không trùng** với phần đã cài đặt (FTS4, AI server Qwen trong `docs/06-ky-thuat/19–20`, ML Kit Image Labeling) và đều có **bài toán tối ưu hiệu năng/pin/bộ nhớ/dung lượng** rõ ràng để thực nghiệm và vẽ đồ thị:
 
 | Mã | Tính năng mới | Bài toán tối ưu cốt lõi | Cách đo trên máy thật (RMX3370) | Công sức |
 | --- | --- | --- | --- | --- |

@@ -4,7 +4,7 @@ Mục đích: làm cơ sở cho chủ đề báo cáo **"Tối ưu trải nghi�
 
 ## Hiện trạng BillLocket (đã xác nhận trong mã và đo sơ bộ)
 
-- **Luồng chụp bị chặn tuần tự** (`CaptureExperience.kt`, `CaptureViewModel.kt`, `AndroidMediaStore.kt`): bấm chụp → `isProcessing = true` → khóa nút chụp (hiện `CircularProgressIndicator`), nút "Chọn ảnh" và nút "Tiếp tục" cho tới khi CameraX ghi xong file tạm **và** `normalize()` chạy xong (giải mã ảnh 16 MP nguyên kích thước vì chỉ giảm mẫu khi cạnh dài > 5.120 px, xoay EXIF tạo bản sao bitmap thứ hai, thu nhỏ về 2.560 px, nén JPEG 88, tính SHA-256). Trên máy thật **realme RMX3370** (Snapdragon 870, 8 GB, Android 13, ColorOS CN), bước chuẩn hóa tốn **~370–420 ms** mỗi tấm và đỉnh native heap tăng **+96 MB** (theo [BAN-GIAO.md](BAN-GIAO.md), `capture-normalize.csv` ghi trung vị ~418 ms và +96 MB; nhánh thử `perf/tt-capture` với B2+B3 giảm còn ~297 ms và +76 MB, chưa gộp).
+- **Luồng chụp bị chặn tuần tự** (`CaptureExperience.kt`, `CaptureViewModel.kt`, `AndroidMediaStore.kt`): bấm chụp → `isProcessing = true` → khóa nút chụp (hiện `CircularProgressIndicator`), nút "Chọn ảnh" và nút "Tiếp tục" cho tới khi CameraX ghi xong file tạm **và** `normalize()` chạy xong (giải mã ảnh 16 MP nguyên kích thước vì chỉ giảm mẫu khi cạnh dài > 5.120 px, xoay EXIF tạo bản sao bitmap thứ hai, thu nhỏ về 2.560 px, nén JPEG 88, tính SHA-256). Trên máy thật **realme RMX3370** (Snapdragon 870, 8 GB, Android 13, ColorOS CN), bước chuẩn hóa tốn **~370–420 ms** mỗi tấm và đỉnh native heap tăng **+96 MB** (theo [BAN-GIAO.md](../05-ban-giao/BAN-GIAO.md), `capture-normalize.csv` ghi trung vị ~418 ms và +96 MB; nhánh thử `perf/tt-capture` với B2+B3 giảm còn ~297 ms và +76 MB, chưa gộp).
 - **Gắn vị trí hay thất bại trong nhà trên ROM Trung Quốc** (`ImageLocationFeature.kt`, `CaptureViewModel.kt`): khi bật tự gắn vị trí, app làm nóng bằng `LocationManager` (không dùng Play Services), chạy song song `fused` / `gps` / `network` trong cửa sổ **12 s**. Fix mới chỉ nhận khi tuổi **≤ 30 s** và sai số **≤ 500 m**; cache `last-known` chỉ nhận khi tuổi **≤ 10 phút** và sai số **≤ 100 m**. Nếu thất bại, kết quả lỗi bị nhớ **30 s** và không thử lại; ảnh hiển thị *"Chưa có vị trí · Có thể thêm sau"*. Trên RMX3370 (ColorOS CN, trong nhà), ảnh thường không có vị trí.
 
 ---
@@ -150,7 +150,7 @@ Xếp hạng theo tỉ số **Tác động UX / Công sức** (P1 làm trước)
 
 ## 6. Gợi ý kịch bản demo trước/sau trên sân khấu (≤ 1 phút 30)
 
-Giữ đúng cấu trúc hai app cài song song (**BillLocket Trước** bên trái, **BillLocket Sau** bên phải) và công tắc **"Hiện thời gian bằng toast"** như [KICH-BAN-DEMO.md](KICH-BAN-DEMO.md). Chuẩn bị sẵn **5 tờ hóa đơn** xếp cạnh nhau trên bàn để thao tác lặp giống nhau.
+Giữ đúng cấu trúc hai app cài song song (**BillLocket Trước** bên trái, **BillLocket Sau** bên phải) và công tắc **"Hiện thời gian bằng toast"** như [KICH-BAN-DEMO.md](../02-thuyet-trinh/KICH-BAN-DEMO.md). Chuẩn bị sẵn **5 tờ hóa đơn** xếp cạnh nhau trên bàn để thao tác lặp giống nhau.
 
 - **0:00 – 0:15 · Câu mở (Vấn đề – Công cụ – Kỳ vọng):**
   - *"Vấn đề: khi chụp liên tiếp nhiều hóa đơn, bản Trước khóa nút chụp để chờ giải mã ảnh 16 MP và xoay nén xong mới cho chụp tiếp (~418 ms, đỉnh +96 MB), còn trong phòng học thì ảnh thường không có vị trí. Công cụ: hai bản cài song song có toast đo tổng thời gian chụp 5 tấm và ảnh chụp Memory Profiler. Kỳ vọng: bản Sau chụp liền tay 5 tấm không bị khựng và gắn vị trí ước tính ngay."*

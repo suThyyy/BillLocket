@@ -53,7 +53,7 @@ class TransactionRepositoryImpl @Inject constructor(
         if (PerfFlags.sqlAggregation) observeCalendarSql(range, filter) else observeCalendarLegacy(range, filter)
 
     /**
-     * O4 (docs/21): SQLite sums each day and returns only image URIs, instead of loading every
+     * O4 (docs/04-do-luong/21): SQLite sums each day and returns only image URIs, instead of loading every
      * transaction of the month with its images and grouping in Kotlin. Room re-runs the queries on
      * every write to these tables; `distinctUntilChanged` drops the re-emissions whose result did not
      * change (e.g. a write in another month), so Home does not re-render or reload the selected day.
@@ -132,7 +132,7 @@ class TransactionRepositoryImpl @Inject constructor(
         if (PerfFlags.sqlAggregation) observeMapPhotosSql(filter) else observeMapPhotosLegacy(filter)
 
     /**
-     * H7 (docs/21): loads only located images via dedicated range/unbounded queries, caches
+     * H7 (docs/04-do-luong/21): loads only located images via dedicated range/unbounded queries, caches
      * localized category names via Flow instead of calling `categoryDao.listAll()` on each
      * emission, and drops unchanged emissions with `distinctUntilChanged`.
      */
@@ -197,7 +197,7 @@ class TransactionRepositoryImpl @Inject constructor(
         if (PerfFlags.sqlAggregation) observeWidgetPhotoSql(selection) else observeWidgetPhotoLegacy(selection)
 
     /**
-     * H4 (docs/21): replaces full-table `observeActive()` + `categoryDao.listAll()` with an
+     * H4 (docs/04-do-luong/21): replaces full-table `observeActive()` + `categoryDao.listAll()` with an
      * indexed LIMIT 1 lookup and `distinctUntilChanged`. Uses a lightweight table-invalidation
      * trigger so `clock.nowEpochMillis()` stays fresh across emissions.
      */
@@ -282,7 +282,7 @@ class TransactionRepositoryImpl @Inject constructor(
             result
         } }
 
-    /** O1 (docs/21): filter, order and LIMIT in SQLite; only `limit + 1` rows are read. */
+    /** O1 (docs/04-do-luong/21): filter, order and LIMIT in SQLite; only `limit + 1` rows are read. */
     private suspend fun pageSql(filter: TransactionFilter, page: PageRequest): Page<TransactionSummary> {
         val accounts = accountDao.listAll().associate { it.id to financialNames.accountName(it.id, it.name) }
         val categories = categoryDao.listAll().associate { it.id to financialNames.categoryName(it.id, it.name) }

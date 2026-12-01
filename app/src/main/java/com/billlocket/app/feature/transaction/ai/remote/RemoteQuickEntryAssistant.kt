@@ -25,7 +25,7 @@ private const val NOTE_LIMIT = 60
 
 /**
  * Sends one sentence plus the names of active categories and accounts to the AI service
- * (docs/20 §3.4). Never balances, history or other notes.
+ * (docs/06-ky-thuat/20 §3.4). Never balances, history or other notes.
  */
 @Singleton
 class RemoteQuickEntryAssistant @Inject constructor(

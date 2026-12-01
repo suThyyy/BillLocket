@@ -1,6 +1,6 @@
 # Hướng dẫn tái lập toàn bộ phép đo hiệu năng BillLocket trên thiết bị thật
 
-Tài liệu này hướng dẫn từng bước để nhóm tự chạy lại toàn bộ bộ đo hiệu năng (`S1`–`S9`) trên thiết bị Android thật, tách đóng góp từng kỹ thuật bằng `PerfFlags`, thu thập minh chứng (JSON, Perfetto trace, `dumpsys`, logcat) và điền số liệu vào Bảng A, Bảng B trong [BAO-CAO.md](BAO-CAO.md).
+Tài liệu này hướng dẫn từng bước để nhóm tự chạy lại toàn bộ bộ đo hiệu năng (`S1`–`S9`) trên thiết bị Android thật, tách đóng góp từng kỹ thuật bằng `PerfFlags`, thu thập minh chứng (JSON, Perfetto trace, `dumpsys`, logcat) và điền số liệu vào Bảng A, Bảng B trong [BAO-CAO.md](../01-bao-cao/BAO-CAO.md).
 
 > **Cảnh báo dữ liệu:** Build `benchmark` dùng chung `applicationId = com.billlocket.app` với bản `debug`/`release` (do authority của ContentProvider được khai báo cố định). Khi cài bản `benchmark` hoặc chạy `PerfSeedActivity`, **bản ứng dụng cũ sẽ bị ghi đè và toàn bộ giao dịch hiện có trên máy sẽ bị xóa sạch**. Không chạy trên điện thoại đang lưu dữ liệu tài chính cá nhân.
 
@@ -73,7 +73,7 @@ Cờ `-PperfNoMinify=true` trong `app/build.gradle.kts` cho phép build biến t
 & "$env:ANDROID_HOME\cmdline-tools\latest\bin\apkanalyzer.bat" dex references app\build\outputs\apk\release\app-release-unsigned.apk
 ```
 
-> Nếu máy không cài `cmdline-tools`/`apkanalyzer`, có thể đọc trực tiếp kích thước tệp, số tệp `classes*.dex`, tổng `method_ids_size`/`class_defs_size` trong header DEX và dung lượng nén `res/` + `resources.arsc` bằng Python (`zipfile`, xem cách tính trong `docs/report/logs/startup.md`).
+> Nếu máy không cài `cmdline-tools`/`apkanalyzer`, có thể đọc trực tiếp kích thước tệp, số tệp `classes*.dex`, tổng `method_ids_size`/`class_defs_size` trong header DEX và dung lượng nén `res/` + `resources.arsc` bằng Python (`zipfile`).
 
 ---
 

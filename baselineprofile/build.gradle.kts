@@ -4,7 +4,7 @@ plugins {
     alias(libs.plugins.androidx.baselineprofile)
 }
 
-// Generates app/src/main/generated/baselineProfiles/baseline-prof.txt (docs/report/logs/startup.md).
+// Generates app/src/main/generated/baselineProfiles/baseline-prof.txt (docs/04-do-luong/HUONG-DAN-DO.md).
 // Run on a device/emulator API 28+ (rooted) or API 33+:  ./gradlew :app:generateBaselineProfile
 android {
     namespace = "com.billlocket.baselineprofile"

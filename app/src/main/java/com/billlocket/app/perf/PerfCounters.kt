@@ -21,7 +21,7 @@ data class FlowEmissionSnapshot(
 }
 
 /**
- * Low-overhead atomic counters for S7 (docs/21): tracks how often repository Flows re-emit
+ * Low-overhead atomic counters for S7 (docs/04-do-luong/21): tracks how often repository Flows re-emit
  * upstream vs. reach collectors after `distinctUntilChanged`.
  */
 object PerfCounters {

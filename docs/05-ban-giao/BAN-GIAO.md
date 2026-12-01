@@ -90,7 +90,7 @@ Khởi động lạnh ở 20k giao dịch, đo bằng `am start -W` và log "Ful
 - **Tách lỗi thật khỏi tối ưu:** chạm ra ngoài hộp thoại hỏi vị trí (hoặc chọn "Không, vẫn chụp") trước đây lưu TẮT vĩnh viễn và màn chụp không có chỗ bật lại → mọi ảnh "Chưa có vị trí". Đã sửa (`DismissLocationConsent` + chip **"Vị trí bật/tắt"** trên màn chụp). Sau sửa, ở điều kiện thường (trong nhà, Wi-Fi), cả CŨ và MỚI gắn vị trí **100%**.
 - **Chế độ MỚI:** mở khóa nút chụp ở `onCaptureStarted`, ghi file và chuẩn hóa ảnh chạy nền tuần tự qua `normalizeMutex` (ô chờ trên dải ảnh), nút "Tiếp tục" đợi xử lý xong; gộp B2+B3 (`ImageDecoder.setTargetSize` + xoay sau thu nhỏ); giữ vị trí phiên 5 phút, thử lại nền 8×3 s và gắn bù cho ảnh chờ.
 - Phần còn lại **~455 ms** là thời gian CameraX tới `onCaptureStarted` (lấy nét/đo sáng); chưa thử `CAPTURE_MODE_ZERO_SHUTTER_LAG` (hướng phát triển).
-- **Review chéo code chụp ảnh:** [review/REVIEW-capture-ux.md](review/REVIEW-capture-ux.md) (agent Antigravity) nêu 10 lỗi biên (tắt vị trí khi đang lấy, vượt 10 ảnh khi chọn ảnh lúc đang xử lý, bấm "Tiếp tục" hai lần, hủy khi ảnh đang chụp, ghi đè bản nháp…). Đã sửa cả 10, thêm test hồi quy trong `CaptureOptimizedFlowTest`, rồi đo lại: các số ở bảng trên là số của bản đã sửa.
+- **Review chéo code chụp ảnh:** [REVIEW-capture-ux.md](../03-khao-sat/REVIEW-capture-ux.md) (agent Antigravity) nêu 10 lỗi biên (tắt vị trí khi đang lấy, vượt 10 ảnh khi chọn ảnh lúc đang xử lý, bấm "Tiếp tục" hai lần, hủy khi ảnh đang chụp, ghi đè bản nháp…). Đã sửa cả 10, thêm test hồi quy trong `CaptureOptimizedFlowTest`, rồi đo lại: các số ở bảng trên là số của bản đã sửa.
 
 ### 2.4. Kết quả emulator (đo trước đó)
 
@@ -100,20 +100,19 @@ Khởi động lạnh ở 20k giao dịch, đo bằng `am start -W` và log "Ful
 
 **Mọi người (khoảng 30 phút):**
 1. File này.
-2. `docs/report/GOP-Y-GIANG-VIEN.md`: thầy đã chấm Nhóm 2, 8, 3 thế nào.
-3. `docs/report/BAO-CAO.pdf`: bản nộp (sinh lại từ `BAO-CAO.md`).
-4. `docs/report/HOI-DAP-VAN-DAP.md`: **44 câu, ai cũng phải trả lời được hết**. Thầy hỏi bất kỳ ai và chấm chung cả nhóm.
+2. `docs/03-khao-sat/GOP-Y-GIANG-VIEN.md`: thầy đã chấm Nhóm 2, 8, 3 thế nào.
+3. `docs/01-bao-cao/BAO-CAO.pdf`: bản nộp (sinh lại từ `BAO-CAO.md`).
+4. `docs/02-thuyet-trinh/HOI-DAP-VAN-DAP.md`: **44 câu, ai cũng phải trả lời được hết**. Thầy hỏi bất kỳ ai và chấm chung cả nhóm.
 
-**Người trình bày:** `docs/report/slides/BillLocket-TUPMDD.pptx` (14 slide, xem phần notes) và `docs/report/KICH-BAN-DEMO.md`.
+**Người trình bày:** `docs/02-thuyet-trinh/BillLocket-TUPMDD.pptx` (14 slide, xem phần notes) và `docs/02-thuyet-trinh/KICH-BAN-DEMO.md`.
 
 **Muốn hiểu sâu, hoặc agent review:**
-- `docs/report/KHAO-SAT-TONG-THE.md`: khảo sát thị trường, ngưỡng Android vitals, 12 hành trình người dùng.
-- `docs/report/KHAO-SAT-UX-CHUP-ANH.md`: khảo sát các app chụp hóa đơn/camera, ngưỡng Doherty/Nielsen, bài toán định vị trong nhà.
-- `docs/report/KHAO-SAT-KICH-BAN-DU-LIEU.md`: vì sao chọn mật độ 280 giao dịch/tháng; thiết kế demo hai app.
-- `docs/report/KE-HOACH-HOAN-THIEN.md`: kế hoạch theo góp ý của thầy.
-- `docs/report/HUONG-DAN-DO.md`: cách đo lại.
+- `docs/03-khao-sat/KHAO-SAT-TONG-THE.md`: khảo sát thị trường, ngưỡng Android vitals, 12 hành trình người dùng.
+- `docs/03-khao-sat/KHAO-SAT-UX-CHUP-ANH.md`: khảo sát các app chụp hóa đơn/camera, ngưỡng Doherty/Nielsen, bài toán định vị trong nhà.
+- `docs/03-khao-sat/KHAO-SAT-KICH-BAN-DU-LIEU.md`: vì sao chọn mật độ 280 giao dịch/tháng; thiết kế demo hai app.
+- `docs/04-do-luong/HUONG-DAN-DO.md`: cách đo lại.
 - `docs/assets/perf/real-rmx3370/README.txt`: cách đo từng file số liệu trên máy thật.
-- Kế hoạch gốc `docs/21-PERFORMANCE-MEASUREMENT-PLAN.md`; nhật ký `docs/report/LOG.md`; `docs/report/00-PLAN-REVIEW.md`.
+- Kế hoạch gốc `docs/04-do-luong/21-PERFORMANCE-MEASUREMENT-PLAN.md` (nhật ký và kế hoạch trung gian đã dọn khỏi worktree, xem lịch sử git nếu cần).
 
 **Mã tối ưu chính, để đọc khi bị hỏi "sửa ở đâu":**
 
@@ -131,16 +130,22 @@ Khởi động lạnh ở 20k giao dịch, đo bằng `am start -W` và log "Ful
 ## 4. Bản đồ thư mục
 
 ```
-docs/report/
-  BAO-CAO.md / .docx / .pdf     báo cáo (md là nguồn; docx/pdf sinh từ md)
-  slides/BillLocket-TUPMDD.pptx slide 14 trang (sinh từ tools/slides)
-  KICH-BAN-DEMO.md              kịch bản demo ≤ 5 phút (gồm chụp 3 hóa đơn)
-  HOI-DAP-VAN-DAP.md            44 câu vấn đáp + bảng tick
-  BAN-GIAO.md                   file này
-docs/assets/perf/
-  real-rmx3370/                 số đo MÁY THẬT (S8 theo N, khởi động, chụp ảnh & vị trí) + README.txt
-  final-emulator-api34/, o4-emulator-api37/ ...   số đo emulator
-docs/assets/report/             hình dùng trong báo cáo/slide (sinh bằng tools/report-docx/charts.py)
+docs/
+  README.md                     mục lục 1 trang (đọc gì trước, vai trò từng thư mục)
+  01-bao-cao/
+    BAO-CAO.md / .docx / .pdf   báo cáo (md là nguồn; docx/pdf sinh từ md)
+    hinh/                       hình/đồ thị dùng trong báo cáo/slide (sinh bằng tools/report-docx/charts.py)
+  02-thuyet-trinh/
+    BillLocket-TUPMDD.pptx      slide 14 trang (sinh từ tools/slides)
+    KICH-BAN-DEMO.md            kịch bản demo ≤ 5 phút (gồm chụp 3 hóa đơn)
+    HOI-DAP-VAN-DAP.md          44 câu vấn đáp + bảng tick
+  03-khao-sat/                  khảo sát thị trường, UX, dữ liệu, edge cases & góp ý giảng viên
+  04-do-luong/                  HUONG-DAN-DO.md, kế hoạch đo gốc, README dữ liệu
+  05-ban-giao/BAN-GIAO.md       file này
+  06-ky-thuat/                  tài liệu kiến trúc, đặc tả và ADR gốc của app
+  assets/perf/
+    real-rmx3370/               số đo MÁY THẬT (S8 theo N, khởi động, chụp ảnh & vị trí) + README.txt
+    final-emulator-api34/, o4-emulator-api37/ ...   số đo emulator
 tools/
   report-docx/   build.js (md → docx), finalize.ps1 (Word cập nhật mục lục + PDF), charts.py
   slides/        build_slides.py + data.json (mọi con số trên slide), render.ps1
@@ -166,8 +171,8 @@ Sửa nội dung ở **`BAO-CAO.md`**, không sửa thẳng file .docx, vì lầ
 ```powershell
 cd tools\report-docx; npm install
 python charts.py ..\..                      # nếu số liệu/đồ thị đổi
-node build.js ..\..\docs\report\BAO-CAO.md raw.docx arch.png logo.png
-.\finalize.ps1 -In "$PWD\raw.docx" -OutDocx "$PWD\..\..\docs\report\BAO-CAO.docx" -OutPdf "$PWD\..\..\docs\report\BAO-CAO.pdf"
+node build.js ..\..\docs\01-bao-cao\BAO-CAO.md raw.docx arch.png logo.png
+.\finalize.ps1 -In "$PWD\raw.docx" -OutDocx "$PWD\..\..\docs\01-bao-cao\BAO-CAO.docx" -OutPdf "$PWD\..\..\docs\01-bao-cao\BAO-CAO.pdf"
 ```
 
 Trước khi chạy `finalize.ps1`, **đóng file BAO-CAO.docx trong Word**: script điều khiển Word qua COM.
@@ -271,11 +276,11 @@ Mục tiêu: mỗi thành viên cho agent của mình review **một phần khá
 
 ```text
 Bạn review đề tài BillLocket (Android, Room/SQLite, Compose) cho môn Tối ưu phần mềm di động.
-Đọc docs/report/BAN-GIAO.md trước, rồi docs/report/GOP-Y-GIANG-VIEN.md.
+Đọc docs/05-ban-giao/BAN-GIAO.md trước, rồi docs/03-khao-sat/GOP-Y-GIANG-VIEN.md.
 Phần bạn review: <điền theo bảng 8.2>.
 Yêu cầu: tìm lỗi sai số liệu (đối chiếu docs/assets/perf/), lỗi kỹ thuật, chỗ thầy Lê Bá Cường có thể
 chất vấn (xem góp ý cho Nhóm 2/3/8), chỗ trình bày dài hoặc khó hiểu. Không bịa số, không viết lại toàn bộ.
-Xuất kết quả vào docs/report/review/REVIEW-<tên>.md theo mẫu ở BAN-GIAO.md §8.4.
+Xuất kết quả vào docs/03-khao-sat/REVIEW-<tên>.md theo mẫu ở BAN-GIAO.md §8.4.
 Chỉ sửa trực tiếp lỗi chính tả/định dạng nhỏ; thay đổi nội dung thì đề xuất, không tự sửa.
 ```
 
@@ -301,4 +306,4 @@ Sau khi có đủ review, một người tổng hợp các mục mức "Cao", s�
   - Lead làm hỏng 27 unit test vì `PerfMemory` dùng API Android trên JVM; đã sửa ở `f268f78`.
   - Mô tả `EXPLAIN QUERY PLAN` trong tài liệu khảo sát ban đầu viết sai; đã sửa ở `8d7b74b`.
   - Test bị treo do Android đóng băng app nền; đã sửa bằng `perf-s8-device.sh`.
-- Báo cáo ban đầu dài 95 trang vì lẫn nhật ký làm việc, đã rút còn 39 trang. Chi tiết quá trình nằm ở `LOG.md`, `00-PLAN-REVIEW.md` và lịch sử git.
+- Báo cáo ban đầu dài 95 trang vì lẫn nhật ký làm việc, đã rút còn 39 trang. Chi tiết quá trình nằm trong lịch sử git.

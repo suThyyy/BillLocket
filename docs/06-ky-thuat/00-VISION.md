@@ -46,5 +46,5 @@ Each transaction image may store an optional location. A full-screen map display
 
 ## Not V1
 
-All deferred ideas are maintained in `docs/FUTURE_FEATURES.md`. A feature appearing there is not authorization to implement it.
+All deferred ideas are maintained in `docs/06-ky-thuat/FUTURE_FEATURES.md`. A feature appearing there is not authorization to implement it.
 

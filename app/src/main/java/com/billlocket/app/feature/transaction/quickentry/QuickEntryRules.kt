@@ -6,7 +6,7 @@ import java.time.LocalDate
 import java.util.Locale
 
 /**
- * Deterministic parsing of a quick-entry sentence (docs/20 §3.3, step 1). Runs on the device,
+ * Deterministic parsing of a quick-entry sentence (docs/06-ky-thuat/20 §3.3, step 1). Runs on the device,
  * offline, and wins over the AI service for amount and date because rules cannot hallucinate.
  *
  * Mirrors `app/vn_numbers.py` of the AI service for money. Numbers written as words

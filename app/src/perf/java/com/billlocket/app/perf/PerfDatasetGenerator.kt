@@ -21,7 +21,7 @@ import kotlin.math.roundToLong
 import kotlin.random.Random
 
 /**
- * Deterministic perf dataset for docs/21-PERFORMANCE-MEASUREMENT-PLAN.md (D1/D2/D3).
+ * Deterministic perf dataset for docs/04-do-luong/21-PERFORMANCE-MEASUREMENT-PLAN.md (D1/D2/D3).
  *
  * Writes straight through SQLite (same tables, triggers and FTS rows the repository writes) so
  * 50k rows seed in seconds. Same [PerfSeedSpec] => byte-identical rows on every run.

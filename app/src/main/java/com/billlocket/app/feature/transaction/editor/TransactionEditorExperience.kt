@@ -316,7 +316,7 @@ fun TransactionEditorScreen(
                         onDismiss = { viewModel.onAction(TransactionEditorAction.DismissCategorySuggestion) },
                     )
 
-                    // 2c. Optional AI service suggestions: amount, category, note (docs/20 §2)
+                    // 2c. Optional AI service suggestions: amount, category, note (docs/06-ky-thuat/20 §2)
                     ReceiptSuggestionCard(
                         state = state.receiptState,
                         categories = state.categories,
@@ -326,7 +326,7 @@ fun TransactionEditorScreen(
                         onDismiss = { viewModel.onAction(TransactionEditorAction.DismissReceiptSuggestion) },
                     )
 
-                    // 2d. Quick entry from a sentence: what was filled, with undo (docs/20 §3)
+                    // 2d. Quick entry from a sentence: what was filled, with undo (docs/06-ky-thuat/20 §3)
                     QuickEntryCard(
                         state = state.quickEntryState,
                         onUndo = { viewModel.onAction(TransactionEditorAction.UndoQuickEntry) },

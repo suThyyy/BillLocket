@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Trace sections read by Macrobenchmark `TraceSectionMetric` and visible in Perfetto
- * (docs/21-PERFORMANCE-MEASUREMENT-PLAN.md). Near-zero cost when tracing is off.
+ * (docs/04-do-luong/21-PERFORMANCE-MEASUREMENT-PLAN.md). Near-zero cost when tracing is off.
  *
  * - [suspending]: whole suspend operation incl. Room I/O; emitted as an *async* slice because the
  *   coroutine may resume on another thread.

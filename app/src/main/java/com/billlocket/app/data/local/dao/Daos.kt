@@ -346,11 +346,11 @@ interface TransactionDao {
     )
     suspend fun search(query: String, limit: Int): List<TransactionSummary>
 
-    /** O1 (docs/21): filtered, ordered, LIMITed page built by TransactionPageQuery. */
+    /** O1 (docs/04-do-luong/21): filtered, ordered, LIMITed page built by TransactionPageQuery. */
     @RawQuery
     suspend fun pageRows(query: SupportSQLiteQuery): List<TransactionPageRow>
 
-    /** O4 (docs/21): calendar totals per day, summed by SQLite instead of in Kotlin. */
+    /** O4 (docs/04-do-luong/21): calendar totals per day, summed by SQLite instead of in Kotlin. */
     @Query(
         """
         SELECT t.local_date_epoch_day,
@@ -676,7 +676,7 @@ interface ProjectionDao {
     suspend fun widgetCandidates(limit: Int): List<WidgetCandidate>
 
     /**
-     * O4 (docs/21): same rows as [widgetCandidates]. CROSS JOIN fixes the join order so SQLite walks
+     * O4 (docs/04-do-luong/21): same rows as [widgetCandidates]. CROSS JOIN fixes the join order so SQLite walks
      * index_transactions_occurred_at_id newest-first and stops after [limit] images, instead of
      * joining and sorting every image in a TEMP B-TREE.
      */
