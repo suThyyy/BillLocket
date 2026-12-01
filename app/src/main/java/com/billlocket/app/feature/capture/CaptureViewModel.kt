@@ -14,11 +14,15 @@ import com.billlocket.app.domain.port.StagedMedia
 import com.billlocket.app.domain.model.LocationSource
 import com.billlocket.app.domain.model.PhotoLocation
 import com.billlocket.app.domain.port.Clock
+import com.billlocket.app.domain.result.DomainFailure
 import com.billlocket.app.domain.result.Outcome
+import com.billlocket.app.domain.result.map
 import com.billlocket.app.feature.transaction.draft.DraftImage
 import com.billlocket.app.feature.transaction.draft.TransactionDraft
 import com.billlocket.app.feature.transaction.draft.TransactionDraftStore
 import com.billlocket.app.feature.location.DeviceLocationPort
+import com.billlocket.app.feature.location.distanceMeters
+import com.billlocket.app.feature.location.logPerfLocation
 import com.billlocket.app.domain.model.GeoPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
@@ -42,6 +46,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.roundToInt
 
 internal const val MAX_CAPTURE_IMAGES = 10
 
@@ -74,6 +79,8 @@ data class CaptureState(
     val autoLocationEnabled: Boolean = false,
     val locationStatusByImageId: Map<String, CaptureLocationStatus> = emptyMap(),
     val locationPermissionDeniedNotice: Boolean = false,
+    val locationUpdatedImageIds: Set<String> = emptySet(),
+    val canRetryLocation: Boolean = false,
 )
 
 sealed interface CaptureAction {
@@ -91,6 +98,8 @@ sealed interface CaptureAction {
     data object DisableAutomaticLocation : CaptureAction
     data object WarmAutomaticLocation : CaptureAction
     data class LocationPermissionChanged(val granted: Boolean, val permanentlyDenied: Boolean = false) : CaptureAction
+    data class LocationPermissionRechecked(val granted: Boolean) : CaptureAction
+    data class RetryLocation(val imageId: String) : CaptureAction
     data class ShutterReleased(val staged: StagedMedia) : CaptureAction
     data class PhotoCaptured(val staged: StagedMedia) : CaptureAction
     data class CaptureFailed(val staged: StagedMedia) : CaptureAction
@@ -132,7 +141,9 @@ class CaptureViewModel @Inject constructor(
     private val draftId = DraftId(checkNotNull(savedStateHandle["draftId"]))
     private val optimized = PerfFlags.captureOptimized
     private val modeLabel = if (optimized) "MỚI" else "CŨ"
-    private val _state = MutableStateFlow(CaptureState(draftId))
+    private val locationOptimized = PerfFlags.locationOptimized
+    private val locationMode = if (locationOptimized) "MỚI" else "CŨ"
+    private val _state = MutableStateFlow(CaptureState(draftId, canRetryLocation = locationOptimized))
     val state = _state.asStateFlow()
     private val effectChannel = Channel<CaptureEffect>(Channel.BUFFERED)
     val effects = effectChannel.receiveAsFlow()
@@ -252,6 +263,8 @@ class CaptureViewModel @Inject constructor(
                     prepareCapture()
                 }
             }
+            is CaptureAction.LocationPermissionRechecked -> recheckLocationPermission(action.granted)
+            is CaptureAction.RetryLocation -> retryLocation(action.imageId)
             CaptureAction.DismissLocationNotice -> _state.update { it.copy(locationPermissionDeniedNotice = false) }
             is CaptureAction.ShutterReleased -> if (optimized && !discarding) releaseShutter(action.staged)
             is CaptureAction.PhotoCaptured -> {
@@ -301,8 +314,16 @@ class CaptureViewModel @Inject constructor(
     }
 
     internal data class LocationWarmSnapshot(
-        val job: Deferred<Outcome<GeoPoint>>? = null,
-        val immediateResult: Outcome<GeoPoint>? = null,
+        val job: Deferred<Outcome<CaptureFix>>? = null,
+        val immediateResult: Outcome<CaptureFix>? = null,
+    )
+
+    /** [fixedAtEpochMillis] is when the device measured the fix, not when the app received it. */
+    internal data class CaptureFix(
+        val point: GeoPoint,
+        val accuracyMeters: Double?,
+        val fixedAtEpochMillis: Long,
+        val provider: String?,
     )
 
     private var captureAfterLocationPermission = false
@@ -316,18 +337,21 @@ class CaptureViewModel @Inject constructor(
     private val normalizeMutex = Mutex()
     private val releasedShutters = mutableSetOf<String>()
     private val pendingNormalizations = mutableMapOf<String, Pair<StagedMedia, Job>>()
-    private var sessionFix: GeoPoint? = null
-    private var sessionFixAtEpochMillis: Long? = null
+    private var sessionFix: CaptureFix? = null
     private val awaitingSessionFix = linkedSetOf<String>()
     private var sessionRetryJob: Job? = null
+    private var sessionRetryRequestInFlight = false
+    private var settingsWatchJob: Job? = null
+    private val locationVerifyJobs = mutableSetOf<Job>()
+    private var leftCaptureScreen = false
 
     private var warmGeneration: Long = 0L
-    private var pendingLocationJob: Deferred<Outcome<GeoPoint>>? = null
-    internal var lastWarmJob: Deferred<Outcome<GeoPoint>>? = null
-    private var pendingLocationResult: Outcome<GeoPoint>? = null
+    private var pendingLocationJob: Deferred<Outcome<CaptureFix>>? = null
+    internal var lastWarmJob: Deferred<Outcome<CaptureFix>>? = null
+    private var pendingLocationResult: Outcome<CaptureFix>? = null
     private var pendingLocationStartedAtEpochMillis: Long? = null
     internal val stagedLocationSnapshots = mutableMapOf<String, LocationWarmSnapshot>()
-    private val activeLocationJobs = mutableMapOf<String, Deferred<Outcome<GeoPoint>>>()
+    private val activeLocationJobs = mutableMapOf<String, Deferred<Outcome<CaptureFix>>>()
 
     private fun removeSnapshot(imageId: String, cancelJob: Boolean = true): LocationWarmSnapshot? {
         val snapshot = stagedLocationSnapshots.remove(imageId)
@@ -352,7 +376,7 @@ class CaptureViewModel @Inject constructor(
             pendingLocationStartedAtEpochMillis?.let { now - it <= LOCATION_PREFETCH_MAX_AGE_MILLIS } == true
         if (isFresh) return
 
-        if (!optimized && pendingLocationResult is Outcome.Failure &&
+        if (!locationOptimized && pendingLocationResult is Outcome.Failure &&
             pendingLocationStartedAtEpochMillis?.let { now - it <= LOCATION_PREFETCH_MAX_AGE_MILLIS } == true
         ) {
             return
@@ -363,7 +387,7 @@ class CaptureViewModel @Inject constructor(
         pendingLocationStartedAtEpochMillis = now
         val generation = ++warmGeneration
         val job = viewModelScope.async(start = CoroutineStart.LAZY) {
-            deviceLocation.current().also { outcome ->
+            requestFix().also { outcome ->
                 if (generation == warmGeneration) {
                     pendingLocationResult = outcome
                 }
@@ -459,15 +483,13 @@ class CaptureViewModel @Inject constructor(
                     (snapshot.immediateResult as Outcome.Success).value
                 } else null
                 val sessionPoint = if (warmedPoint == null && attach) freshSessionFix(now) else null
-                if (sessionPoint != null) snapshot?.job?.cancel()
+                // MỚI keeps the fresh request alive: it is what corrects a stale session fix.
+                val pendingRefresh = if (sessionPoint != null && locationOptimized) snapshot?.job else null
+                if (sessionPoint != null && !locationOptimized) snapshot?.job?.cancel()
                 val immediatePoint = warmedPoint ?: sessionPoint
 
                 if (immediatePoint != null) {
-                    val confirmedLocation = PhotoLocation(
-                        point = immediatePoint,
-                        source = LocationSource.CURRENT,
-                        confirmedAtEpochMillis = now,
-                    )
+                    val confirmedLocation = photoLocation(immediatePoint, now)
                     val image = DraftImage.fromNormalized(result.value, mediaStore.previewUri(staged))
                         .copy(confirmedLocation = confirmedLocation)
                     updateImages(_state.value.images + image)
@@ -477,7 +499,9 @@ class CaptureViewModel @Inject constructor(
                             locationStatusByImageId = current.locationStatusByImageId + (image.id to CaptureLocationStatus.Attached),
                         )
                     }
-                    if (warmedPoint != null) rememberSessionFix(warmedPoint, now)
+                    if (warmedPoint != null) rememberSessionFix(warmedPoint)
+                    logAttach("gắn", image.id, immediatePoint, if (warmedPoint != null) "warm" else "session")
+                    verifyAttachedFix(image.id, immediatePoint, pendingRefresh)
                     recordLocation(image.id, attached = true)
                 } else {
                     if (!attach) snapshot?.job?.cancel()
@@ -487,11 +511,7 @@ class CaptureViewModel @Inject constructor(
                     } else null
 
                     if (completedOutcome is Outcome.Success) {
-                        val confirmedLocation = PhotoLocation(
-                            point = completedOutcome.value,
-                            source = LocationSource.CURRENT,
-                            confirmedAtEpochMillis = now,
-                        )
+                        val confirmedLocation = photoLocation(completedOutcome.value, now)
                         val image = DraftImage.fromNormalized(result.value, mediaStore.previewUri(staged))
                             .copy(confirmedLocation = confirmedLocation)
                         updateImages(_state.value.images + image)
@@ -501,14 +521,16 @@ class CaptureViewModel @Inject constructor(
                                 locationStatusByImageId = current.locationStatusByImageId + (image.id to CaptureLocationStatus.Attached),
                             )
                         }
-                        rememberSessionFix(completedOutcome.value, now)
+                        rememberSessionFix(completedOutcome.value)
+                        logAttach("gắn", image.id, completedOutcome.value, "fresh")
+                        verifyAttachedFix(image.id, completedOutcome.value, null)
                         recordLocation(image.id, attached = true)
                     } else {
                         val image = DraftImage.fromNormalized(result.value, mediaStore.previewUri(staged))
                         updateImages(_state.value.images + image)
 
                         val isJobInFlight = job != null && !job.isCompleted
-                        val awaitSession = optimized && attach && !isJobInFlight
+                        val awaitSession = locationOptimized && attach && !isJobInFlight && !isPermissionDenied(completedOutcome)
                         val initialStatus = when {
                             isImport -> CaptureLocationStatus.NotRequested
                             !attach -> CaptureLocationStatus.Unavailable
@@ -539,11 +561,12 @@ class CaptureViewModel @Inject constructor(
 
     private fun attachWarmedLocation(
         imageId: String,
-        locJob: Deferred<Outcome<GeoPoint>>,
+        locJob: Deferred<Outcome<CaptureFix>>,
     ) = viewModelScope.launch {
         activeLocationJobs[imageId] = locJob
         try {
-            val outcome = withTimeoutOrNull(WARMED_LOCATION_TIMEOUT_MILLIS) {
+            val timeout = if (locationOptimized) OPTIMIZED_WARMED_LOCATION_TIMEOUT_MILLIS else WARMED_LOCATION_TIMEOUT_MILLIS
+            val outcome = withTimeoutOrNull(timeout) {
                 runCatching { locJob.await() }.getOrNull()
             }
 
@@ -557,15 +580,15 @@ class CaptureViewModel @Inject constructor(
                     markUnavailable(listOf(imageId))
                 }
                 outcome is Outcome.Success -> {
-                    val confirmedLocation = PhotoLocation(
-                        point = outcome.value,
-                        source = LocationSource.CURRENT,
-                        confirmedAtEpochMillis = clock.nowEpochMillis(),
-                    )
-                    applyLocation(imageId, confirmedLocation)
-                    rememberSessionFix(outcome.value, confirmedLocation.confirmedAtEpochMillis)
+                    val confirmedLocation = photoLocation(outcome.value, clock.nowEpochMillis())
+                    val capturedAt = capturedAtNanos[imageId]
+                    if (applyLocation(imageId, confirmedLocation)) {
+                        logAttach("gắn", imageId, outcome.value, "fresh")
+                        verifyAttachedFix(imageId, outcome.value, null, capturedAt)
+                    }
+                    rememberSessionFix(outcome.value)
                 }
-                optimized -> awaitSessionFix(imageId)
+                locationOptimized && !isPermissionDenied(outcome) -> awaitSessionFix(imageId)
                 else -> {
                     recordLocation(imageId, attached = false)
                     markUnavailable(listOf(imageId))
@@ -576,7 +599,7 @@ class CaptureViewModel @Inject constructor(
         }
     }
 
-    private suspend fun applyLocation(imageId: String, location: PhotoLocation) {
+    private suspend fun applyLocation(imageId: String, location: PhotoLocation, updated: Boolean = false): Boolean {
         val applied = draftMutex.withLock {
             if (!draftStore.updateImageLocation(draftId, imageId, location)) return@withLock false
             _state.update { current ->
@@ -584,11 +607,13 @@ class CaptureViewModel @Inject constructor(
                 else current.copy(
                     images = current.images.map { img -> if (img.id == imageId) img.copy(confirmedLocation = location) else img },
                     locationStatusByImageId = current.locationStatusByImageId + (imageId to CaptureLocationStatus.Attached),
+                    locationUpdatedImageIds = if (updated) current.locationUpdatedImageIds + imageId else current.locationUpdatedImageIds - imageId,
                 )
             }
             true
         }
         if (applied) recordLocation(imageId, attached = true)
+        return applied
     }
 
     private fun locationEnabled() = locationPreference.get() == CaptureLocationChoice.ENABLED
@@ -634,31 +659,97 @@ class CaptureViewModel @Inject constructor(
         val captured = capturedAtNanos.remove(imageId) ?: return
         PerfStats.record(
             if (attached) "vị trí: đã gắn" else "vị trí: không có",
-            modeLabel,
+            locationMode,
             (System.nanoTime() - captured) / 1_000_000,
             if (attached) 1 else 0,
         )
     }
 
-    private fun freshSessionFix(now: Long): GeoPoint? {
-        if (!optimized) return null
-        val at = sessionFixAtEpochMillis ?: return null
-        return sessionFix.takeIf { now - at in 0..SESSION_FIX_MAX_AGE_MILLIS }
+    private suspend fun requestFix(maxCacheAgeMillis: Long? = null): Outcome<CaptureFix> =
+        deviceLocation.currentFix(maxCacheAgeMillis).map { fix ->
+            CaptureFix(fix.point, fix.accuracyMeters, clock.nowEpochMillis() - fix.ageMillis.coerceAtLeast(0L), fix.provider)
+        }
+
+    private fun photoLocation(fix: CaptureFix, now: Long) = PhotoLocation(
+        point = fix.point,
+        source = LocationSource.CURRENT,
+        confirmedAtEpochMillis = now,
+        accuracyMeters = if (locationOptimized) fix.accuracyMeters?.takeIf { it.isFinite() && it > 0.0 } else null,
+    )
+
+    private fun isPermissionDenied(outcome: Outcome<*>?) =
+        locationOptimized && outcome is Outcome.Failure && outcome.reason is DomainFailure.PermissionDenied
+
+    private fun logAttach(event: String, imageId: String, fix: CaptureFix, source: String) {
+        logPerfLocation(
+            event = event,
+            mode = locationMode,
+            imageId = imageId,
+            point = fix.point,
+            accuracyMeters = fix.accuracyMeters,
+            ageMillis = clock.nowEpochMillis() - fix.fixedAtEpochMillis,
+            source = listOfNotNull(source, fix.provider).joinToString("/"),
+        )
     }
 
-    private fun rememberSessionFix(point: GeoPoint, at: Long) {
-        if (!optimized) return
-        sessionFix = point
-        sessionFixAtEpochMillis = at
+    /**
+     * A warm, cached or session fix may be from where the user stood a while ago. Ask once more in
+     * the background and move the photo if the new fix is more than [LOCATION_CORRECTION_MIN_METERS] away.
+     */
+    private fun verifyAttachedFix(
+        imageId: String,
+        attached: CaptureFix,
+        pendingRefresh: Deferred<Outcome<CaptureFix>>?,
+        capturedAt: Long? = capturedAtNanos[imageId],
+    ) {
+        if (!locationOptimized) return
+        if (pendingRefresh == null && clock.nowEpochMillis() - attached.fixedAtEpochMillis <= LOCATION_VERIFY_AFTER_AGE_MILLIS) return
+        val job = viewModelScope.launch {
+            val refreshed = pendingRefresh
+                ?.let { withTimeoutOrNull(OPTIMIZED_WARMED_LOCATION_TIMEOUT_MILLIS) { runCatching { it.await() }.getOrNull() } }
+                ?.takeIf { it is Outcome.Success && it.value.fixedAtEpochMillis > attached.fixedAtEpochMillis }
+                ?: requestFix(maxCacheAgeMillis = LOCATION_VERIFY_MAX_CACHE_AGE_MILLIS)
+            val fresh = (refreshed as? Outcome.Success)?.value ?: return@launch
+            if (!locationEnabled() || fresh.fixedAtEpochMillis <= attached.fixedAtEpochMillis) return@launch
+            val current = _state.value.images.firstOrNull { it.id == imageId }?.confirmedLocation ?: return@launch
+            if (current.point != attached.point) return@launch
+            rememberSessionFix(fresh)
+            val moved = distanceMeters(attached.point, fresh.point)
+            if (moved <= LOCATION_CORRECTION_MIN_METERS) return@launch
+            if (applyLocation(imageId, photoLocation(fresh, clock.nowEpochMillis()), updated = true)) {
+                logAttach("sửa", imageId, fresh, "verify")
+                PerfStats.record(
+                    "vị trí: đã sửa",
+                    locationMode,
+                    capturedAt?.let { (System.nanoTime() - it) / 1_000_000 } ?: 0L,
+                    moved.roundToInt(),
+                )
+            }
+        }
+        locationVerifyJobs += job
+        job.invokeOnCompletion { locationVerifyJobs -= job }
+    }
+
+    private fun freshSessionFix(now: Long): CaptureFix? {
+        if (!locationOptimized) return null
+        val fix = sessionFix ?: return null
+        return fix.takeIf { now - it.fixedAtEpochMillis in 0..SESSION_FIX_MAX_AGE_MILLIS }
+    }
+
+    private fun rememberSessionFix(fix: CaptureFix) {
+        if (!locationOptimized) return
+        val current = sessionFix
+        if (current == null || fix.fixedAtEpochMillis >= current.fixedAtEpochMillis) sessionFix = fix
         if (awaitingSessionFix.isNotEmpty()) viewModelScope.launch { backfillSessionFix() }
     }
 
     private suspend fun backfillSessionFix() {
-        val point = sessionFix ?: return
+        val fix = sessionFix ?: return
         val waiting = awaitingSessionFix.toList()
         awaitingSessionFix.clear()
+        stopSettingsWatchIfIdle()
         waiting.forEach { id ->
-            applyLocation(id, PhotoLocation(point, LocationSource.CURRENT, clock.nowEpochMillis()))
+            if (applyLocation(id, photoLocation(fix, clock.nowEpochMillis()))) logAttach("gắn bù", id, fix, "backfill")
         }
     }
 
@@ -672,21 +763,82 @@ class CaptureViewModel @Inject constructor(
         _state.update { it.copy(locationStatusByImageId = it.locationStatusByImageId + (imageId to CaptureLocationStatus.Resolving)) }
         awaitingSessionFix += imageId
         freshSessionFix(clock.nowEpochMillis())?.let { viewModelScope.launch { backfillSessionFix() }; return }
+        watchLocationSettings()
         if (sessionRetryJob?.isActive == true) return
+        startSessionRetry()
+    }
+
+    /**
+     * Fast retries first; then, while the capture screen is open, slow polling plus an immediate
+     * attempt whenever the user turns location back on (see [watchLocationSettings]).
+     */
+    private fun startSessionRetry() {
+        sessionRetryJob?.cancel()
+        sessionRetryRequestInFlight = false
         sessionRetryJob = viewModelScope.launch {
-            repeat(SESSION_RETRY_ATTEMPTS) { attempt ->
-                if (awaitingSessionFix.isEmpty() || !locationEnabled()) return@launch
-                val outcome = deviceLocation.current()
+            var attempt = 0
+            val startedAt = clock.nowEpochMillis()
+            while (awaitingSessionFix.isNotEmpty() && locationEnabled()) {
+                sessionRetryRequestInFlight = true
+                val outcome = try { requestFix() } finally { sessionRetryRequestInFlight = false }
                 if (outcome is Outcome.Success) {
-                    rememberSessionFix(outcome.value, clock.nowEpochMillis())
+                    rememberSessionFix(outcome.value)
                     return@launch
                 }
-                if (attempt < SESSION_RETRY_ATTEMPTS - 1) delay(SESSION_RETRY_DELAY_MILLIS)
+                if (isPermissionDenied(outcome)) break
+                attempt++
+                if (attempt == SESSION_RETRY_ATTEMPTS) markUnavailable(awaitingSessionFix.toList())
+                val keepWaiting = attempt < SESSION_RETRY_ATTEMPTS ||
+                    (!leftCaptureScreen && clock.nowEpochMillis() - startedAt < SESSION_WAIT_MAX_MILLIS)
+                if (!keepWaiting) break
+                delay(if (attempt < SESSION_RETRY_ATTEMPTS) SESSION_RETRY_DELAY_MILLIS else SESSION_SLOW_RETRY_DELAY_MILLIS)
             }
-            val gaveUp = awaitingSessionFix.toList()
-            awaitingSessionFix.clear()
-            gaveUp.forEach { recordLocation(it, attached = false) }
-            markUnavailable(gaveUp)
+            giveUpAwaiting()
+        }
+    }
+
+    private fun giveUpAwaiting() {
+        val gaveUp = awaitingSessionFix.toList()
+        awaitingSessionFix.clear()
+        stopSettingsWatchIfIdle()
+        gaveUp.forEach { recordLocation(it, attached = false) }
+        markUnavailable(gaveUp)
+    }
+
+    private fun watchLocationSettings() {
+        if (!locationOptimized || settingsWatchJob?.isActive == true) return
+        settingsWatchJob = viewModelScope.launch {
+            deviceLocation.locationSettingsChanges().collect {
+                if (awaitingSessionFix.isEmpty() || !locationEnabled()) return@collect
+                if (!sessionRetryRequestInFlight) startSessionRetry()
+            }
+        }
+    }
+
+    private fun stopSettingsWatchIfIdle() {
+        if (awaitingSessionFix.isNotEmpty()) return
+        settingsWatchJob?.cancel()
+        settingsWatchJob = null
+    }
+
+    private fun retryLocation(imageId: String) {
+        if (!locationOptimized || !locationEnabled() || !_state.value.autoLocationEnabled) return
+        val image = _state.value.images.firstOrNull { it.id == imageId } ?: return
+        if (image.confirmedLocation != null || _state.value.locationStatusByImageId[imageId] != CaptureLocationStatus.Unavailable) return
+        leftCaptureScreen = false
+        awaitSessionFix(imageId)
+        if (sessionRetryJob?.isActive == true && !sessionRetryRequestInFlight) startSessionRetry()
+    }
+
+    private fun recheckLocationPermission(granted: Boolean) {
+        if (!locationOptimized) return
+        leftCaptureScreen = false
+        val enabled = _state.value.autoLocationEnabled
+        if (!granted && enabled) {
+            stopLocationWork()
+            _state.update { it.copy(autoLocationEnabled = false) }
+        } else if (granted && !enabled && locationEnabled()) {
+            _state.update { it.copy(autoLocationEnabled = true) }
         }
     }
 
@@ -696,7 +848,6 @@ class CaptureViewModel @Inject constructor(
         activeLocationJobs.clear()
         markUnavailable(active)
         sessionFix = null
-        sessionFixAtEpochMillis = null
         cancelAndClearSnapshots()
         pendingLocationJob?.cancel()
         pendingLocationJob = null
@@ -704,11 +855,13 @@ class CaptureViewModel @Inject constructor(
         pendingLocationStartedAtEpochMillis = null
         sessionRetryJob?.cancel()
         sessionRetryJob = null
+        locationVerifyJobs.toList().forEach { it.cancel() }
         if (awaitingSessionFix.isNotEmpty()) {
             val stopped = awaitingSessionFix.toList()
             awaitingSessionFix.clear()
             _state.update { current -> current.copy(locationStatusByImageId = current.locationStatusByImageId + stopped.associateWith { CaptureLocationStatus.Unavailable }) }
         }
+        stopSettingsWatchIfIdle()
     }
 
     private fun removeImage(id: String) = viewModelScope.launch {
@@ -717,12 +870,14 @@ class CaptureViewModel @Inject constructor(
         removeSnapshot(id, cancelJob = true)
         activeLocationJobs.remove(id)?.cancel()
         awaitingSessionFix.remove(id)
+        stopSettingsWatchIfIdle()
         capturedAtNanos.remove(id)
         val remaining = _state.value.images.filterNot { it.id == id }
         _state.update { current ->
             current.copy(
                 images = remaining,
                 locationStatusByImageId = current.locationStatusByImageId - id,
+                locationUpdatedImageIds = current.locationUpdatedImageIds - id,
                 errorMessage = null,
             )
         }
@@ -746,6 +901,8 @@ class CaptureViewModel @Inject constructor(
                 _state.first { it.pendingImageCount == 0 && inFlightCaptures.isEmpty() }
                 persistImages(_state.value.images)
                 effectChannel.send(CaptureEffect.NavigateEditor(draftId))
+                leftCaptureScreen = true
+                settingsWatchJob?.cancel()
             } finally {
                 _state.update { it.copy(isContinuing = false) }
             }
@@ -803,10 +960,18 @@ class CaptureViewModel @Inject constructor(
         // The photo is added immediately while this background attachment keeps
         // waiting for the warm provider request. Never block the shutter on GPS.
         const val WARMED_LOCATION_TIMEOUT_MILLIS = 12_000L
+        // Longer than AndroidDeviceLocationPort.OPTIMIZED_FRESH_REQUEST_TIMEOUT_MS (10 s).
+        const val OPTIMIZED_WARMED_LOCATION_TIMEOUT_MILLIS = 15_000L
         const val LOCATION_PREFETCH_MAX_AGE_MILLIS = 30_000L
-        // Các tấm trong một phiên chụp thường ở cùng một chỗ (một quán, một cửa hàng).
-        const val SESSION_FIX_MAX_AGE_MILLIS = 5 * 60_000L
+        // Đủ cho một loạt hóa đơn ở cùng quầy; đi sang quán khác thường mất hơn 45 s,
+        // và fix cũ hơn mức này luôn được kiểm chứng lại ở nền.
+        const val SESSION_FIX_MAX_AGE_MILLIS = 45_000L
         const val SESSION_RETRY_ATTEMPTS = 8
         const val SESSION_RETRY_DELAY_MILLIS = 3_000L
+        const val SESSION_SLOW_RETRY_DELAY_MILLIS = 30_000L
+        const val SESSION_WAIT_MAX_MILLIS = 10 * 60_000L
+        const val LOCATION_VERIFY_AFTER_AGE_MILLIS = 5_000L
+        const val LOCATION_VERIFY_MAX_CACHE_AGE_MILLIS = 10_000L
+        const val LOCATION_CORRECTION_MIN_METERS = 100.0
     }
 }

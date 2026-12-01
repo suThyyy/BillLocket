@@ -108,6 +108,19 @@ fun CaptureScreen(
         }
     }
 
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val granted =
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                viewModel.onAction(CaptureAction.LocationPermissionRechecked(granted))
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     LaunchedEffect(isShutterFlashing) {
         if (isShutterFlashing) {
             kotlinx.coroutines.delay(120)
@@ -236,7 +249,14 @@ fun CaptureScreen(
 
                     if (activeImage != null && activeStatus != CaptureLocationStatus.NotRequested) {
                         Spacer(Modifier.height(6.dp))
-                        CaptureLocationStatusRow(status = activeStatus)
+                        CaptureLocationStatusRow(
+                            status = activeStatus,
+                            accuracyMeters = activeImage.confirmedLocation?.accuracyMeters,
+                            updated = activeImage.id in state.locationUpdatedImageIds,
+                            onRetry = if (state.canRetryLocation) {
+                                { viewModel.onAction(CaptureAction.RetryLocation(activeImage.id)) }
+                            } else null,
+                        )
                     }
                 }
                 if (state.locationPermissionDeniedNotice) {
@@ -765,6 +785,9 @@ fun LocationThumbnailBadge(
 fun CaptureLocationStatusRow(
     status: CaptureLocationStatus,
     modifier: Modifier = Modifier,
+    accuracyMeters: Double? = null,
+    updated: Boolean = false,
+    onRetry: (() -> Unit)? = null,
 ) {
     when (status) {
         CaptureLocationStatus.NotRequested -> Unit
@@ -787,6 +810,12 @@ fun CaptureLocationStatusRow(
             }
         }
         CaptureLocationStatus.Attached -> {
+            val text = when {
+                accuracyMeters != null && accuracyMeters > ESTIMATED_LOCATION_MIN_ACCURACY_METERS ->
+                    stringResource(R.string.capture_location_estimated, formatAccuracyRadius(accuracyMeters))
+                updated -> stringResource(R.string.capture_location_updated)
+                else -> stringResource(R.string.capture_location_attached)
+            }
             Row(
                 modifier = modifier.semantics(mergeDescendants = true) {},
                 verticalAlignment = Alignment.CenterVertically,
@@ -799,7 +828,7 @@ fun CaptureLocationStatusRow(
                     tint = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = stringResource(R.string.capture_location_attached),
+                    text = text,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -807,7 +836,9 @@ fun CaptureLocationStatusRow(
         }
         CaptureLocationStatus.Unavailable -> {
             Row(
-                modifier = modifier.semantics(mergeDescendants = true) {},
+                modifier = modifier
+                    .then(if (onRetry != null) Modifier.clickable(onClick = onRetry) else Modifier)
+                    .semantics(mergeDescendants = true) {},
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -818,7 +849,7 @@ fun CaptureLocationStatusRow(
                     tint = Color.White.copy(alpha = 0.85f),
                 )
                 Text(
-                    text = stringResource(R.string.capture_location_unavailable),
+                    text = stringResource(if (onRetry != null) R.string.capture_location_retry else R.string.capture_location_unavailable),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White.copy(alpha = 0.85f),
                 )
@@ -826,6 +857,17 @@ fun CaptureLocationStatusRow(
         }
     }
 }
+
+private const val ESTIMATED_LOCATION_MIN_ACCURACY_METERS = 500.0
+
+internal fun formatAccuracyRadius(meters: Double, locale: java.util.Locale = java.util.Locale.getDefault()): String =
+    if (meters >= 1_000.0) {
+        val km = meters / 1_000.0
+        if (kotlin.math.abs(km - kotlin.math.round(km)) < 0.05) "${kotlin.math.round(km).toInt()} km"
+        else String.format(locale, "%.1f km", km)
+    } else {
+        "${(kotlin.math.round(meters / 10.0) * 10).toInt()} m"
+    }
 
 @Preview(name = "Capture Location Resolving Dark", showBackground = true, backgroundColor = 0xFF080807)
 @Composable
