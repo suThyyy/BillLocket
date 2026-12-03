@@ -12,7 +12,7 @@ Thứ tự ưu tiên đề xuất:
 
 | # | Tính năng | Model | Dữ liệu gửi đi | Công sức | Giá trị |
 |---|---|---|---|---|---|
-| 1 | Nhận diện ảnh → gợi ý danh mục và ghi chú | `qwen35-27b` (đọc ảnh) | Ảnh, gộp chung request OCR | Thấp | Cao |
+| 1 | Nhận diện ảnh → gợi ý danh mục và ghi chú | `qwen38-27b` (đọc ảnh) | Ảnh, gộp chung request OCR | Thấp | Cao |
 | 2 | Câu nói/gõ → giao dịch hoàn chỉnh | `qwen35-4b` (chữ) | Một câu chữ | Trung bình | Cao |
 | 3 | Tổng kết tháng bằng lời | `qwen35-4b` (chữ) | Số liệu tổng hợp | Thấp | Trung bình |
 
@@ -266,11 +266,11 @@ Response:
 | Hạng mục | Nội dung |
 |---|---|
 | Endpoint | `POST /v1/receipts/extract` (mở rộng: `categories`, `category_id`, `note_suggestion`, `scene`); `POST /v1/entries/parse` (mới); `POST /v1/recaps/narrate` (mới) |
-| Model | `qwen35-27b` cho ảnh; `qwen35-4b` cho chữ. Mỗi endpoint cấu hình model riêng qua biến môi trường. |
+| Model | `qwen38-27b` cho ảnh; `qwen35-4b` cho chữ. Mỗi endpoint cấu hình model riêng qua biến môi trường. |
 | Giới hạn song song | Đặt riêng theo model: 27B tối đa 4, 4B tối đa 8 (cấu hình được) |
 | Prompt | Mỗi endpoint một file prompt có phiên bản (`receipt_v3`, `entry_v1`, `recap_v1`) |
 | Log | Giữ nguyên quy tắc tài liệu 19: không ghi chữ người dùng nhập, ảnh, số tiền hay tên. Chỉ ghi id, thời gian, trạng thái, mã cảnh báo. |
-| Bảng vm-01 | Ghi `BillLocket AI service` vào cột "Ứng dụng áp dụng" của cả `qwen35-27b` và `qwen35-4b` |
+| Bảng vm-01 | Ghi `BillLocket AI service` vào cột "Ứng dụng áp dụng" của cả `qwen38-27b` và `qwen35-4b` |
 
 ## 6. Cài đặt trong app
 

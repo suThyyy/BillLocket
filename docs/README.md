@@ -18,7 +18,7 @@ Bộ tài liệu phục vụ môn **Tối ưu phần mềm ứng dụng di độ
 | --- | --- | --- |
 | [01-bao-cao/](01-bao-cao/BAO-CAO.md) | Báo cáo môn học (Markdown nguồn, Word, PDF) và hình/đồ thị dùng trong báo cáo | `BAO-CAO.md`, `BAO-CAO.docx`, `BAO-CAO.pdf`, `hinh/*.png` |
 | [02-thuyet-trinh/](02-thuyet-trinh/KICH-BAN-DEMO.md) | Tài liệu trình bày trước lớp và vấn đáp | `BillLocket-TUPMDD.pptx`, `KICH-BAN-DEMO.md`, `HOI-DAP-VAN-DAP.md` |
-| [03-khao-sat/](03-khao-sat/KHAO-SAT-TONG-THE.md) | Góp ý giảng viên, khảo sát thị trường, UX chụp ảnh, bộ dữ liệu và cơ hội tối ưu | `GOP-Y-GIANG-VIEN.md`, `KHAO-SAT-*.md`, `APP-OPPORTUNITIES.md`, `CAPTURE-EDGE-CASES.md`, `REVIEW-toi-uu-dot-2.md` |
+| [03-khao-sat/](03-khao-sat/KHAO-SAT-TONG-THE.md) | Góp ý giảng viên, khảo sát thị trường, UX chụp ảnh, bộ dữ liệu và cơ hội tối ưu | `GOP-Y-GIANG-VIEN.md`, `KHAO-SAT-*.md`, `APP-OPPORTUNITIES.md`, `CAPTURE-EDGE-CASES.md`, `REVIEW-toi-uu-dot-2.md`, `KHAO-SAT-TOI-UU-AI.md` |
 | [04-do-luong/](04-do-luong/README.md) | Hướng dẫn tái lập phép đo, kế hoạch đo gốc và mục lục dữ liệu đo | `README.md`, `HUONG-DAN-DO.md`, `21-PERFORMANCE-MEASUREMENT-PLAN.md` |
 | [05-ban-giao/](05-ban-giao/BAN-GIAO.md) | Điều phối nhóm, quy trình build/demo và danh sách việc còn lại | `BAN-GIAO.md`, `BAN-GIAO-DOT-2.md` |
 | [06-ky-thuat/](06-ky-thuat/03-ARCHITECTURE.md) | Đặc tả sản phẩm, kiến trúc, CSDL, ADR và thiết kế tính năng gốc của BillLocket | `00-VISION.md` … `20-AI-ASSIST-FEATURES.md`, `DECISIONS.md`, `FUTURE_FEATURES.md` |

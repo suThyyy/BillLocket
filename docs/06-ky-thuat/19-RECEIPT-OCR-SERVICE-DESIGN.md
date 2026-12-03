@@ -16,7 +16,7 @@ Model ML Kit Image Labeling đang chạy trên máy chỉ trả về nhãn ảnh
 
 | Model | Cổng | Vai trò ở đây |
 |---|---|---|
-| `qwen35-27b` (Qwen3.5-27B, BF16, đọc ảnh, ≤4 ảnh/request, 16 request song song) | 8000 | **Model đọc hóa đơn chính** |
+| `qwen38-27b` (Qwen3.8-27B, FP8, ngữ cảnh 64k, đọc ảnh, ≤4 ảnh/request, 16 request song song) | 8000 | **Model đọc hóa đơn chính** |
 | `qwen35-4b` (chỉ xử lý chữ) | 8001 | Chưa dùng ở giai đoạn 1 |
 | `bge-m3`, `bge-reranker-v2-m3` | 8002/8003 | Không áp dụng |
 
@@ -59,7 +59,7 @@ Các kết luận định hướng cho thiết kế:
 
 ```
 ┌──────────────┐  HTTPS + token thiết bị  ┌──────────────────┐  HTTP nội bộ + key dùng chung  ┌───────────────────────┐
-│ App Android  │ ───────────────────────► │ Service OCR      │ ─────────────────────────────► │ vLLM qwen35-27b :8000 │
+│ App Android  │ ───────────────────────► │ Service OCR      │ ─────────────────────────────► │ vLLM qwen38-27b :8000 │
 │ BillLocket   │ ◄─────────────────────── │ (FastAPI, CPU)   │ ◄───────────────────────────── │ vm-01 GPU 0           │
 └──────────────┘  JSON gợi ý               └──────────────────┘  JSON (ràng buộc schema)        └───────────────────────┘
 ```
@@ -99,7 +99,7 @@ Response `200`:
   "items": [
     {"name": "CUA HOÀNG ĐẾ", "quantity": 2.03, "unit_price": 2790000, "line_total": 5663700}
   ],
-  "model": "qwen35-27b",
+  "model": "qwen38-27b",
   "latency_ms": 25900
 }
 ```
@@ -141,7 +141,7 @@ Trả về `200 {"status":"ok","upstream":"ok|down"}`. App dùng endpoint này c
    - thu nhỏ để cạnh dài 1600 px, nén lại JPEG chất lượng 90;
    - xóa EXIF, vì GPS không bao giờ được rời khỏi máy, kể cả khi nằm trong ảnh.
 2. **Gọi vLLM:** `POST /v1/chat/completions` với:
-   - `model=qwen35-27b`, `temperature=0`, `max_tokens≈4000`, `chat_template_kwargs.enable_thinking=false`;
+   - `model=qwen38-27b`, `temperature=0`, `max_tokens≈4000`, `chat_template_kwargs.enable_thinking=false`;
    - một ảnh kèm prompt hướng dẫn bằng tiếng Việt, có đánh phiên bản (ví dụ `prompts/receipt_v2.txt`);
    - `response_format = json_schema` (guided decoding của vLLM).
    - **Schema thô phía model:** `document_kind`, `items[] {name, quantity, unit_price, line_total|null}`, `subtotal|null`, `discounts[] {label, amount}`, `surcharges[] {label, amount}` (VAT, phí phục vụ, tiền tip), `printed_total|null`, `transfer_amount|null`, `merchant|null`, `date|null`, `category_hint`.
@@ -226,7 +226,7 @@ Quy tắc:
 - systemd unit `billlocket-ocr.service` (`After=network-online.target`), chạy dưới user không phải root, đọc biến môi trường từ `/etc/billlocket-ocr/ocr.env`.
 - Các khóa cấu hình: `OCR_UPSTREAM_BASE_URL`, `OCR_UPSTREAM_API_KEY`, `OCR_MODEL`, `OCR_PROMPT_VERSION`, `OCR_DEVICE_TOKENS`, `OCR_MAX_INFLIGHT`, `OCR_QUEUE_SIZE`, `OCR_UPSTREAM_TIMEOUT_S`.
 - `/metrics` (Prometheus): số request theo trạng thái, phân bố thời gian xử lý, lỗi từ model, độ dài hàng đợi, số lần xuất hiện từng mã cảnh báo.
-- Thêm vào cột "Ứng dụng áp dụng" của `qwen35-27b` trong bảng quản lý GPU/model vm-01: `BillLocket OCR service`.
+- Thêm vào cột "Ứng dụng áp dụng" của `qwen38-27b` trong bảng quản lý GPU/model vm-01: `BillLocket OCR service`.
 
 ## 12. Kiểm thử và nghiệm thu
 
