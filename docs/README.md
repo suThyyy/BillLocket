@@ -7,7 +7,8 @@ Bộ tài liệu phục vụ môn **Tối ưu phần mềm ứng dụng di độ
 1. **Bàn giao nhanh (5 phút):** [05-ban-giao/BAN-GIAO.md](05-ban-giao/BAN-GIAO.md) — tóm tắt đề tài, số liệu chính trên máy thật, bảng công tắc đợt 2, việc còn lại và hướng dẫn sinh báo cáo/slide/demo. Chỉ phần mới của đợt 2 (để review): [05-ban-giao/BAN-GIAO-DOT-2.md](05-ban-giao/BAN-GIAO-DOT-2.md).
 2. **Góp ý giảng viên:** [03-khao-sat/GOP-Y-GIANG-VIEN.md](03-khao-sat/GOP-Y-GIANG-VIEN.md) — tiêu chí chấm của thầy Lê Bá Cường.
 3. **Báo cáo nộp:** [01-bao-cao/BAO-CAO.pdf](01-bao-cao/BAO-CAO.pdf) (nguồn tại [01-bao-cao/BAO-CAO.md](01-bao-cao/BAO-CAO.md)).
-4. **Chuẩn bị thuyết trình & vấn đáp:** [02-thuyet-trinh/BillLocket-TUPMDD.pptx](02-thuyet-trinh/BillLocket-TUPMDD.pptx), [02-thuyet-trinh/KICH-BAN-DEMO.md](02-thuyet-trinh/KICH-BAN-DEMO.md), [02-thuyet-trinh/HOI-DAP-VAN-DAP.md](02-thuyet-trinh/HOI-DAP-VAN-DAP.md).
+4. **Học để hiểu môn và từng tối ưu (trước/sau, vì sao):** [02-thuyet-trinh/HOC-TOI-UU-QUA-BILLLOCKET.md](02-thuyet-trinh/HOC-TOI-UU-QUA-BILLLOCKET.md).
+5. **Chuẩn bị thuyết trình & vấn đáp:** [02-thuyet-trinh/BillLocket-TUPMDD.pptx](02-thuyet-trinh/BillLocket-TUPMDD.pptx), [02-thuyet-trinh/KICH-BAN-DEMO.md](02-thuyet-trinh/KICH-BAN-DEMO.md), [02-thuyet-trinh/HOI-DAP-VAN-DAP.md](02-thuyet-trinh/HOI-DAP-VAN-DAP.md).
 
 > **Đợt tối ưu 2:** số đo máy thật ở [assets/perf/rmx3370-dot2/KET-QUA.md](assets/perf/rmx3370-dot2/KET-QUA.md), đã đưa vào báo cáo, slide và kịch bản demo.
 
