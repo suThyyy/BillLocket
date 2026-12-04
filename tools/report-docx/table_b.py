@@ -4,7 +4,7 @@ import glob, json, os, sys
 root = sys.argv[1]
 base = os.path.join(root, 'docs', 'assets', 'perf', 'final-emulator-api34')
 steps = [('tableB-R0-baseline', 'R0 — Baseline (tắt mọi cờ, chưa R8, khởi tạo đồng bộ)'),
-         ('tableB-R1-nhom123', 'R1 — + Nhóm 1–3 (SQL/keyset, FTS4, tổng hợp SQL + `distinctUntilChanged`, Paging 3)'),
+         ('tableB-R1-nhom123', 'R1 — + Tối ưu dữ liệu (SQL/keyset, FTS4, tổng hợp SQL + `distinctUntilChanged`, Paging 3)'),
          ('tableB-R2-r8', 'R2 — + R8'),
          ('tableB-R3-lazyinit', 'R3 — + Khởi tạo trì hoãn `AndroidPortableBackup`'),
          ('tableB-R4-baselineprofile', 'R4 — + Baseline Profile (`perfCompilation=baseline`)')]

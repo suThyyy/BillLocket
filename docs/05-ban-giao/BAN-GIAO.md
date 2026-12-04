@@ -13,7 +13,7 @@
 - **Cách trình bày (đã chốt):** chia theo **việc người dùng làm**, không chia theo tên kỹ thuật. Cách này làm theo góp ý của thầy cho Nhóm 2: "vẽ bức tranh tổng thể trước, có bộ test, đo lặp, có % và đồ thị".
   1. **Dùng app nhiều năm vẫn nhanh**: keyset + Paging 3, index, FTS4 tiếng Việt không dấu, `EXPLAIN QUERY PLAN`, đẩy tổng hợp xuống SQL, `distinctUntilChanged`.
   2. **Mở app và bấm Lưu không phải chờ**: R8 (kỹ thuật chính có số), khởi tạo trì hoãn, đo độ trễ khi lưu.
-  3. **Tối ưu trải nghiệm chụp hóa đơn (đã gộp)**: mở khóa nút chụp ở `onCaptureStarted`, chuẩn hóa ảnh 16 MP chạy nền kèm giải mã gần kích thước đích và xoay sau (B2+B3), sửa lỗi hộp thoại mất vị trí + chip "Vị trí bật/tắt", gắn vị trí theo phiên chụp có thử lại và gắn bù.
+  3. **Tối ưu trải nghiệm chụp hóa đơn (đã gộp)**: mở khóa nút chụp ở `onCaptureStarted`, chuẩn hóa ảnh 16 MP chạy nền kèm giải mã gần kích thước đích và xoay sau (B2+B3), gắn vị trí theo phiên chụp có thử lại và gắn bù. Kèm theo là một **lỗi chức năng** đã sửa (hộp thoại mất vị trí + chip "Vị trí bật/tắt"); đây là sửa lỗi, không tính là tối ưu, và đã bỏ khỏi báo cáo `BAO-CAO-V2`.
 - **Đợt tối ưu 2 (§2.5):** code xong, đã review chéo và **đã đo trên RMX3370** (01/12/2026): sáu case chụp, bấm Lưu khi có widget, khởi động lạnh.
 - **Số đo máy thật đợt 1 đã có đủ:** realme RMX3370, Snapdragon 870, 8 GB, Android 13, ColorOS bản Trung Quốc.
 - **Tài liệu và sản phẩm đã cập nhật số đợt 2:**
@@ -89,7 +89,7 @@ Khởi động lạnh ở 20k giao dịch, đo bằng `am start -W` và log "Ful
 | Bộ nhớ native đỉnh tăng thêm | +96 MB | **+76 MB** (76–81) | **≈ −21%** |
 | Vị trí đến muộn (tắt vị trí, chụp 2 tấm, 8 s sau bật lại) | 0/2 ảnh (bỏ cuộc ngay) | **2/2 ảnh** gắn bù sau 25,7–27,8 s | Tự gắn bù (≈ 15 s sau bật lại) |
 
-- **Tách lỗi thật khỏi tối ưu:** chạm ra ngoài hộp thoại hỏi vị trí (hoặc chọn "Không, vẫn chụp") trước đây lưu TẮT vĩnh viễn và màn chụp không có chỗ bật lại → mọi ảnh "Chưa có vị trí". Đã sửa (`DismissLocationConsent` + chip **"Vị trí bật/tắt"** trên màn chụp). Sau sửa, ở điều kiện thường (trong nhà, Wi-Fi), cả CŨ và MỚI gắn vị trí **100%**.
+- **Lỗi chức năng (không tính là tối ưu, không có trong `BAO-CAO-V2`):** chạm ra ngoài hộp thoại hỏi vị trí (hoặc chọn "Không, vẫn chụp") trước đây lưu TẮT vĩnh viễn và màn chụp không có chỗ bật lại → mọi ảnh "Chưa có vị trí". Đã sửa (`DismissLocationConsent` + chip **"Vị trí bật/tắt"** trên màn chụp). Sau sửa, ở điều kiện thường (trong nhà, Wi-Fi), cả CŨ và MỚI gắn vị trí **100%**.
 - **Chế độ MỚI:** mở khóa nút chụp ở `onCaptureStarted`, ghi file và chuẩn hóa ảnh chạy nền tuần tự qua `normalizeMutex` (ô chờ trên dải ảnh), nút "Tiếp tục" đợi xử lý xong; gộp B2+B3 (`ImageDecoder.setTargetSize` + xoay sau thu nhỏ); giữ vị trí phiên 5 phút (đợt 2 rút còn 45 s), thử lại nền 8×3 s và gắn bù cho ảnh chờ.
 - Phần còn lại **~455 ms** là thời gian CameraX tới `onCaptureStarted` (lấy nét/đo sáng); đợt 2 không bật `CAPTURE_MODE_ZERO_SHUTTER_LAG` (hướng phát triển).
 - **Review chéo code chụp ảnh (đợt 1):** 10 lỗi biên (tắt vị trí khi đang lấy, vượt 10 ảnh khi chọn ảnh lúc đang xử lý, bấm "Tiếp tục" hai lần, hủy khi ảnh đang chụp, ghi đè bản nháp…). Đã sửa cả 10, thêm test hồi quy trong `CaptureOptimizedFlowTest`, rồi đo lại: các số ở bảng trên là số của bản đã sửa.

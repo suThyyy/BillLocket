@@ -15,21 +15,20 @@ def text_c(cx, y, t, f, fill=ink):
     w = f.getbbox(t)[2] - f.getbbox(t)[0]
     d.text((cx * S - w / 2, y * S), t, font=f, fill=fill)
 
-text_c(W / 2, 18, 'Bức tranh tổng thể: các mảng hiệu năng của ứng dụng di động và phạm vi đề tài', F(30, True))
 
 areas = [
-    ('Khởi động', ['TTID / TTFD', 'R8, Baseline Profile', 'Khởi tạo trì hoãn'], 'focus', 'Nhóm 4'),
-    ('Dữ liệu cục bộ & I/O', ['Index, truy vấn SQL', 'Phân trang, FTS', 'Tổng hợp trong DB'], 'focus', 'Nhóm 1, 2'),
-    ('Luồng phản ứng & tính lại', ['Phát lại Flow', 'distinctUntilChanged', 'Ổn định Compose'], 'focus', 'Nhóm 3'),
-    ('Dựng hình & độ mượt', ['Frame budget, jank', 'Overdraw, layout', 'Ảo hóa danh sách'], 'part', 'Đo frame'),
-    ('Bộ nhớ', ['Heap, GC', 'Bitmap, cache ảnh', 'Rò rỉ bộ nhớ'], 'part', 'Đo heap'),
+    ('Khởi động', ['TTID / TTFD', 'R8, Baseline Profile', 'Khởi tạo trì hoãn'], 'focus', 'Mục 3.3'),
+    ('Dữ liệu cục bộ & I/O', ['Index, truy vấn SQL', 'Phân trang, FTS', 'Tổng hợp trong DB'], 'focus', 'Mục 3.2'),
+    ('Luồng phản ứng & tính lại', ['Phát lại Flow', 'distinctUntilChanged', 'Ổn định Compose'], 'focus', 'Mục 3.2, 3.3'),
+    ('Dựng hình & độ mượt', ['Frame budget, jank', 'Overdraw, layout', 'Ảo hóa danh sách'], 'out', 'Ngoài phạm vi'),
+    ('Bộ nhớ & xử lý ảnh', ['Heap, native heap', 'Giải mã Bitmap 16 MP', 'Xử lý ảnh ở nền'], 'focus', 'Mục 3.4'),
     ('Mạng', ['Cache HTTP, CDN', 'Nén, gộp request', 'Prefetch'], 'out', 'Ngoài phạm vi'),
     ('Năng lượng', ['WorkManager, wakelock', 'Vị trí, cảm biến', 'Doze, batch'], 'out', 'Ngoài phạm vi'),
-    ('Kích thước ứng dụng', ['R8 shrink', 'App Bundle, ABI', 'Tải tính năng động'], 'out', 'Số phụ của R8'),
+    ('Kích thước ứng dụng', ['R8 shrink', 'App Bundle, ABI', 'Tải tính năng động'], 'part', 'Kết quả phụ của R8'),
 ]
 cols, bw, bh, gx, gy = 4, 340, 250, 26, 30
 x0 = (W - cols * bw - (cols - 1) * gx) / 2
-y0 = 80
+y0 = 20
 for i, (title, items, kind, tag) in enumerate(areas):
     r, c = divmod(i, cols)
     x, y = x0 + c * (bw + gx), y0 + r * (bh + gy)
@@ -49,7 +48,7 @@ for i, (title, items, kind, tag) in enumerate(areas):
     d.text(((tx + 12) * S, (ty + 4) * S), tag, font=tag_f, fill='white')
 
 ly = y0 + 2 * (bh + gy) + 6
-items = [(FOCUS, FOCUS_EDGE, 'Trọng tâm đề tài (đo trước/sau, tách đóng góp)'), (PART, edge, 'Đo để kiểm chứng tác động'), (OUT, edge, 'Ngoài phạm vi')]
+items = [(FOCUS, FOCUS_EDGE, 'Trọng tâm của đề tài'), (PART, edge, 'Kết quả phụ'), (OUT, edge, 'Ngoài phạm vi')]
 lx = x0
 for fill, outline, label in items:
     d.rounded_rectangle([lx * S, ly * S, (lx + 34) * S, (ly + 26) * S], radius=6 * S, fill=fill, outline=outline, width=2 * S)

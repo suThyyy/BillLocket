@@ -282,7 +282,7 @@ Có xét, theo bảng đối chiếu 6 kỹ thuật của Nhóm 2:
 - Cache của `AndroidDeviceLocationPort` vẫn giới hạn tuổi ≤ 10 phút và sai số ≤ 100 m (≤ 3.000 m khi chỉ có quyền gần đúng), nhưng giờ chọn theo **độ mới** trước.
 
 **41. Trong phần chụp hóa đơn, khác nhau thế nào giữa "sửa lỗi" và "tối ưu"?**
-- **Sửa lỗi** là khắc phục hành vi sai: chạm ra ngoài hộp thoại hỏi vị trí (hoặc chọn "Không, vẫn chụp" một lần) lưu lựa chọn `DISABLED` vĩnh viễn và màn chụp không có chỗ bật lại → mọi ảnh hiện *"Chưa có vị trí"*. Nhóm tách `DismissLocationConsent` và thêm chip **"Vị trí bật/tắt"**; sau khi sửa, ở điều kiện thường (trong nhà, Wi-Fi), cả CŨ (10/10) và MỚI (15/15) đều gắn vị trí **100%**.
+- **Sửa lỗi** (lỗi chức năng, không tính là tối ưu; báo cáo `BAO-CAO-V2` không trình bày phần này, chỉ trả lời khi thầy hỏi) là khắc phục hành vi sai: chạm ra ngoài hộp thoại hỏi vị trí (hoặc chọn "Không, vẫn chụp" một lần) lưu lựa chọn `DISABLED` vĩnh viễn và màn chụp không có chỗ bật lại → mọi ảnh hiện *"Chưa có vị trí"*. Nhóm tách `DismissLocationConsent` và thêm chip **"Vị trí bật/tắt"**; sau khi sửa, ở điều kiện thường (trong nhà, Wi-Fi), cả CŨ (10/10) và MỚI (15/15) đều gắn vị trí **100%**.
 - **Tối ưu** là cải thiện tốc độ, bộ nhớ và khả năng chịu trễ khi chức năng đã đúng: mở nút ở `onCaptureStarted` (1.300 → 455 ms, ≈ −65%), giải mã gần kích thước đích + xoay sau (364 → 250 ms, +96 → +76 MB), và thử lại/gắn bù khi vị trí đến muộn (0/2 → 2/2).
 
 **42. Con số 455 ms còn lại ở chế độ MỚI gồm những gì? Làm sao giảm thêm?**

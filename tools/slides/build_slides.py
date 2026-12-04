@@ -672,13 +672,13 @@ shape_text(band, "Phần còn lại ~{cp.shot_ms_moi} ms là thời gian CameraX
            size=SMALL_PT - 1, color=INK, align=PP_ALIGN.LEFT)
 
 # ---------------------------------------------------------------- 10
-s = new_slide("Tối ưu chụp hóa đơn (2/2): sửa lỗi mất vị trí & gắn bù", """
+s = new_slide("Chụp hóa đơn (2/2): lỗi mất vị trí (không tính tối ưu) & gắn bù", """
 Slide này tách lỗi chức năng khỏi tối ưu. Lỗi thật: chạm ra ngoài hộp thoại vị trí làm tắt vĩnh viễn và không có chỗ bật lại. Sau khi sửa và thêm chip Vị trí bật tắt, cả hai chế độ gắn vị trí một trăm phần trăm ở điều kiện thường.
 
 Tối ưu: vị trí đến muộn. Tắt định vị, chụp hai tấm, tám giây sau bật lại: bản cũ không gắn ảnh nào, bản mới gắn bù cả hai. Đợt một giữ vị trí phiên năm phút, đợt hai rút còn bốn mươi lăm giây.
 """, 10)
 rect(s, 0.6, 1.3, 5.9, 4.55, fill=LIGHT, line=LINE)
-section_label(s, 0.85, 1.45, "1. Lỗi thật đã sửa (khác tối ưu)", w=5.4)
+section_label(s, 0.85, 1.45, "1. LỖI chức năng đã sửa (không tính tối ưu)", w=5.4)
 textbox(s, 0.85, 1.92, 5.4, 2.75, [
     ("**Lỗi cũ:** chạm ra ngoài hộp thoại vị trí (hoặc chọn “Không, vẫn chụp”) lưu **TẮT vĩnh viễn**, màn chụp không có chỗ bật lại → mọi ảnh “Chưa có vị trí”.", {"bullet": True}),
     ("**Đã sửa:** chạm ra ngoài chỉ đóng hộp thoại (`DismissLocationConsent`); thêm chip **“Vị trí bật/tắt”** ngay thanh trên màn chụp.", {"bullet": True}),

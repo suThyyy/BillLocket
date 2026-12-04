@@ -90,3 +90,13 @@ apikey.properties
 secrets.properties
 # Android Studio may generate a machine-specific Gradle daemon JVM criterion.
 gradle/gradle-daemon-jvm.properties
+
+# Local test runs and generated evidence
+/artifacts/
+/docs/DEMO-DATA-NORMALIZATION-*.md
+/docs/MAP-REALME-*.md
+
+# Graphify knowledge graph (generated locally)
+/graphify-out/
+# Word lock files
+~$*

@@ -1,4 +1,4 @@
-// Markdown (docs/01-bao-cao/BAO-CAO.md) -> Word, theo bố cục báo cáo Nhóm 2.
+// Markdown -> Word theo bố cục báo cáo môn học (một font Times New Roman, bảng viền đơn, tên bảng ở trên).
 const fs = require('fs');
 const path = require('path');
 const d = require('docx');
@@ -15,9 +15,9 @@ const lines = fs.readFileSync(mdPath, 'utf8').replace(/\r/g, '').split('\n');
 const FONT = 'Times New Roman';
 const BODY = 26;          // 13 pt
 const CODE_FONT = 'Courier New';
-const TABLE_FONT = 'Arial';
+const TABLE_FONT = FONT;
 const CONTENT_W = 9360;   // 6.5 in giữa lề 1 in trên khổ Letter
-const GRAY = 'BFBFBF';
+const GRAY = '000000';
 const HL = 'yellow';
 
 // ---------- TeX -> runs (công thức hiển thị dạng chữ như báo cáo Nhóm 2) ----------
@@ -127,7 +127,7 @@ function inline(src, base = {}) {
       if (j > i) {
         flush();
         const code = src.slice(i + 1, j);
-        runs.push(...highlightRuns(code, { font: CODE_FONT, size: Math.max(size - 4, 18), bold, italics: italic }));
+        runs.push(...highlightRuns(code, { font, size, bold, italics: italic }));
         i = j + 1; continue;
       }
     }
@@ -158,10 +158,11 @@ function inline(src, base = {}) {
 }
 
 // ---------- paragraph helpers ----------
-const SP = { line: 288, after: 120 }; // 1,2 dòng, sau 6 pt
-const P = (children, opt = {}) => new Paragraph({ children, spacing: SP, alignment: AlignmentType.JUSTIFIED, ...opt });
+const SP = { line: 312, after: 120 }; // 1,3 dòng, sau 6 pt
+const P = (children, opt = {}) => new Paragraph({ children, spacing: SP, alignment: AlignmentType.JUSTIFIED, indent: { firstLine: 567 }, ...opt });
 
 function captionKind(text) {
+  if (!/^\*[^*]/.test(text.trim())) return null;
   const t = text.replace(/^\*+|\*+$/g, '').trim();
   if (/^Bảng \d/.test(t)) return 'CapBang';
   if (/^Hình \d/.test(t)) return 'CapHinh';
@@ -170,7 +171,7 @@ function captionKind(text) {
 }
 function caption(text, style) {
   const t = text.trim().replace(/^\*/, '').replace(/\*$/, '');
-  return new Paragraph({ style, children: inline(t, { bold: style !== 'CapHinh', italics: true }), keepNext: style === 'CapMa' });
+  return new Paragraph({ style, children: inline(t, { bold: style === 'CapBang', italics: style !== 'CapBang' }), keepNext: style !== 'CapHinh' });
 }
 
 function pngSize(file) {
@@ -209,12 +210,13 @@ function table(rows) {
   const header = splitRow(rows[0]);
   const body = rows.slice(2).map(splitRow);
   const n = header.length;
-  const fontSize = n >= 5 ? 19 : 21; // 9,5 / 10,5 pt
+  const fontSize = n >= 5 ? 22 : 24; // 11 / 12 pt
   const plain = (t) => t.replace(/[`*$\\]/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
   const weight = header.map((h, c) => {
     const lens = [plain(h).length, ...body.map((r) => plain(r[c] || '').length)];
     const avg = lens.reduce((a, b) => a + b, 0) / lens.length;
-    return Math.min(Math.max(avg, 6), 70);
+    const longest = Math.max(...[h, ...body.map((r) => r[c] || '')].flatMap((t) => plain(t).split(/\s+/)).map((w) => w.length));
+    return Math.min(Math.max(avg, longest * 1.15, 6), 70);
   });
   const total = weight.reduce((a, b) => a + b, 0);
   let widths = weight.map((w) => Math.max(Math.round((w / total) * CONTENT_W), 900));
@@ -224,9 +226,8 @@ function table(rows) {
   const mkCell = (text, c, head) => new TableCell({
     borders, width: { size: widths[c], type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER,
     margins: { top: 60, bottom: 60, left: 100, right: 100 },
-    shading: head ? { type: ShadingType.CLEAR, color: 'auto', fill: 'F2F2F2' } : undefined,
     children: [new Paragraph({
-      alignment: head ? AlignmentType.CENTER : AlignmentType.LEFT, spacing: { line: 252, after: 0 },
+      alignment: head || /^[−+\-]?[\d.,]+( ?[%×])?( \(.*\))?$/.test((text || '').trim()) ? AlignmentType.CENTER : AlignmentType.LEFT, spacing: { line: 264, after: 0 },
       children: inline(text || '', { font: TABLE_FONT, size: fontSize, bold: head }),
     })],
   });
@@ -240,33 +241,48 @@ function table(rows) {
 }
 
 // ---------- cover ----------
+const TITLE = 'KHẢO SÁT VÀ TỐI ƯU HIỆU NĂNG ỨNG DỤNG QUẢN LÝ CHI TIÊU OFFLINE-FIRST BILLLOCKET KHI QUY MÔ DỮ LIỆU TĂNG CAO';
 function cover() {
   const C = (text, size, opts = {}) => new Paragraph({
     alignment: AlignmentType.CENTER, spacing: { after: opts.after ?? 60, before: opts.before ?? 0 },
-    children: [new TextRun({ text, font: FONT, size, bold: opts.bold ?? true, highlight: opts.hl ? HL : undefined })],
+    children: [new TextRun({ text, font: FONT, size, bold: opts.bold ?? true, italics: opts.it, highlight: opts.hl ? HL : undefined })],
   });
-  const L = (text, hl) => new Paragraph({
-    indent: { left: 2160 }, spacing: { after: 60 },
-    children: [new TextRun({ text, font: FONT, size: 26, bold: true, highlight: hl ? HL : undefined })],
+  const L = (text, opts = {}) => new Paragraph({
+    indent: { left: 2880 }, spacing: { after: 60 },
+    children: [new TextRun({ text, font: FONT, size: 28, bold: opts.bold ?? true, italics: opts.it, highlight: opts.hl ? HL : undefined })],
   });
+  const logo = logoPng ? [new Paragraph({
+    alignment: AlignmentType.CENTER, spacing: { after: 360 },
+    children: [new ImageRun({ type: 'png', data: fs.readFileSync(logoPng), transformation: { width: 170, height: Math.round(170 * pngSize(logoPng).h / pngSize(logoPng).w) } })],
+  })] : [];
+  const dots = () => new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: '.'.repeat(118), font: FONT, size: 26 })] });
   return [
-    C('HỌC VIỆN KỸ THUẬT MẬT MÃ', 26, { before: 600 }),
-    C('KHOA CÔNG NGHỆ THÔNG TIN', 26, { after: 360 }),
-    ...(logoPng ? [new Paragraph({
-      alignment: AlignmentType.CENTER, spacing: { after: 360 },
-      children: [new ImageRun({ type: 'png', data: fs.readFileSync(logoPng), transformation: { width: 190, height: Math.round(190 * pngSize(logoPng).h / pngSize(logoPng).w) } })],
-    })] : []),
-    C('BÁO CÁO MÔN HỌC', 26, { before: 400 }),
-    C('TỐI ƯU PHẦN MỀM ỨNG DỤNG DI ĐỘNG', 26),
-    C('Đề tài:', 26, { after: 240 }),
-    C('KHẢO SÁT VÀ TỐI ƯU HIỆU NĂNG ỨNG DỤNG QUẢN LÝ CHI TIÊU OFFLINE-FIRST BILLLOCKET KHI QUY MÔ DỮ LIỆU TĂNG CAO', 26, { after: 240 }),
-    L('Giảng viên hướng dẫn:'),
-    L('ThS. Lê Bá Cường'),
-    L('Sinh viên thực hiện: [Nhóm] – Lớp L03', true),
-    L('[Họ tên thành viên 1 – MSSV]', true),
-    L('[Họ tên thành viên 2 – MSSV]', true),
-    L('[Họ tên thành viên 3 – MSSV]', true),
-    C('Hà Nội, 2026', 28, { before: 480 }),
+    C('HỌC VIỆN KỸ THUẬT MẬT MÃ', 28, { before: 200 }),
+    C('KHOA CÔNG NGHỆ THÔNG TIN', 28, { after: 480 }),
+    ...logo,
+    C('BÁO CÁO MÔN TỐI ƯU PHẦN MỀM DI ĐỘNG', 30, { before: 240, after: 360 }),
+    C('ĐỀ TÀI:', 28, { after: 120 }),
+    C(TITLE, 30, { after: 720 }),
+    L('Giảng viên hướng dẫn:', { it: true }),
+    L('ThS. Lê Bá Cường', { after: 200 }),
+    L('Sinh viên thực hiện:', { it: true }),
+    L('[Họ tên thành viên 1 – MSSV]', { hl: true }),
+    L('[Họ tên thành viên 2 – MSSV]', { hl: true }),
+    L('[Họ tên thành viên 3 – MSSV]', { hl: true }),
+    L('Lớp:', { it: true }),
+    L('L03 – Nhóm [số nhóm]', { hl: true }),
+    C('Hà Nội, 2026', 28, { before: 720 }),
+    new Paragraph({ children: [new PageBreak()] }),
+    C('HỌC VIỆN KỸ THUẬT MẬT MÃ', 28, { before: 200 }),
+    C('KHOA CÔNG NGHỆ THÔNG TIN', 28, { after: 360 }),
+    C('BÁO CÁO MÔN TỐI ƯU PHẦN MỀM DI ĐỘNG', 28, { after: 240 }),
+    C('ĐỀ TÀI:', 28, { after: 120 }),
+    C(TITLE, 28, { after: 480 }),
+    new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: 'Nhận xét của giảng viên hướng dẫn:', font: FONT, size: 26, bold: true })] }),
+    ...Array.from({ length: 10 }, dots),
+    new Paragraph({ spacing: { before: 240, after: 120 }, children: [new TextRun({ text: 'Điểm chuyên cần: ' + '.'.repeat(80), font: FONT, size: 26 })] }),
+    new Paragraph({ spacing: { after: 360 }, children: [new TextRun({ text: 'Điểm báo cáo: ' + '.'.repeat(84), font: FONT, size: 26 })] }),
+    new Paragraph({ alignment: AlignmentType.RIGHT, indent: { right: 720 }, children: [new TextRun({ text: 'Xác nhận của giảng viên hướng dẫn', font: FONT, size: 26, bold: true })] }),
   ];
 }
 
@@ -279,7 +295,7 @@ let idx = lines.findIndex((l) => /^## MỤC LỤC/.test(l));
 function heading(level, text) {
   const t = text.replace(/\s+$/, '');
   const h = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3][level - 1];
-  return new Paragraph({ heading: h, children: inline(t, { bold: true, size: [36, 28, 24][level - 1] }) });
+  return new Paragraph({ heading: h, children: inline(t, { bold: true, size: [32, 28, 26][level - 1] }) });
 }
 function captionToc(style) {
   return new TableOfContents('Danh mục', { hyperlink: true, stylesWithLevels: [{ styleName: style, level: 1 }] });
@@ -325,10 +341,15 @@ while (idx < lines.length) {
       children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 }, children: [new TextRun({ text: 'Sơ đồ kiến trúc phân lớp của BillLocket', font: FONT, size: BODY, italics: true })] }));
       continue;
     }
-    code.forEach((c, k) => children.push(new Paragraph({
-      spacing: { line: 240, after: 0, before: k === 0 ? 60 : 0 }, keepLines: true, indent: { left: 360, hanging: 360 },
-      children: [new TextRun({ text: c.length ? c : ' ', font: CODE_FONT, size: 18 })],
-    })));
+    const thin = { style: BorderStyle.SINGLE, size: 4, color: '808080' };
+    children.push(new Table({
+      width: { size: CONTENT_W, type: WidthType.DXA }, columnWidths: [CONTENT_W], layout: TableLayoutType.FIXED,
+      rows: [new TableRow({ cantSplit: true, children: [new TableCell({
+        borders: { top: thin, bottom: thin, left: thin, right: thin }, width: { size: CONTENT_W, type: WidthType.DXA },
+        margins: { top: 80, bottom: 80, left: 140, right: 140 },
+        children: code.map((c) => new Paragraph({ spacing: { line: 240, after: 0 }, children: [new TextRun({ text: c.length ? c : ' ', font: CODE_FONT, size: 19 })] })),
+      })] })],
+    }));
     children.push(new Paragraph({ spacing: { after: 120 }, children: [] }));
     continue;
   }
@@ -370,6 +391,11 @@ while (idx < lines.length) {
     idx++; continue;
   }
 
+  const ref = /^- (\[\d+\] .*)$/.exec(line);
+  if (ref) {
+    children.push(new Paragraph({ alignment: AlignmentType.LEFT, spacing: { line: 276, after: 100 }, indent: { left: 567, hanging: 567 }, children: inline(ref[1]) }));
+    idx++; continue;
+  }
   const li = /^(\s*)([-*]|\d+\.) (.*)$/.exec(line);
   if (li) {
     const level = Math.min(Math.floor(li[1].length / 2), 3) > 0 ? (li[1].length >= 4 ? 1 : 1) : 0;
@@ -379,7 +405,7 @@ while (idx < lines.length) {
     if (ordered && level === 0 && !inOrdered) { listInstance++; inOrdered = true; }
     if (!ordered && level === 0) inOrdered = false;
     children.push(new Paragraph({
-      alignment: AlignmentType.LEFT, spacing: { line: 288, after: 60 },
+      alignment: AlignmentType.JUSTIFIED, spacing: { line: 312, after: 60 },
       numbering: ordered ? { reference: 'num', level, instance: listInstance } : { reference: 'bullet', level },
       children: inline(text),
     }));
@@ -400,31 +426,31 @@ while (idx < lines.length) {
 // ---------- document ----------
 const capStyle = (id, name, bold) => ({
   id, name, basedOn: 'Normal', next: 'Normal', quickFormat: true,
-  run: { font: FONT, size: BODY, italics: true, bold },
-  paragraph: { alignment: AlignmentType.CENTER, spacing: { before: 60, after: 200 } },
+  run: { font: FONT, size: 24, italics: !bold, bold },
+  paragraph: { alignment: AlignmentType.CENTER, spacing: { before: 120, after: 120 } },
 });
 const doc = new Document({
   creator: 'Nhóm BillLocket',
-  title: 'Báo cáo Tối ưu phần mềm ứng dụng di động – BillLocket',
+  title: 'Báo cáo Tối ưu phần mềm di động – BillLocket',
   features: { updateFields: true },
   styles: {
     default: {
       document: { run: { font: FONT, size: BODY } },
-      heading1: { run: { font: FONT, size: 36, bold: true }, paragraph: { alignment: AlignmentType.CENTER, spacing: { before: 0, after: 360, line: 276 }, keepNext: true, pageBreakBefore: true } },
+      heading1: { run: { font: FONT, size: 32, bold: true }, paragraph: { alignment: AlignmentType.CENTER, spacing: { before: 0, after: 360, line: 276 }, keepNext: true, pageBreakBefore: true } },
       heading2: { run: { font: FONT, size: 28, bold: true }, paragraph: { spacing: { before: 240, after: 120 }, keepNext: true } },
-      heading3: { run: { font: FONT, size: 24, bold: true }, paragraph: { spacing: { before: 200, after: 120 }, keepNext: true } },
+      heading3: { run: { font: FONT, size: 26, bold: true, italics: true }, paragraph: { spacing: { before: 200, after: 120 }, keepNext: true } },
     },
-    paragraphStyles: [capStyle('CapBang', 'CapBang', true), capStyle('CapHinh', 'CapHinh', false), capStyle('CapMa', 'CapMa', true)],
+    paragraphStyles: [capStyle('CapBang', 'CapBang', true), capStyle('CapHinh', 'CapHinh', false), capStyle('CapMa', 'CapMa', false)],
   },
   numbering: {
     config: [
       { reference: 'bullet', levels: [
-        { level: 0, format: LevelFormat.BULLET, text: '●', alignment: AlignmentType.LEFT, style: { run: { font: 'Arial', size: 16 }, paragraph: { indent: { left: 720, hanging: 360 } } } },
-        { level: 1, format: LevelFormat.BULLET, text: '○', alignment: AlignmentType.LEFT, style: { run: { font: 'Arial', size: 16 }, paragraph: { indent: { left: 1440, hanging: 360 } } } },
+        { level: 0, format: LevelFormat.BULLET, text: '•', alignment: AlignmentType.LEFT, style: { run: { font: FONT }, paragraph: { indent: { left: 720, hanging: 360 } } } },
+        { level: 1, format: LevelFormat.BULLET, text: '-', alignment: AlignmentType.LEFT, style: { run: { font: FONT }, paragraph: { indent: { left: 1440, hanging: 360 } } } },
       ] },
       { reference: 'num', levels: [
         { level: 0, format: LevelFormat.DECIMAL, text: '%1.', alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 720, hanging: 360 } } } },
-        { level: 1, format: LevelFormat.BULLET, text: '○', alignment: AlignmentType.LEFT, style: { run: { font: 'Arial', size: 16 }, paragraph: { indent: { left: 1440, hanging: 360 } } } },
+        { level: 1, format: LevelFormat.BULLET, text: '-', alignment: AlignmentType.LEFT, style: { run: { font: FONT }, paragraph: { indent: { left: 1440, hanging: 360 } } } },
       ] },
     ],
   },

@@ -274,7 +274,7 @@ Ngưỡng dùng làm KPI lấy từ nguồn công khai (Bảng 1.5).
 | --- | --- | --- |
 | **Dùng app nhiều năm vẫn nhanh**: tìm hóa đơn cũ, lướt lịch sử, xem widget | Paging 3 + keyset; index, FTS4 không dấu, EQP; `distinctUntilChanged`, tổng hợp SQL | 3.2 |
 | **Mở app và bấm Lưu không phải chờ**: mở app buổi sáng, ghi ly cà phê | R8 (TTFD −26% trên máy thật); đo độ trễ lưu theo $N$; khởi tạo trì hoãn, Baseline Profile; đợt 2: Lưu không chờ widget, khởi tạo DB một lần | 3.3 |
-| **Tối ưu trải nghiệm chụp hóa đơn**: chụp liền nhiều hóa đơn ở quầy thu ngân | Mở nút sớm, chuẩn hóa nền, sửa lỗi hộp thoại vị trí; đợt 2: đua nguồn vị trí, ưu tiên fix mới, vị trí gần đúng, gắn bù, bind camera một lần | 3.4 |
+| **Tối ưu trải nghiệm chụp hóa đơn**: chụp liền nhiều hóa đơn ở quầy thu ngân | Mở nút sớm, chuẩn hóa nền (kèm sửa một lỗi chức năng ở hộp thoại vị trí, không tính là tối ưu); đợt 2: đua nguồn vị trí, ưu tiên fix mới, vị trí gần đúng, gắn bù, bind camera một lần | 3.4 |
 
 *Bảng 1.7. Cách chia đề tài theo việc người dùng làm*
 
@@ -400,7 +400,7 @@ fun matchQuery(query: String?) = normalize(query).split(' ').filter { it.isNotEm
 
 #### 3.2.3. Truy vấn Widget và Bản đồ
 
-- **Vấn đề:** Truy vấn ứng viên widget sắp xếp tạm cả bảng ảnh trước khi `LIMIT 15`, nhánh dự phòng nạp giao dịch từ năm 1970, còn widget và Bản đồ quan sát rộng và tải lại toàn bộ sau mỗi lần ghi (H4–H5, H7).
+- **Vấn đề:** Widget ảnh mới nhất (H4) sau mỗi lần ghi đọc lại toàn bộ giao dịch kèm ảnh và toàn bộ danh mục (`observeActive()` + `listAll()`) chỉ để lấy một giao dịch mới nhất có ảnh. Danh sách ảnh để chọn cho widget (H5) đã có `LIMIT` nhưng SQLite kết cả bảng ảnh rồi sắp xếp tạm (TEMP B-TREE) trước khi cắt, kèm `listActive()` cả bảng chỉ để tra danh mục. Bản đồ quan sát rộng và tải lại toàn bộ sau mỗi lần ghi (H7).
 - **Giải pháp:** `Daos.kt` dùng `CROSS JOIN` + `+deleted_at` để đi theo chỉ mục `(occurred_at, id)` và dừng ở `LIMIT`, kết hợp truy vấn kích hoạt nhẹ `MAX(rowid)` rồi mới lấy `LIMIT 1`. Bản đồ lọc `latitude IS NOT NULL` trong SQL và cache tên danh mục qua `Flow` có `distinctUntilChanged()`.
 
 - **Hiệu quả:** Widget giảm >99,5% trên cả emulator và máy thật (Bảng 4.4, 4.5); `FlowEmissionTest` xác nhận kết quả tương đương.
@@ -475,7 +475,7 @@ Nhóm tích hợp `profileinstaller` và plugin Baseline Profile `1.4.1` (bản 
 
 Từ phát hiện ban đầu về chuẩn hóa ảnh 16 MP (nhánh `perf/tt-capture`), nhóm đã **gộp toàn bộ bản sửa vào nhánh chính** cùng pipeline chụp không chặn, sửa lỗi mất vị trí và gắn bù vị trí theo phiên, điều khiển bằng công tắc **"Chụp ảnh: CŨ/MỚI"** (`PerfFlags.captureOptimized`) trên cùng APK `benchmark`. Nhóm tách rõ một **lỗi chức năng** (3.4.1) khỏi ba **tối ưu trải nghiệm và hiệu năng** (3.4.2–3.4.4); số đo đợt 1 nằm ở Bảng 4.8. Mục 3.4.5–3.4.6 là đợt 2; từ đợt này phần vị trí tách sang công tắc riêng **"Vị trí khi chụp"**.
 
-#### 3.4.1. Sửa lỗi hộp thoại hỏi vị trí và thêm chip "Vị trí bật/tắt"
+#### 3.4.1. Sửa lỗi hộp thoại hỏi vị trí và thêm chip "Vị trí bật/tắt" (lỗi chức năng, không tính là tối ưu)
 
 - **Vấn đề & Giải pháp:** Chạm ra ngoài hộp thoại xin tự gắn vị trí (hoặc chọn "Không, vẫn chụp" một lần) làm app lưu trạng thái TẮT vĩnh viễn, trong khi màn chụp không có chỗ bật lại nên mọi ảnh sau đó đều hiện *"Chưa có vị trí"*. Nhóm tách thao tác chạm ra ngoài để chỉ đóng hộp thoại và thêm chip **"Vị trí bật/tắt"** ngay thanh trên màn chụp (`CaptureExperience.kt`, `CaptureViewModel.kt`).
 - **Công cụ đo và kết quả:** unit test và log `PerfStats` trên RMX3370: bật/tắt lại được ngay; điều kiện thường (trong nhà, Wi-Fi) cả CŨ và MỚI gắn vị trí **100%** (Bảng 4.8).
@@ -561,7 +561,7 @@ Rà soát các tình huống biên của luồng chụp chọn ra sáu tình hu�
 | Mở app, bấm Lưu | Đo độ trễ lưu theo $N$ | `save.create`, `save.createAndRefresh` | −99,2% ở 50k |
 | Mở app, bấm Lưu | Khởi tạo trì hoãn, Baseline Profile | `dagger.Lazy`; sinh profile | Không đổi đo được; ColorOS không áp dụng |
 | Mở app, bấm Lưu (đợt 2) | Lưu không chờ widget; khởi tạo một lần | Scope ứng dụng, debounce; `application_id`, WorkManager on-demand | Bảng 4.9 |
-| Chụp hóa đơn (đợt 1) | Sửa lỗi hộp thoại vị trí | Tách đóng hộp thoại, chip "Vị trí bật/tắt" | 100% ở điều kiện thường |
+| Chụp hóa đơn (đợt 1) | Lỗi chức năng, không tính là tối ưu: hộp thoại vị trí | Tách đóng hộp thoại, chip "Vị trí bật/tắt" | 100% ở điều kiện thường |
 | Chụp hóa đơn (đợt 1) | Pipeline không chặn, B2+B3, gắn bù | `onCaptureStarted`, `Mutex`, `ImageDecoder`, vị trí phiên | −65% chờ; 0/2 → 2/2 |
 | Chụp hóa đơn (đợt 2) | Sáu tình huống thật | `ResolutionSelector`, đua nguồn, ưu tiên fix mới, vị trí gần đúng, nghe bật định vị, bind một lần | Bảng 4.9 |
 
@@ -628,8 +628,8 @@ Quy trình đo: trên máy thật giữ pin > 50%, đóng app nền, cài sạch
 | --- | --- | --- | --- | --- | --- |
 | Nhiều năm vẫn nhanh | `repo.page(all, 50)` (ms) | 50k | 5.120,86 | 8,47 | −99,8% |
 | Nhiều năm vẫn nhanh | Tìm từ không tồn tại (ms): cũ / `LIKE` → FTS4 | 50k | 5.135,65 / 42,19 | 7,19 | −99,9% / −83,0% |
-| Nhiều năm vẫn nhanh | Widget: ứng viên ảnh (ms) | 50k | 95,16 | 0,50 | −99,5% |
-| Nhiều năm vẫn nhanh | Widget: nhánh dự phòng (ms) | 50k | 4.133,20 | 0,58 | −99,99% |
+| Nhiều năm vẫn nhanh | Widget: danh sách ảnh để chọn, H5 (ms) | 50k | 95,16 | 0,50 | −99,5% |
+| Nhiều năm vẫn nhanh | Widget: ảnh mới nhất, H4 (ms) | 50k | 4.133,20 | 0,58 | −99,99% |
 | Nhiều năm vẫn nhanh | Lịch tháng `observeCalendar` (ms) | 50k (tháng dày) | 28,35 | 7,39 | −73,9% |
 | Nhiều năm vẫn nhanh | Tìm kiếm trên giao diện `perf.page` (ms), R0 → R1 | D1 | 77 | 17 | −78% |
 | Nhiều năm vẫn nhanh | Heap đỉnh khi tìm kiếm (MB), R0 → R1 | D1 | 47,2 | 22,4 | −52,5% |

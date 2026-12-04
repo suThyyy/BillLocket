@@ -14,6 +14,16 @@ node build.js ..\..\docs\01-bao-cao\BAO-CAO.md raw.docx arch.png logo.png
 .\finalize.ps1 -In "$PWD\raw.docx" -OutDocx "$PWD\..\..\docs\01-bao-cao\BAO-CAO.docx" -OutPdf "$PWD\..\..\docs\01-bao-cao\BAO-CAO.pdf"
 ```
 
+Bản viết lại `BAO-CAO-V2.md` (bố cục theo các báo cáo mẫu: bìa, trang nhận xét, bảng ký hiệu, lời cảm ơn, kết luận chương):
+
+```powershell
+python overview.py ..\..\docs\01-bao-cao\hinh\buc-tranh-tong-the.png
+python arch.py ..\..\docs\01-bao-cao\hinh\kien-truc.png
+python charts.py ..\..
+node build.js ..\..\docs\01-bao-cao\BAO-CAO-V2.md raw-v2.docx x logo.png
+.\finalize.ps1 -In "$PWD\raw-v2.docx" -OutDocx "$PWD\..\..\docs\01-bao-cao\BAO-CAO-V2.docx" -OutPdf "$PWD\..\..\docs\01-bao-cao\BAO-CAO-V2.pdf"
+```
+
 | Tệp | Vai trò |
 | --- | --- |
 | `build.js` | Chuyển Markdown sang `.docx` (bìa, mục lục, bảng, đoạn mã, công thức, hình) |

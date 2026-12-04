@@ -66,7 +66,7 @@ def median_metric(path, bench, metric):
 
 
 def chart_table_b():
-    steps = [('tableB-R0-baseline', 'R0\nBaseline'), ('tableB-R1-nhom123', 'R1\n+ Nhóm 1–3'), ('tableB-R2-r8', 'R2\n+ R8'),
+    steps = [('tableB-R0-baseline', 'R0\nBản gốc'), ('tableB-R1-nhom123', 'R1\n+ Tối ưu\ndữ liệu'), ('tableB-R2-r8', 'R2\n+ R8'),
              ('tableB-R3-lazyinit', 'R3\n+ Trì hoãn'), ('tableB-R4-baselineprofile', 'R4\n+ Baseline\nProfile')]
     labels, page, heap = [], [], []
     for d, label in steps:

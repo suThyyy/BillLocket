@@ -1,0 +1,8 @@
+# Generated / low-value for the knowledge graph
+app/src/main/generated/
+app/src/main/res/mipmap-*/
+app/src/main/res/drawable/*.png
+docs/01-bao-cao/*.pdf
+docs/01-bao-cao/*.docx
+tools/report-docx/*.docx
+graphify-out/
