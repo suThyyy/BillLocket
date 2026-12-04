@@ -8,7 +8,7 @@ Bộ tài liệu phục vụ môn **Tối ưu phần mềm ứng dụng di độ
 2. **Góp ý giảng viên:** [03-khao-sat/GOP-Y-GIANG-VIEN.md](03-khao-sat/GOP-Y-GIANG-VIEN.md) — tiêu chí chấm của thầy Lê Bá Cường.
 3. **Báo cáo nộp:** [01-bao-cao/BAO-CAO.pdf](01-bao-cao/BAO-CAO.pdf) (nguồn tại [01-bao-cao/BAO-CAO.md](01-bao-cao/BAO-CAO.md)).
 4. **Học để hiểu môn và từng tối ưu (trước/sau, vì sao):** [02-thuyet-trinh/HOC-TOI-UU-QUA-BILLLOCKET.md](02-thuyet-trinh/HOC-TOI-UU-QUA-BILLLOCKET.md).
-5. **Chuẩn bị thuyết trình & vấn đáp:** [02-thuyet-trinh/BillLocket-TUPMDD.pptx](02-thuyet-trinh/BillLocket-TUPMDD.pptx), [02-thuyet-trinh/KICH-BAN-DEMO.md](02-thuyet-trinh/KICH-BAN-DEMO.md), [02-thuyet-trinh/HOI-DAP-VAN-DAP.md](02-thuyet-trinh/HOI-DAP-VAN-DAP.md).
+5. **Chuẩn bị thuyết trình & vấn đáp:** [02-thuyet-trinh/BillLocket-TUPMDD.pptx](02-thuyet-trinh/BillLocket-TUPMDD.pptx), [02-thuyet-trinh/KICH-BAN-DEMO.md](02-thuyet-trinh/KICH-BAN-DEMO.md), [02-thuyet-trinh/SCRIPT-THUYET-TRINH-DEMO.md](02-thuyet-trinh/SCRIPT-THUYET-TRINH-DEMO.md) (lời nói demo ở 50k), [02-thuyet-trinh/HOI-DAP-VAN-DAP.md](02-thuyet-trinh/HOI-DAP-VAN-DAP.md).
 
 > **Đợt tối ưu 2:** số đo máy thật ở [assets/perf/rmx3370-dot2/KET-QUA.md](assets/perf/rmx3370-dot2/KET-QUA.md), đã đưa vào báo cáo, slide và kịch bản demo.
 
