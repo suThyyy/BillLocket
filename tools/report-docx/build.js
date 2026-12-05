@@ -9,6 +9,7 @@ const {
 } = d;
 
 const [, , mdPath, outPath, archPng, logoPng] = process.argv;
+const COVER_FRAME = process.argv.includes('--khung');
 const mdDir = path.dirname(mdPath);
 const lines = fs.readFileSync(mdPath, 'utf8').replace(/\r/g, '').split('\n');
 
@@ -253,7 +254,7 @@ function cover() {
   });
   const logo = logoPng ? [new Paragraph({
     alignment: AlignmentType.CENTER, spacing: { after: 360 },
-    children: [new ImageRun({ type: 'png', data: fs.readFileSync(logoPng), transformation: { width: 170, height: Math.round(170 * pngSize(logoPng).h / pngSize(logoPng).w) } })],
+    children: [new ImageRun({ type: 'png', data: fs.readFileSync(logoPng), transformation: { width: COVER_FRAME ? 177 : 170, height: Math.round((COVER_FRAME ? 177 : 170) * pngSize(logoPng).h / pngSize(logoPng).w) } })],
   })] : [];
   const dots = () => new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: '.'.repeat(118), font: FONT, size: 26 })] });
   return [
@@ -457,7 +458,17 @@ const doc = new Document({
   sections: [{
     properties: {
       titlePage: true,
-      page: { size: { width: 12240, height: 15840 }, margin: { top: 1440, bottom: 1440, left: 1440, right: 1440, footer: 708 } },
+      page: {
+        size: { width: 12240, height: 15840 }, margin: { top: 1440, bottom: 1440, left: 1440, right: 1440, footer: 708 },
+        // Khung trang bìa giống đề cương ĐATN: viền đôi mỏng-dày 3 pt, chỉ ở trang đầu.
+        ...(COVER_FRAME ? { borders: {
+          pageBorders: { display: d.PageBorderDisplay.FIRST_PAGE },
+          pageBorderTop: { style: BorderStyle.THIN_THICK_SMALL_GAP, size: 24, space: 1, color: 'auto' },
+          pageBorderLeft: { style: BorderStyle.THIN_THICK_SMALL_GAP, size: 24, space: 4, color: 'auto' },
+          pageBorderBottom: { style: BorderStyle.THIN_THICK_SMALL_GAP, size: 24, space: 1, color: 'auto' },
+          pageBorderRight: { style: BorderStyle.THIN_THICK_SMALL_GAP, size: 24, space: 4, color: 'auto' },
+        } } : {}),
+      },
     },
     footers: {
       default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 24 })] })] }),
