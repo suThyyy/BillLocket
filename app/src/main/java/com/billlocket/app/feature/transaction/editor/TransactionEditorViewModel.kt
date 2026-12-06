@@ -766,11 +766,34 @@ class TransactionEditorViewModel @Inject constructor(
         if (sentence.isEmpty() || _state.value.isLoading || _state.value.quickEntryState is QuickEntryState.Parsing) return
         quickEntryJob?.cancel()
         quickEntryJob = viewModelScope.launch {
+            val startedNanos = System.nanoTime()
             val current = _state.value
             val zone = current.occurred?.zoneId?.let(ZoneId::of) ?: ZoneId.systemDefault()
             val today = Instant.ofEpochMilli(clock.nowEpochMillis()).atZone(zone).toLocalDate()
+            val ruleFirst = PerfFlags.quickEntryRuleFirst
+            val serverAvailable = quickEntryAssistant.isAvailable()
+
+            if (ruleFirst && serverAvailable) {
+                val local = QuickEntryRules.tryParseLocal(sentence, today, current.categories, current.accounts)
+                if (local != null) {
+                    val fill = QuickEntryFill(
+                        type = local.type,
+                        amount = local.amount,
+                        categoryId = local.categoryId,
+                        accountId = local.accountId,
+                        date = local.date,
+                        note = local.note,
+                        amountMismatch = false,
+                    )
+                    val elapsedMs = (System.nanoTime() - startedNanos) / 1_000_000
+                    PerfStats.record("ai.quickEntry", "MỚI(RULE_HIT)", elapsedMs, 1)
+                    applyQuickEntry(fill, sentence, source, usedServer = false, failure = null)
+                    return@launch
+                }
+            }
+
             var failure: ReceiptFailure? = null
-            val server = if (quickEntryAssistant.isAvailable()) {
+            val server = if (serverAvailable) {
                 _state.update { it.copy(quickEntryState = QuickEntryState.Parsing(sentence)) }
                 val analysis = try {
                     quickEntryAssistant.parse(sentence, today, zone.id, current.categories, current.accounts)
@@ -791,6 +814,13 @@ class TransactionEditorViewModel @Inject constructor(
             }
             val latest = _state.value
             val fill = mergeQuickEntry(sentence, today, server, latest.categories, latest.accounts)
+            val elapsedMs = (System.nanoTime() - startedNanos) / 1_000_000
+            val mode = when {
+                !ruleFirst && serverAvailable -> "CŨ(SERVER)"
+                ruleFirst && serverAvailable -> "MỚI(SERVER_FALLBACK)"
+                else -> "OFFLINE_RULES"
+            }
+            PerfStats.record("ai.quickEntry", mode, elapsedMs, 1)
             applyQuickEntry(fill, sentence, source, usedServer = server != null, failure = failure)
         }
     }
