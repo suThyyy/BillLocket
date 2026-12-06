@@ -361,3 +361,28 @@ Các ca khó đều được chuyển cho server, không có ca nào trả số 
   - Lý do: W7 đang dở migration Room 3→4 và UI. Chuyển sang agent khác phải làm lại ngữ cảnh và dễ đụng đúng file đang sửa.
   - Phương án dự phòng: nếu W7 dừng lại vì hạn mức trước khi xong, LEAD `worker-stop` rồi `worker-start --task task_c3cd098da067 --retry-of ctx_bf00bdb958fc --agent antigravity` (Neon) để làm tiếp từ các commit đã có trên nhánh `w2-app-network`.
 - **Bài học cho các đợt sau:** hạn mức Claude dùng chung cho các worker Claude và cho chính LEAD. Việc dài và độc lập nên chia đều sang Antigravity (Neon).
+
+## Phase 5.1 — W7 (App ShareBill, hộp thông báo, N5) hoàn thành, LEAD gộp (06/12 chiều)
+
+**Kết quả:** 6 commit `app@aca2d0a..91664df`, gộp vào `feat/mo-rong` bằng `app@a2ec8b6`.
+- Room 3→4 thêm 3 bảng `remote_*` (share bills, participants, notifications), có migration test (androidTest).
+- Chia đều và rebalance tùy chỉnh; test đọc `split-vectors.json`.
+- Tạo bill từ giao dịch chi tiêu (chia đều hoặc tùy chỉnh), gửi kèm Idempotency-Key.
+- Danh sách và chi tiết bill chạy theo FULL/SWR/ETAG; claim/confirm/cancel.
+- Hộp thông báo: server trả theo `updatedAt`, app hiển thị theo `createdAt`.
+- **N5** — flag `pushInsteadOfPolling`: CŨ = WorkManager poll 30 s; MỚI = FCM data message → hiện thông báo theo nhóm → làm mới danh sách bằng If-None-Match.
+- FCM chỉ bật khi có `app/google-services.json` (QĐ-32). File này đã gitignore và không có trong repo.
+- Xin quyền POST_NOTIFICATIONS sau khi đăng nhập.
+- Thêm `docs/04-do-luong/N3-N5-N6-HUONG-DAN.md`.
+
+**Bằng chứng (W7):** khi KHÔNG có `google-services.json`, `testDebugUnitTest` cho 428 tests, 0 failures. `assembleDebug`, `compileDebugAndroidTestKotlin`, `assembleBenchmark` đều build xanh. APK benchmark 49.808.950 B, +455.941 B (+0,92%) so với V2.
+
+**LEAD bổ sung**
+- **QĐ-38** — Thêm `createdAt`, `title`, `body` vào data push (be@f40b7e3, thêm test; Backend 65 + 69 + 4 test pass).
+  - Lý do: đo độ trễ push không cần gọi lại `/notifications`; nếu gọi lại thì chính lần gọi đó làm sai số đo. App đã ưu tiên đọc `data.createdAt` và vẫn giữ đường dự phòng.
+- **QĐ-39** — Hợp đồng: `appId` = packageName. `DELETE /devices/fcm-token` vẫn có body trong đợt này (dời việc đổi route sang sau khi nộp vì không có proxy ở môi trường demo).
+
+**Rủi ro W7 nêu, LEAD ghi nhận**
+- WorkManager polling bị Doze giãn chu kỳ khi máy nằm yên. Đây là đặc tính thật của cách làm CŨ và nên đưa vào phần phân tích N5.
+- `onMessageReceived` dùng `runBlocking` để làm mới danh sách. Mạng rất chậm có thể chạm giới hạn khoảng 20 s của FCM. Chấp nhận trong đồ án; sau khi nộp sẽ chuyển sang enqueue WorkManager expedited.
+- Push nhận được khi flag CŨ đang bật thì bị bỏ qua, để không hiện thông báo đôi.

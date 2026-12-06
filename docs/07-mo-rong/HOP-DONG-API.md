@@ -149,6 +149,9 @@
 | `bill_confirmed` | người vừa được xác nhận | như trên |
 
 - `collapse_key` = `type:entityId`, `priority=high`, `ttl=1h`.
+- **(06/12, QĐ-38)** Mọi data message có thêm `createdAt` (ISO UTC, `Z`), `title`, `body` (be@f40b7e3). App đo độ trễ N5 bằng giờ nhận − `createdAt`. Khi demo, server và emulator cùng chạy trên laptop nên lệch đồng hồ không đáng kể; khi đo trên máy thật, đồng bộ giờ mạng trước khi đo và ghi rõ trong báo cáo.
+- `appId` trong `PUT /devices/fcm-token` = **packageName của app** (`com.billlocket.app` hoặc `com.billlocket.app.before`), không ghi cứng.
+- `DELETE /devices/fcm-token` vẫn dùng body `{token}` trong đợt này (demo chạy LAN/adb reverse, không qua proxy). Sau khi nộp sẽ đổi sang `DELETE /devices/fcm-token/{token}`.
 - Khi nhận message, app hiển thị thông báo (gom nhóm theo `type` bằng `setGroup`) rồi tải lại trang đầu của danh sách tương ứng, có gửi `If-None-Match`.
 
 ## 6. Thuật toán chia đều (Largest Remainder) — Backend và App phải cho kết quả giống hệt
