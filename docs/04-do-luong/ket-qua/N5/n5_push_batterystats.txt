@@ -1,0 +1,36 @@
+Trich tu dumpsys batterystats, chi giu phan com.billlocket.app (u0a268)
+  Time on battery: 30m 1s 255ms (100,0%) realtime, 30m 1s 255ms (100,0%) uptime
+    UID u0a268: 0.163 bg: 0.117 cached: 0.00304 ( cpu=0.120 (3s 469ms) cpu:bg=0.117 (367ms) cpu:cached=0.00304 (690ms) system_services=0.0265 wakelock=0.0160 (8s 868ms) ) 
+  u0a268:
+    Wi-Fi network: 0B received, 104B sent (packets 0 received, 2 sent)
+    Wake lock GOOGLE_C2DM: 277ms partial (5 times) max=125 actual=372, 372ms background partial (5 times) max=125 realtime
+    Wake lock *job*/com.billlocket.app/androidx.work.impl.background.systemjob.SystemJobService: 6s 329ms partial (0 times) max=8924 actual=8924, 8s 924ms background partial (0 times) max=8924 realtime
+    Wake lock wake:com.google.firebase.iid.WakeLockHolder: 2s 263ms partial (5 times) max=779 actual=2308, 2s 308ms background partial (5 times) max=779 realtime
+    TOTAL wake: 8s 869ms blamed partial, 11s 513ms actual partial, 11s 513ms actual background partial realtime
+    Job com.billlocket.app/androidx.work.impl.background.systemjob.SystemJobService: 1m 9s 881ms realtime (0 times), 1m 9s 881ms background (0 times)
+    Job Completions com.billlocket.app/androidx.work.impl.background.systemjob.SystemJobService: unknown:-1(2x)
+    Background for: 4m 41s 872ms 
+    Cached for: 25m 19s 383ms 
+    Total running: 30m 1s 255ms 
+    Total cpu time: u=2s 395ms s=1s 73ms 
+    Total cpu time per freq: 0 0 0 120 17 39 17 20 40 9 47 23 28 54 1 9 1820 3 3 1 2 0 1 0 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    Total screen-off cpu time per freq: 0 0 0 120 17 39 17 20 40 9 47 23 28 54 1 9 1810 3 3 1 2 0 1 0 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    Cpu times per freq at state Background: 0 0 0 120 17 39 17 20 40 9 47 19 28 54 1 9 1761 3 3 1 2 0 1 0 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   Screen-off cpu times per freq at state Background: 0 0 0 120 17 39 17 20 40 9 47 19 28 54 1 9 1761 3 3 1 2 0 1 0 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    Cpu times per freq at state Cached: 0 0 0 0 0 0 0 0 0 0 0 4 0 0 0 0 49 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   Screen-off cpu times per freq at state Cached: 0 0 0 0 0 0 0 0 0 0 0 4 0 0 0 0 49 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    Proc *wakelock*:
+      CPU: 475ms usr + 800ms krn ; 0ms fg
+    Proc com.billlocket.app:
+      CPU: 2s 240ms usr + 390ms krn ; 0ms fg
+    Apk com.billlocket.app:
+      Service com.billlocket.app.feature.inbox.BillLocketMessagingService:
+        Created for: 2ms uptime
+        Starts: 5, launches: 0
+
+Per process state tracking available: true
+Total cpu time reads: 3327
+Batching Duration (min): 369
+All UID cpu time reads since the later of device start or stats reset: 272
+UIDs removed since the later of device start or stats reset: 0
+Currently mapped isolated uids:

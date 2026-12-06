@@ -464,11 +464,16 @@ Mọi ca khó (số bằng chữ, hai số, câu nhiễu) đều chuyển an to�
 
 | Chỉ số | CŨ — Polling 30 s (`WorkManager`) | MỚI — FCM Data Message | Thay đổi |
 | --- | --- | --- | --- |
-| Số lần thức dậy / job nền (`dumpsys jobscheduler`) | `[CHỜ ĐO: lý thuyết ≤ 60, bị Doze giãn]` | `[CHỜ ĐO: kỳ vọng 0]` | `[CHỜ ĐO: %]` |
-| Số HTTP request `/notifications` | `[CHỜ ĐO]` | `[CHỜ ĐO: kỳ vọng ≤ 5]` | `[CHỜ ĐO: %]` |
-| Lưu lượng mạng UID — rx / tx (`dumpsys netstats`, KB) | `[CHỜ ĐO]` | `[CHỜ ĐO]` | `[CHỜ ĐO: %]` |
-| Radio active (s) & ước tính năng lượng (mAh, chỉ máy thật) | `[CHỜ ĐO: N/A nếu emulator]` | `[CHỜ ĐO: N/A nếu emulator]` | `[CHỜ ĐO: %]` |
-| Độ trễ nhận thông báo (`receivedAt − createdAt`, ms) | `[CHỜ ĐO: trung vị (min–max)]` | `[CHỜ ĐO: trung vị (min–max)]` | `[CHỜ ĐO: %]` |
+| Thông báo tới máy trong phiên | **0/5** | **5/5** | — |
+| Số lần app được gọi dậy để xử lý | 0 lần polling (lý thuyết ~60) | 5 (mỗi push một lần) | — |
+| Trạng thái app theo `OplusHansManager` | Đóng băng từ giây thứ 9 tới khi bật màn hình | Đóng băng, được thả ra ngay khi push tới, đóng băng lại sau ~8–17 s | — |
+| Giữ wakelock của app (`batterystats`) | 0,4 s | 8,9 s | — |
+| Năng lượng ước tính của app (mAh, `batterystats`, cắm USB và giả lập rút sạc) | 0,0147 | 0,163 | *không so sánh được: bản CŨ không được chạy* |
+| Độ trễ nhận thông báo (ms, `n = 5`, trung vị và min–max) | Không tới trong phiên | **2.157** (1.379–2.275) | — |
+
+Kết quả trái với giả thuyết ban đầu. Trên RMX3370 (ColorOS), polling **không tốn pin vì nó không được chạy**: hệ thống đóng băng tiến trình khoảng 9 giây sau khi tắt màn hình, nên cả 5 sự kiện đều không được báo. FCM tới được vì Google Play Services nhận tin và đánh thức app. Lợi ích đo được của N5 trên máy này vì vậy là **khả năng nhận thông báo**, không phải tiết kiệm pin; lập luận về năng lượng đuôi ở mục 2.10 vẫn là lý thuyết, chưa được phép đo này kiểm chứng. Trong độ trễ push, khoảng 1,5 giây (trung vị) là thời gian hàng đợi phía máy chủ chờ và gửi. Đồng hồ máy nhanh hơn laptop tối đa 0,4 giây nên độ trễ thật có thể thấp hơn chừng đó.
+
+Giới hạn: mỗi chế độ một phiên hợp lệ 30 phút; một phiên polling trước đó bị loại vì màn hình tự sáng (log thô vẫn giữ). Chưa đo trên máy Android không can thiệp tiến trình nền.
 
 ---
 
@@ -488,7 +493,7 @@ Mọi ca khó (số bằng chữ, hai số, câu nhiễu) đều chuyển an to�
 
 ## KẾT LUẬN (bổ sung cho Giai đoạn 2)
 
-Giai đoạn 2 mở rộng BillLocket thành hệ thống offline-first ba thành phần có kết nối và AI, lấp đầy hai mảng **Mạng** và **Năng lượng** còn bỏ ngỏ ở V2, giữ nguyên nguyên tắc bật/tắt `PerfFlags` trên cùng một APK (`+455.941 B`, chỉ `+0,92%`) với **688 kiểm thử tự động pass**. Các kết quả đã xác nhận gồm: phát hiện bẫy EF `StartsWith` và chuyển SQL Server sang `Index Seek` (giảm logical reads **−99,3% đến −99,9%** ở 100.007 user); chứng minh hiệu ứng "học tủ" và đạt **79,2% bypass, `silent_wrong = 0`** trên bộ Quick Entry độc lập 120 câu (v1 chính thức); sửa lỗi Pillow giữ JPEG comment; xác nhận 20 request `401` chỉ gọi đúng 1 lần `/auth/refresh` và `Idempotency-Key` chống tạo trùng tuyệt đối. Phần tổng kết số đo trên thiết bị: `[CHỜ ĐO: điền mức giảm thực tế của N1, N2, N3, N5, N6 sau khi đo xong]`.
+Giai đoạn 2 mở rộng BillLocket thành hệ thống offline-first ba thành phần có kết nối và AI, lấp đầy hai mảng **Mạng** và **Năng lượng** còn bỏ ngỏ ở V2, giữ nguyên nguyên tắc bật/tắt `PerfFlags` trên cùng một APK (`+455.941 B`, chỉ `+0,92%`) với **688 kiểm thử tự động pass**. Các kết quả đã xác nhận gồm: phát hiện bẫy EF `StartsWith` và chuyển SQL Server sang `Index Seek` (giảm logical reads **−99,3% đến −99,9%** ở 100.007 user); chứng minh hiệu ứng "học tủ" và đạt **79,2% bypass, `silent_wrong = 0`** trên bộ Quick Entry độc lập 120 câu (v1 chính thức); sửa lỗi Pillow giữ JPEG comment; xác nhận 20 request `401` chỉ gọi đúng 1 lần `/auth/refresh` và `Idempotency-Key` chống tạo trùng tuyệt đối. Trên RMX3370: N1 giảm thời gian xử lý ảnh 46,9% và đỉnh native heap 71,5%; N3 giảm TTFD trên 3G giả lập từ 538,5 xuống 29 ms và không tải lại thân dữ liệu khi không đổi; N6 giảm 9 xuống 1 request khi gõ nhanh (9 xuống 7 khi gõ chậm); N5 đưa số thông báo nhận được khi tắt màn hình từ 0/5 lên 5/5. N2 phía OCR: `[CHỜ ĐO: eval trên vm-01]`.
 
 **Hướng phát triển tiếp theo:** hoàn thiện `sync_outbox` + Optimistic UI phía app cho N4; nối `items`/`discounts`/`surcharges` sang chia hóa đơn theo món (B3) bằng Largest Remainder có trọng số; chuyển sang Firebase Installation ID, WorkManager expedited cho FCM và chỉ mục phủ `INCLUDE` cho tìm kiếm người dùng.
 

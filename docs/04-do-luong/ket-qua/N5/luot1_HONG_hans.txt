@@ -1,0 +1,5 @@
+12-07 00:46:49.480 I/OplusHansManager ( 1624): freeze uid: 10268 com.billlocket.app pids: [5505] scene: LcdOff
+12-07 00:51:40.384 I/OplusHansManager ( 1624): unfreeze uid: 10268 com.billlocket.app pids: [5505] reason: unproxy wakelock scene: LcdOff
+12-07 00:51:48.407 I/OplusHansManager ( 1624): freeze uid: 10268 com.billlocket.app pids: [5505] scene: LcdOff
+12-07 00:54:16.947 I/OplusHansManager ( 1624): unfreeze uid: 10268 com.billlocket.app pids: [5505] reason: LcdOn scene: LcdOn
+12-07 00:59:47.271 I/OplusHansManager ( 1624): freeze uid: 10268 com.billlocket.app pids: [5505] scene: LcdOn

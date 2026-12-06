@@ -1,0 +1,8 @@
+events=[(3, 201, '2026-12-07T01:46:39.191476'), (9, 201, '2026-12-07T01:52:38.889767'), (15, 201, '2026-12-07T01:58:38.881396'), (21, 201, '2026-12-07T02:04:38.885121'), (27, 201, '2026-12-07T02:10:38.880707')]
+phone-vs-pc clock: 1796584419.718765929 vs 1796584419.3163826
+--------- beginning of main
+12-07 01:46:41.105 I/PerfStats(23677): N5 push bill_added mode=MỚI ms=1379 rows=0
+12-07 01:52:41.369 I/PerfStats(23677): N5 push bill_added mode=MỚI ms=2130 rows=0
+12-07 01:58:41.391 I/PerfStats(23677): N5 push bill_added mode=MỚI ms=2157 rows=0
+12-07 02:04:41.507 I/PerfStats(23677): N5 push bill_added mode=MỚI ms=2275 rows=0
+12-07 02:10:41.492 I/PerfStats(23677): N5 push bill_added mode=MỚI ms=2245 rows=0

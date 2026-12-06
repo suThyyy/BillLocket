@@ -1,0 +1,10 @@
+12-07 00:54:47.051 I/PerfStats( 5505): N5 poll [200] 1142 B mode=CŨ ms=63 rows=1142
+12-07 00:55:17.123 I/PerfStats( 5505): N5 poll [304] 0 B mode=CŨ ms=11 rows=0
+12-07 00:55:47.199 I/PerfStats( 5505): N5 poll [200] 1423 B mode=CŨ ms=23 rows=1423
+12-07 00:56:17.266 I/PerfStats( 5505): N5 poll [304] 0 B mode=CŨ ms=12 rows=0
+12-07 00:56:47.336 I/PerfStats( 5505): N5 poll [304] 0 B mode=CŨ ms=14 rows=0
+12-07 00:57:17.398 I/PerfStats( 5505): N5 poll [304] 0 B mode=CŨ ms=11 rows=0
+12-07 00:57:47.465 I/PerfStats( 5505): N5 poll [304] 0 B mode=CŨ ms=12 rows=0
+12-07 00:58:17.527 I/PerfStats( 5505): N5 poll [304] 0 B mode=CŨ ms=12 rows=0
+12-07 00:58:47.590 I/PerfStats( 5505): N5 poll [304] 0 B mode=CŨ ms=10 rows=0
+12-07 00:59:17.658 I/PerfStats( 5505): N5 poll [304] 0 B mode=CŨ ms=11 rows=0

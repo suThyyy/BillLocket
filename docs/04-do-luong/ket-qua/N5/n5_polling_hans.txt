@@ -1,0 +1,2 @@
+12-07 01:12:51.599 I/OplusHansManager ( 1624): freeze uid: 10268 com.billlocket.app pids: [5505] scene: LcdOff
+12-07 01:42:43.381 I/OplusHansManager ( 1624): unfreeze uid: 10268 com.billlocket.app pids: [5505] reason: LcdOn scene: LcdOn

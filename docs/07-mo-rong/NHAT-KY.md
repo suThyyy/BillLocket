@@ -476,3 +476,15 @@ Nhận định "tail 5–12 s" trích từ tài liệu được đánh dấu th�
 **Quyết định**
 - **QĐ-44** — Giữ JPEG q85 làm mặc định cho N1: WebP nhỏ hơn 46% nhưng mã hóa chậm gần 3 lần.
 - **QĐ-45** — Báo cả kết quả kém của N6 (gõ chậm, độ trễ câu cuối, không tái hiện lệch thứ tự), và ghi rõ số N4 phụ thuộc độ trễ giả lập.
+
+## Phase 6.3 — Firebase và đo N5 trên RMX3370 (07/12, 01:12–02:14)
+
+- Người dùng tạo project Firebase `billlocket-5725a`, đủ 2 app id. `google-services.json` và `appsettings.Local.json` đều nằm ngoài git. APK benchmark có Firebase: 49.811.486 B.
+- Push thật đầu tiên tới máy sau 3,6 s (màn hình sáng).
+- Mỗi chế độ 30 phút, màn hình tắt, 5 sự kiện ở phút 3/9/15/21/27:
+  - CŨ (polling 30 s): 0 lần polling, **0/5** thông báo, 0,0147 mAh. `OplusHansManager` đóng băng app từ giây thứ 9.
+  - MỚI (FCM): **5/5**, độ trễ trung vị 2.157 ms (1.379–2.275), 0,163 mAh.
+- Lượt polling đầu (00:46) bị loại: cử chỉ nhấc máy bật màn hình lúc 00:54, script chưa canh màn hình. Log giữ ở `ket-qua/N5/luot1_HONG_*`.
+- Đã xóa các bill do phép đo N4/N5 tạo ra khỏi DB local.
+- **QĐ-46** — Đổi trọng tâm N5 từ "tiết kiệm pin" sang "thông báo có tới được không". Lý do: số đo trái giả thuyết, polling không tốn pin vì bị đóng băng. Không dùng số mAh để so hai chế độ.
+- **Treo:** hủy bill, đăng xuất, đăng ký trên máy (máy đã khóa); eval OCR trên vm-01.

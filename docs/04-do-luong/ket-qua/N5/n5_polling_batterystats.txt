@@ -1,0 +1,30 @@
+Trich tu dumpsys batterystats, chi giu phan com.billlocket.app (u0a268)
+  Time on battery: 30m 1s 97ms (100,0%) realtime, 30m 1s 97ms (100,0%) uptime
+    UID u0a268: 0.0147 bg: 0.00125 cached: 0.00129 ( cpu=0.00975 (2s 507ms) cpu:bg=0.00125 (5ms) cpu:cached=0.00129 (5ms) system_services=0.00416 wakelock=0.000766 (424ms) ) 
+  u0a268:
+    Wake lock *job*/com.billlocket.app/androidx.work.impl.background.systemjob.SystemJobService: 425ms partial (0 times) max=1121 actual=1121, 1s 121ms background partial (0 times) max=1121 realtime
+    Job com.billlocket.app/androidx.work.impl.background.systemjob.SystemJobService: 1s 691ms realtime (0 times), 1s 691ms background (0 times)
+    Job Completions com.billlocket.app/androidx.work.impl.background.systemjob.SystemJobService: unknown:-1(2x)
+    Background for: 1s 803ms 
+    Cached for: 29m 59s 294ms 
+    Total running: 30m 1s 97ms 
+    Total cpu time: u=1s 402ms s=1s 104ms 
+    Total cpu time per freq: 0 0 0 0 0 0 0 0 7 0 0 0 0 5 0 0 158 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    Total screen-off cpu time per freq: 0 0 0 0 0 0 0 0 7 0 0 0 0 5 0 0 158 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    Cpu times per freq at state Background: 0 0 0 0 0 0 0 0 7 0 0 0 0 5 0 0 13 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   Screen-off cpu times per freq at state Background: 0 0 0 0 0 0 0 0 7 0 0 0 0 5 0 0 13 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    Cpu times per freq at state Cached: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 22 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+   Screen-off cpu times per freq at state Cached: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 22 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    Proc *wakelock*:
+      CPU: 1s 340ms usr + 1s 83ms krn ; 0ms fg
+    Proc com.billlocket.app:
+      CPU: 430ms usr + 120ms krn ; 0ms fg
+    Apk com.billlocket.app:
+      (nothing executed)
+
+Per process state tracking available: true
+Total cpu time reads: 3086
+Batching Duration (min): 338
+All UID cpu time reads since the later of device start or stats reset: 292
+UIDs removed since the later of device start or stats reset: 0
+Currently mapped isolated uids:
