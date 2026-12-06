@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -99,6 +101,19 @@ fun CreateShareBillScreen(onBack: () -> Unit, onCreated: (String) -> Unit, viewM
     LaunchedEffect(state.createdBillId) { state.createdBillId?.let(onCreated) }
     Scaffold(
         topBar = { BackTopBar(stringResource(R.string.share_bill_create_title), onBack) },
+        bottomBar = {
+            if (!state.loading && !state.notExpense) {
+                Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Button(
+                        onClick = viewModel::create,
+                        enabled = state.canCreate,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.share_bill_create_action)) }
+                }
+            }
+        },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         when {
@@ -121,25 +136,6 @@ fun CreateShareBillScreen(onBack: () -> Unit, onCreated: (String) -> Unit, viewM
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text(stringResource(R.string.share_bill_total, money(state.totalAmountMinor)), style = MaterialTheme.typography.titleLarge)
-                    }
-                }
-                item { Text(stringResource(R.string.share_bill_pick_friends, state.peopleCount), style = MaterialTheme.typography.titleMedium) }
-                if (state.friends.isEmpty()) {
-                    item { Text(stringResource(R.string.share_bill_no_friends), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
-                items(state.friends, key = { it.id }) { friend ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { viewModel.toggleFriend(friend.otherUserId) }.padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(checked = friend.otherUserId in state.selected, onCheckedChange = { viewModel.toggleFriend(friend.otherUserId) })
-                        Column(Modifier.weight(1f)) {
-                            Text(friend.otherDisplayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("@${friend.otherUserName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (friend.otherUserId in state.notFriendIds) {
-                            Text(stringResource(R.string.share_bill_not_friend_mark), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                        }
                     }
                 }
                 item {
@@ -176,14 +172,24 @@ fun CreateShareBillScreen(onBack: () -> Unit, onCreated: (String) -> Unit, viewM
                         }
                     }
                 }
-                item {
-                    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Button(
-                        onClick = viewModel::create,
-                        enabled = state.canCreate,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.share_bill_create_action)) }
+                item { Text(stringResource(R.string.share_bill_pick_friends, state.peopleCount), style = MaterialTheme.typography.titleMedium) }
+                if (state.friends.isEmpty()) {
+                    item { Text(stringResource(R.string.share_bill_no_friends), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                items(state.friends, key = { it.id }) { friend ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { viewModel.toggleFriend(friend.otherUserId) }.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = friend.otherUserId in state.selected, onCheckedChange = { viewModel.toggleFriend(friend.otherUserId) })
+                        Column(Modifier.weight(1f)) {
+                            Text(friend.otherDisplayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("@${friend.otherUserName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (friend.otherUserId in state.notFriendIds) {
+                            Text(stringResource(R.string.share_bill_not_friend_mark), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                 }
             }
         }
@@ -199,7 +205,9 @@ private fun SplitRowItem(mode: SplitMode, row: SplitRow, viewModel: CreateShareB
             Text(money(row.amount), style = MaterialTheme.typography.titleSmall)
         } else {
             OutlinedTextField(
-                value = row.amount.toString(),
+                // A cleared field must stay empty: echoing "0" back turns the next typed 20000 into 200000.
+                value = if (row.locked && row.amount == 0L) "" else row.amount.toString(),
+                placeholder = { Text("0") },
                 onValueChange = { viewModel.onAmount(row.person.userId, it) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
