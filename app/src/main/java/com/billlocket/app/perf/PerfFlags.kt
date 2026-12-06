@@ -133,6 +133,7 @@ object PerfFlags {
         setAiImagePipelineOptimized(context, enabled)
         setAiPersistentCache(context, enabled)
         setQuickEntryRuleFirst(context, enabled)
+        setNetworkFlags(context, enabled)
     }
 
     fun load(context: Context) {
@@ -145,6 +146,7 @@ object PerfFlags {
         pagingSearch = prefs(context).getBoolean(KEY_PAGING_SEARCH, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
         deferredStartup = prefs(context).getBoolean(KEY_DEFERRED_STARTUP, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
         loadAiFlags(context)
+        loadNetworkFlags(context)
     }
 
     fun setPagingSearch(context: Context, enabled: Boolean) {
@@ -274,6 +276,64 @@ object PerfFlags {
         aiPersistentCache = p.getBoolean(KEY_AI_PERSISTENT_CACHE, def)
         quickEntryRuleFirst = p.getBoolean(KEY_QUICK_ENTRY_RULE_FIRST, def)
     }
+
+    // --- mo-rong: network ---
+
+    enum class SyncMode { FULL, SWR, ETAG }
+
+    /**
+     * N3, Friends list: FULL (CŨ) = spinner, download everything, rewrite the cache, then show;
+     * SWR = show Room at once and refresh in background; ETAG = SWR + `If-None-Match`, a 304 skips parse and DB write.
+     * Read when the Friends screen opens.
+     */
+    @Volatile
+    var syncMode: SyncMode = SyncMode.ETAG
+        private set
+
+    val syncModeLabel: String get() = syncModeLabel(syncMode)
+
+    fun syncModeLabel(mode: SyncMode): String = if (mode == SyncMode.FULL) "CŨ" else "MỚI/${mode.name}"
+
+    fun setSyncMode(context: Context, mode: SyncMode) {
+        syncMode = mode
+        prefs(context).edit().putString(KEY_SYNC_MODE, mode.name).apply()
+    }
+
+    /**
+     * N6, Find friends: on = 300 ms debounce + cancel the in-flight OkHttp Call + client prefix cache when the
+     * previous prefix was `complete`; off (CŨ) = one request per keystroke with `X-Perf-Mode: legacy`, last arrival wins.
+     */
+    @Volatile
+    var searchCancelCache: Boolean = true
+        private set
+
+    val searchLabel: String get() = if (searchCancelCache) "MỚI" else "CŨ"
+
+    fun setSearchCancelCache(context: Context, enabled: Boolean) {
+        searchCancelCache = enabled
+        prefs(context).edit().putBoolean(KEY_SEARCH_CANCEL_CACHE, enabled).apply()
+    }
+
+    internal fun overrideNetworkFlags(syncMode: SyncMode, searchCancelCache: Boolean) {
+        this.syncMode = syncMode
+        this.searchCancelCache = searchCancelCache
+    }
+
+    private fun setNetworkFlags(context: Context, enabled: Boolean) {
+        setSyncMode(context, if (enabled) SyncMode.ETAG else SyncMode.FULL)
+        setSearchCancelCache(context, enabled)
+    }
+
+    private fun loadNetworkFlags(context: Context) {
+        val defaultsOn = com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON
+        syncMode = prefs(context).getString(KEY_SYNC_MODE, null)
+            ?.let { name -> SyncMode.entries.firstOrNull { it.name == name } }
+            ?: if (defaultsOn) SyncMode.ETAG else SyncMode.FULL
+        searchCancelCache = prefs(context).getBoolean(KEY_SEARCH_CANCEL_CACHE, defaultsOn)
+    }
+
+    private const val KEY_SYNC_MODE = "net_sync_mode"
+    private const val KEY_SEARCH_CANCEL_CACHE = "net_search_cancel_cache"
 }
 
 /** Last measured durations, shown by PerfControlActivity / toasts during demos. In-memory only. */

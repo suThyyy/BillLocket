@@ -63,13 +63,17 @@ android {
         // Shared perf tooling (dataset generator + seed activity); never part of release.
         getByName("debug").java.srcDir("src/perf/java")
         getByName("benchmark").java.srcDir("src/perf/java")
+        // Cleartext config for the dev backend, referenced by src/benchmark/AndroidManifest.xml.
+        getByName("benchmark").res.srcDir("src/perf/res")
         getByName("before").apply {
             java.srcDir("src/perf/java")
+            res.srcDir("src/perf/res")
             manifest.srcFile("src/benchmark/AndroidManifest.xml")
         }
         // Baseline Profile generation runs on the plugin's non-minified copy of release; it needs the seeder.
         maybeCreate("nonMinifiedRelease").apply {
             java.srcDir("src/perf/java")
+            res.srcDir("src/perf/res")
             manifest.srcFile("src/benchmark/AndroidManifest.xml")
         }
     }
@@ -149,11 +153,13 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.maps.compose)
     implementation(libs.mlkit.image.labeling)
+    implementation(libs.okhttp)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.json)
     testImplementation(libs.androidx.paging.testing)
+    testImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

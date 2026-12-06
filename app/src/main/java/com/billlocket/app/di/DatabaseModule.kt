@@ -8,6 +8,7 @@ import com.billlocket.app.data.local.dao.AccountDao
 import com.billlocket.app.data.local.dao.BudgetDao
 import com.billlocket.app.data.local.dao.CategoryDao
 import com.billlocket.app.data.local.dao.ProjectionDao
+import com.billlocket.app.data.local.dao.RemoteDao
 import com.billlocket.app.data.local.dao.TransactionDao
 import com.billlocket.app.data.local.dao.TransferDao
 import dagger.Module
@@ -39,4 +40,6 @@ object DatabaseModule {
     @Provides fun provideBudgetDao(database: BillLocketDatabase): BudgetDao = database.budgetDao()
 
     @Provides fun provideProjectionDao(database: BillLocketDatabase): ProjectionDao = database.projectionDao()
+
+    @Provides fun provideRemoteDao(database: BillLocketDatabase): RemoteDao = database.remoteDao()
 }

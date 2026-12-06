@@ -1,0 +1,80 @@
+package com.billlocket.app.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import com.billlocket.app.data.local.entity.RemoteFriendshipEntity
+import com.billlocket.app.data.local.entity.SyncStateEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface RemoteDao {
+    @Query(
+        "SELECT * FROM remote_friendships WHERE status = :status AND ((:direction IS NULL) OR direction = :direction) " +
+            "ORDER BY updated_at DESC, id DESC",
+    )
+    fun observeFriendships(status: String, direction: String?): Flow<List<RemoteFriendshipEntity>>
+
+    @Query(
+        "SELECT id FROM remote_friendships WHERE status = :status AND ((:direction IS NULL) OR direction = :direction)",
+    )
+    suspend fun friendshipIds(status: String, direction: String?): List<String>
+
+    @Query("DELETE FROM remote_friendships WHERE status = :status AND ((:direction IS NULL) OR direction = :direction)")
+    suspend fun deleteFriendships(status: String, direction: String?)
+
+    @Query("DELETE FROM remote_friendships WHERE id IN (:ids)")
+    suspend fun deleteFriendshipsById(ids: List<String>)
+
+    @Query("DELETE FROM remote_friendships WHERE id = :id")
+    suspend fun deleteFriendship(id: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFriendships(items: List<RemoteFriendshipEntity>)
+
+    @Upsert
+    suspend fun upsertFriendships(items: List<RemoteFriendshipEntity>)
+
+    @Query("SELECT * FROM sync_state WHERE endpoint_key = :key")
+    suspend fun syncState(key: String): SyncStateEntity?
+
+    @Upsert
+    suspend fun upsertSyncState(state: SyncStateEntity)
+
+    @Query("DELETE FROM sync_state WHERE endpoint_key = :key")
+    suspend fun deleteSyncState(key: String)
+
+    /** FULL (CŨ): drop the view's rows then write the fresh list, in one transaction. */
+    @Transaction
+    suspend fun replaceFriendships(status: String, direction: String?, items: List<RemoteFriendshipEntity>, syncState: SyncStateEntity?) {
+        deleteFriendships(status, direction)
+        insertFriendships(items)
+        syncState?.let { upsertSyncState(it) }
+    }
+
+    /** SWR/ETAG: upsert what came back and delete only rows the server no longer lists for this view. */
+    @Transaction
+    suspend fun mergeFriendships(status: String, direction: String?, items: List<RemoteFriendshipEntity>, syncState: SyncStateEntity?) {
+        val keep = items.mapTo(HashSet()) { it.id }
+        val stale = friendshipIds(status, direction).filterNot(keep::contains)
+        if (stale.isNotEmpty()) deleteFriendshipsById(stale)
+        upsertFriendships(items)
+        syncState?.let { upsertSyncState(it) }
+    }
+
+    @Query("DELETE FROM remote_friendships")
+    suspend fun clearFriendships()
+
+    @Query("DELETE FROM sync_state")
+    suspend fun clearSyncState()
+
+    /** Logout / user switch: every `remote_*` table and `sync_state` go together. Add new remote tables here. */
+    @Transaction
+    suspend fun clearAllRemote() {
+        clearFriendships()
+        clearSyncState()
+    }
+}

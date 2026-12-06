@@ -43,6 +43,10 @@ sealed interface AppDestination {
     data object AiAssistantSettings : AppDestination { override val route = RoutePattern.SETTINGS_AI }
     data object BackupSettings : AppDestination { override val route = RoutePattern.SETTINGS_BACKUP }
     data object TransactionSearch : AppDestination { override val route = RoutePattern.TRANSACTION_SEARCH }
+    data object AccountSettings : AppDestination { override val route = RoutePattern.SETTINGS_ACCOUNT }
+    data object Auth : AppDestination { override val route = RoutePattern.AUTH }
+    data object Friends : AppDestination { override val route = RoutePattern.FRIENDS }
+    data object FindFriends : AppDestination { override val route = RoutePattern.FRIENDS_FIND }
 
     data class Day(val epochDay: Long) : AppDestination {
         override val route = "day/$epochDay"
@@ -148,6 +152,10 @@ object RoutePattern {
     const val SETTINGS_STORAGE = "settings/storage"
     const val SETTINGS_AI = "settings/ai"
     const val SETTINGS_BACKUP = "settings/backup"
+    const val SETTINGS_ACCOUNT = "settings/account"
+    const val AUTH = "auth"
+    const val FRIENDS = "friends"
+    const val FRIENDS_FIND = "friends/find"
     const val MONTHLY_RECAP = "monthly-recap"
     const val MONTHLY_RECAP_ROUTE = "monthly-recap?$ARG_MONTH_EPOCH_DAY={$ARG_MONTH_EPOCH_DAY}"
 }

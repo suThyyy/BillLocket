@@ -36,6 +36,10 @@ import com.billlocket.app.feature.widget.WidgetSettingsScreen
 import com.billlocket.app.feature.settings.GeneralSettingsScreen
 import com.billlocket.app.feature.settings.StorageBackupScreen
 import com.billlocket.app.feature.settings.AiAssistantSettingsScreen
+import com.billlocket.app.feature.account.AccountScreen
+import com.billlocket.app.feature.account.AuthScreen
+import com.billlocket.app.feature.friends.FindFriendsScreen
+import com.billlocket.app.feature.friends.FriendsScreen
 import com.billlocket.app.feature.transaction.detail.TransactionDetailScreen
 import com.billlocket.app.feature.transaction.editor.TransactionEditorScreen
 import com.billlocket.app.feature.transaction.search.TransactionSearchScreen
@@ -275,7 +279,28 @@ fun Navigation(navController: NavHostController = rememberNavController(), widge
                     onWidget = { navController.navigate(AppDestination.WidgetSettings.route) },
                     onStorage = { navController.navigate(AppDestination.StorageSettings.route) },
                     onAiAssistant = { navController.navigate(AppDestination.AiAssistantSettings.route) },
+                    onAccount = { navController.navigate(AppDestination.AccountSettings.route) },
                 )
+            }
+            composable(RoutePattern.SETTINGS_ACCOUNT) {
+                AccountScreen(
+                    onBack = navController::navigateUp,
+                    onSignIn = { navController.navigate(AppDestination.Auth.route) },
+                    onFriends = { navController.navigate(AppDestination.Friends.route) },
+                    onFindFriends = { navController.navigate(AppDestination.FindFriends.route) },
+                )
+            }
+            composable(RoutePattern.AUTH) {
+                AuthScreen(onBack = navController::navigateUp, onDone = navController::navigateUp)
+            }
+            composable(RoutePattern.FRIENDS) {
+                FriendsScreen(
+                    onBack = navController::navigateUp,
+                    onFindFriends = { navController.navigate(AppDestination.FindFriends.route) },
+                )
+            }
+            composable(RoutePattern.FRIENDS_FIND) {
+                FindFriendsScreen(onBack = navController::navigateUp)
             }
             composable(RoutePattern.SETTINGS_AI) {
                 AiAssistantSettingsScreen(navController::navigateUp)

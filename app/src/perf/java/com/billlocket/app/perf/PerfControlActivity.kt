@@ -55,7 +55,7 @@ import com.billlocket.app.ui.theme.AppTheme
 class PerfControlActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS) || intent.hasExtra(EXTRA_AGGREGATION) || intent.hasExtra(EXTRA_PAGING) || intent.hasExtra(EXTRA_DEFERRED_STARTUP) || intent.hasExtra(EXTRA_CAPTURE) || intent.hasExtra(EXTRA_LOCATION) || intent.hasExtra(EXTRA_SAVE) || intent.hasExtra(EXTRA_AI_IMAGE) || intent.hasExtra(EXTRA_AI_WEBP) || intent.hasExtra(EXTRA_AI_QUALITY) || intent.hasExtra(EXTRA_AI_CACHE) || intent.hasExtra(EXTRA_QUICK_ENTRY_RULE) || intent.hasExtra(EXTRA_ALL)) {
+        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS) || intent.hasExtra(EXTRA_AGGREGATION) || intent.hasExtra(EXTRA_PAGING) || intent.hasExtra(EXTRA_DEFERRED_STARTUP) || intent.hasExtra(EXTRA_CAPTURE) || intent.hasExtra(EXTRA_LOCATION) || intent.hasExtra(EXTRA_SAVE) || intent.hasExtra(EXTRA_AI_IMAGE) || intent.hasExtra(EXTRA_AI_WEBP) || intent.hasExtra(EXTRA_AI_QUALITY) || intent.hasExtra(EXTRA_AI_CACHE) || intent.hasExtra(EXTRA_QUICK_ENTRY_RULE) || intent.hasExtra(EXTRA_ALL) || NetworkPerfIntents.has(intent)) {
             if (intent.hasExtra(EXTRA_ALL)) PerfFlags.setAll(this, intent.getBooleanExtra(EXTRA_ALL, true))
             if (intent.hasExtra(EXTRA_OPTIMIZED)) PerfFlags.setOptimizedQueries(this, intent.getBooleanExtra(EXTRA_OPTIMIZED, true))
             if (intent.hasExtra(EXTRA_FTS)) PerfFlags.setFtsSearch(this, intent.getBooleanExtra(EXTRA_FTS, true))
@@ -70,7 +70,8 @@ class PerfControlActivity : ComponentActivity() {
             if (intent.hasExtra(EXTRA_AI_QUALITY)) PerfFlags.setAiImageQuality(this, intent.getIntExtra(EXTRA_AI_QUALITY, PerfFlags.DEFAULT_AI_IMAGE_QUALITY))
             if (intent.hasExtra(EXTRA_AI_CACHE)) PerfFlags.setAiPersistentCache(this, intent.getBooleanExtra(EXTRA_AI_CACHE, true))
             if (intent.hasExtra(EXTRA_QUICK_ENTRY_RULE)) PerfFlags.setQuickEntryRuleFirst(this, intent.getBooleanExtra(EXTRA_QUICK_ENTRY_RULE, true))
-            setContentView(TextView(this).apply { text = "PERF_FLAGS mode=${PerfFlags.modeLabel} paging=${PerfFlags.pagingSearch} deferredStartup=${PerfFlags.deferredStartup} capture=${PerfFlags.captureLabel} location=${PerfFlags.locationLabel} save=${PerfFlags.saveLabel} aiImage=${PerfFlags.aiImagePipelineLabel}(${PerfFlags.aiImageFormatLabel}q${PerfFlags.aiImageQuality}) aiCache=${PerfFlags.aiPersistentCacheLabel} quickEntry=${PerfFlags.quickEntryRuleFirstLabel}" })
+            NetworkPerfIntents.apply(this, intent)
+            setContentView(TextView(this).apply { text = "PERF_FLAGS mode=${PerfFlags.modeLabel} paging=${PerfFlags.pagingSearch} deferredStartup=${PerfFlags.deferredStartup} capture=${PerfFlags.captureLabel} location=${PerfFlags.locationLabel} save=${PerfFlags.saveLabel} aiImage=${PerfFlags.aiImagePipelineLabel}(${PerfFlags.aiImageFormatLabel}q${PerfFlags.aiImageQuality}) aiCache=${PerfFlags.aiPersistentCacheLabel} quickEntry=${PerfFlags.quickEntryRuleFirstLabel} ${NetworkPerfIntents.summary(this@PerfControlActivity)}" })
             finish()
             return
         }
@@ -92,6 +93,7 @@ class PerfControlActivity : ComponentActivity() {
         var aiCache by remember { mutableStateOf(PerfFlags.aiPersistentCache) }
         var quickEntryRule by remember { mutableStateOf(PerfFlags.quickEntryRuleFirst) }
         var toasts by remember { mutableStateOf(PerfToasts.enabled(this)) }
+        var networkKey by remember { mutableStateOf(0) }
         val samples by PerfStats.recent.collectAsState()
 
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -104,6 +106,7 @@ class PerfControlActivity : ComponentActivity() {
                             optimized = on; fts = on; aggregation = on; paging = on
                             deferredStartup = on; capture = on; location = on; save = on
                             aiImage = on; aiCache = on; quickEntryRule = on
+                            networkKey++
                         }) { Text(label) }
                     }
                 }
@@ -209,6 +212,7 @@ class PerfControlActivity : ComponentActivity() {
                     quickEntryRule = it
                     PerfFlags.setQuickEntryRuleFirst(this@PerfControlActivity, it)
                 }
+                NetworkPerfSection(networkKey)
                 SwitchRow("Hiện thời gian bằng toast", "Mỗi lần tải danh sách hiện \"page(): … ms\"", toasts) {
                     toasts = it
                     PerfToasts.setEnabled(this@PerfControlActivity, it)
