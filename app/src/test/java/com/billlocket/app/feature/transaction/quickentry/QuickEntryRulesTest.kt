@@ -26,6 +26,8 @@ class QuickEntryRulesTest {
             "gửi xe 5 ngan" to 5_000L,
             "tiền học 2,5tr" to 2_500_000L,
             "an sang 35 nghin" to 35_000L,
+            "trả góp 1 triệu rưỡi" to 1_500_000L,
+            "đặt phòng 1tr4 ngày 15/10" to 1_400_000L,
         )
         cases.forEach { (text, expected) -> assertEquals(text, expected, QuickEntryRules.amount(text)) }
     }

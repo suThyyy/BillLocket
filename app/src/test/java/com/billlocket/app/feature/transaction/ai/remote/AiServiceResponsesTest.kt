@@ -1,9 +1,11 @@
 package com.billlocket.app.feature.transaction.ai.remote
 
 import com.billlocket.app.domain.model.CategoryId
+import com.billlocket.app.feature.transaction.ai.ReceiptAdjustment
 import com.billlocket.app.feature.transaction.ai.ReceiptAmountSource
 import com.billlocket.app.feature.transaction.ai.ReceiptDocumentKind
 import com.billlocket.app.feature.transaction.ai.ReceiptFailure
+import com.billlocket.app.feature.transaction.ai.ReceiptLineItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -68,6 +70,75 @@ class AiServiceResponsesTest {
     @Test
     fun `invalid json gives null`() {
         assertNull(ReceiptResponseParser.parse("<html>502</html>", emptySet()))
+    }
+
+    @Test
+    fun `parses full receipt with items, date, scene, discounts and surcharges`() {
+        val body = """
+            {
+              "request_id":"r2",
+              "document_kind":"receipt",
+              "amount":586000,
+              "currency":"VND",
+              "amount_source":"printed",
+              "needs_review":false,
+              "warnings":[],
+              "merchant":"Quán Hải Sản Biển Đông",
+              "date":"2026-10-15",
+              "category_id":"$food",
+              "note_suggestion":"Ăn hải sản",
+              "scene":"receipt",
+              "items":[
+                {"name":"Cua hoàng đế","quantity":2.03,"unit_price":250000,"line_total":507500},
+                {"name":"  Nước\nsuối  ","quantity":2,"unit_price":15000,"line_total":null},
+                {"name":"","quantity":1,"unit_price":10000,"line_total":10000}
+              ],
+              "discounts":[
+                {"label":"Giảm thành viên","amount":20000},
+                {"label":"Invalid zero","amount":0}
+              ],
+              "surcharges":[
+                {"label":"VAT 8%","amount":48500},
+                {"name":"Phí phục vụ","amount":20000}
+              ]
+            }
+        """.trimIndent()
+
+        val suggestion = ReceiptResponseParser.parse(body, setOf(food))!!
+
+        assertEquals("2026-10-15", suggestion.date)
+        assertEquals("receipt", suggestion.scene)
+        assertEquals("Quán Hải Sản Biển Đông", suggestion.merchant)
+        assertEquals(
+            listOf(
+                ReceiptLineItem("Cua hoàng đế", 2.03, 250_000L, 507_500L),
+                ReceiptLineItem("Nước suối", 2.0, 15_000L, null),
+            ),
+            suggestion.items,
+        )
+        assertEquals(listOf(ReceiptAdjustment("Giảm thành viên", 20_000L)), suggestion.discounts)
+        assertEquals(
+            listOf(
+                ReceiptAdjustment("VAT 8%", 48_500L),
+                ReceiptAdjustment("Phí phục vụ", 20_000L),
+            ),
+            suggestion.surcharges,
+        )
+
+        val roundTrip = ReceiptResponseParser.parse(ReceiptResponseParser.toJson(suggestion), setOf(food))
+        assertEquals(suggestion, roundTrip)
+    }
+
+    @Test
+    fun `tolerates missing items, date, scene, discounts and surcharges`() {
+        val body = """{"document_kind":"receipt","amount":75000,"amount_source":"printed","needs_review":false}"""
+        val suggestion = ReceiptResponseParser.parse(body, setOf(food))!!
+
+        assertNull(suggestion.date)
+        assertNull(suggestion.scene)
+        assertTrue(suggestion.items.isEmpty())
+        assertTrue(suggestion.discounts.isEmpty())
+        assertTrue(suggestion.surcharges.isEmpty())
     }
 
     @Test

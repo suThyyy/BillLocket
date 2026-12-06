@@ -55,7 +55,7 @@ import com.billlocket.app.ui.theme.AppTheme
 class PerfControlActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS) || intent.hasExtra(EXTRA_AGGREGATION) || intent.hasExtra(EXTRA_PAGING) || intent.hasExtra(EXTRA_DEFERRED_STARTUP) || intent.hasExtra(EXTRA_CAPTURE) || intent.hasExtra(EXTRA_LOCATION) || intent.hasExtra(EXTRA_SAVE) || intent.hasExtra(EXTRA_ALL)) {
+        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS) || intent.hasExtra(EXTRA_AGGREGATION) || intent.hasExtra(EXTRA_PAGING) || intent.hasExtra(EXTRA_DEFERRED_STARTUP) || intent.hasExtra(EXTRA_CAPTURE) || intent.hasExtra(EXTRA_LOCATION) || intent.hasExtra(EXTRA_SAVE) || intent.hasExtra(EXTRA_AI_IMAGE) || intent.hasExtra(EXTRA_AI_WEBP) || intent.hasExtra(EXTRA_AI_QUALITY) || intent.hasExtra(EXTRA_AI_CACHE) || intent.hasExtra(EXTRA_QUICK_ENTRY_RULE) || intent.hasExtra(EXTRA_ALL)) {
             if (intent.hasExtra(EXTRA_ALL)) PerfFlags.setAll(this, intent.getBooleanExtra(EXTRA_ALL, true))
             if (intent.hasExtra(EXTRA_OPTIMIZED)) PerfFlags.setOptimizedQueries(this, intent.getBooleanExtra(EXTRA_OPTIMIZED, true))
             if (intent.hasExtra(EXTRA_FTS)) PerfFlags.setFtsSearch(this, intent.getBooleanExtra(EXTRA_FTS, true))
@@ -65,7 +65,12 @@ class PerfControlActivity : ComponentActivity() {
             if (intent.hasExtra(EXTRA_CAPTURE)) PerfFlags.setCaptureOptimized(this, intent.getBooleanExtra(EXTRA_CAPTURE, true))
             if (intent.hasExtra(EXTRA_LOCATION)) PerfFlags.setLocationOptimized(this, intent.getBooleanExtra(EXTRA_LOCATION, true))
             if (intent.hasExtra(EXTRA_SAVE)) PerfFlags.setSaveOptimized(this, intent.getBooleanExtra(EXTRA_SAVE, true))
-            setContentView(TextView(this).apply { text = "PERF_FLAGS mode=${PerfFlags.modeLabel} paging=${PerfFlags.pagingSearch} deferredStartup=${PerfFlags.deferredStartup} capture=${PerfFlags.captureLabel} location=${PerfFlags.locationLabel} save=${PerfFlags.saveLabel}" })
+            if (intent.hasExtra(EXTRA_AI_IMAGE)) PerfFlags.setAiImagePipelineOptimized(this, intent.getBooleanExtra(EXTRA_AI_IMAGE, true))
+            if (intent.hasExtra(EXTRA_AI_WEBP)) PerfFlags.setAiImageUseWebp(this, intent.getBooleanExtra(EXTRA_AI_WEBP, false))
+            if (intent.hasExtra(EXTRA_AI_QUALITY)) PerfFlags.setAiImageQuality(this, intent.getIntExtra(EXTRA_AI_QUALITY, PerfFlags.DEFAULT_AI_IMAGE_QUALITY))
+            if (intent.hasExtra(EXTRA_AI_CACHE)) PerfFlags.setAiPersistentCache(this, intent.getBooleanExtra(EXTRA_AI_CACHE, true))
+            if (intent.hasExtra(EXTRA_QUICK_ENTRY_RULE)) PerfFlags.setQuickEntryRuleFirst(this, intent.getBooleanExtra(EXTRA_QUICK_ENTRY_RULE, true))
+            setContentView(TextView(this).apply { text = "PERF_FLAGS mode=${PerfFlags.modeLabel} paging=${PerfFlags.pagingSearch} deferredStartup=${PerfFlags.deferredStartup} capture=${PerfFlags.captureLabel} location=${PerfFlags.locationLabel} save=${PerfFlags.saveLabel} aiImage=${PerfFlags.aiImagePipelineLabel}(${PerfFlags.aiImageFormatLabel}q${PerfFlags.aiImageQuality}) aiCache=${PerfFlags.aiPersistentCacheLabel} quickEntry=${PerfFlags.quickEntryRuleFirstLabel}" })
             finish()
             return
         }
@@ -82,6 +87,10 @@ class PerfControlActivity : ComponentActivity() {
         var capture by remember { mutableStateOf(PerfFlags.captureOptimized) }
         var location by remember { mutableStateOf(PerfFlags.locationOptimized) }
         var save by remember { mutableStateOf(PerfFlags.saveOptimized) }
+        var aiImage by remember { mutableStateOf(PerfFlags.aiImagePipelineOptimized) }
+        var aiWebp by remember { mutableStateOf(PerfFlags.aiImageUseWebp) }
+        var aiCache by remember { mutableStateOf(PerfFlags.aiPersistentCache) }
+        var quickEntryRule by remember { mutableStateOf(PerfFlags.quickEntryRuleFirst) }
         var toasts by remember { mutableStateOf(PerfToasts.enabled(this)) }
         val samples by PerfStats.recent.collectAsState()
 
@@ -94,6 +103,7 @@ class PerfControlActivity : ComponentActivity() {
                             PerfFlags.setAll(this@PerfControlActivity, on)
                             optimized = on; fts = on; aggregation = on; paging = on
                             deferredStartup = on; capture = on; location = on; save = on
+                            aiImage = on; aiCache = on; quickEntryRule = on
                         }) { Text(label) }
                     }
                 }
@@ -164,6 +174,41 @@ class PerfControlActivity : ComponentActivity() {
                     save = it
                     PerfFlags.setSaveOptimized(this@PerfControlActivity, it)
                 }
+                // --- mo-rong: ai ---
+                SwitchRow(
+                    title = "N1 Pipeline ảnh AI: ${if (aiImage) "MỚI" else "CŨ"}",
+                    subtitle = if (aiImage) "ImageDecoder ≤1600px, mở 1 lần, bỏ ML Kit song song khi AI server bật" else "BitmapFactory ≤2048px q90, mở 3 lần, chạy song song ML Kit",
+                    checked = aiImage,
+                ) {
+                    aiImage = it
+                    PerfFlags.setAiImagePipelineOptimized(this@PerfControlActivity, it)
+                }
+                if (aiImage) {
+                    SwitchRow(
+                        title = "N1 Định dạng upload: ${if (aiWebp) "WebP" else "JPEG"} (q${PerfFlags.aiImageQuality})",
+                        subtitle = if (aiWebp) "Thử nghiệm WebP lossy không EXIF" else "Mặc định JPEG không EXIF",
+                        checked = aiWebp,
+                    ) {
+                        aiWebp = it
+                        PerfFlags.setAiImageUseWebp(this@PerfControlActivity, it)
+                    }
+                }
+                SwitchRow(
+                    title = "N2 Cache AI bền: ${if (aiCache) "MỚI" else "CŨ"}",
+                    subtitle = if (aiCache) "Cache SHA-256 trên đĩa (cacheDir/ai-cache) qua khởi động lại" else "Chỉ cache RAM trong phiên chạy",
+                    checked = aiCache,
+                ) {
+                    aiCache = it
+                    PerfFlags.setAiPersistentCache(this@PerfControlActivity, it)
+                }
+                SwitchRow(
+                    title = "N2 Nhập nhanh quy tắc trước: ${if (quickEntryRule) "MỚI" else "CŨ"}",
+                    subtitle = if (quickEntryRule) "Tách tiền/ngày/danh mục cục bộ trước, chỉ gọi server khi không chắc" else "Luôn gọi AI server khi đã bật",
+                    checked = quickEntryRule,
+                ) {
+                    quickEntryRule = it
+                    PerfFlags.setQuickEntryRuleFirst(this@PerfControlActivity, it)
+                }
                 SwitchRow("Hiện thời gian bằng toast", "Mỗi lần tải danh sách hiện \"page(): … ms\"", toasts) {
                     toasts = it
                     PerfToasts.setEnabled(this@PerfControlActivity, it)
@@ -221,6 +266,11 @@ class PerfControlActivity : ComponentActivity() {
         const val EXTRA_CAPTURE = "capture"
         const val EXTRA_LOCATION = "location"
         const val EXTRA_SAVE = "save"
+        const val EXTRA_AI_IMAGE = "aiImage"
+        const val EXTRA_AI_WEBP = "aiWebp"
+        const val EXTRA_AI_QUALITY = "aiQuality"
+        const val EXTRA_AI_CACHE = "aiCache"
+        const val EXTRA_QUICK_ENTRY_RULE = "quickEntryRule"
         const val EXTRA_ALL = "all"
     }
 }
