@@ -325,13 +325,13 @@ Phía máy chủ đã hoàn thiện trọn bộ nền tảng cho N4: `Idempotent
 
 ### Bổ sung môi trường và công cụ đo Giai đoạn 2 (mục 4.1, 4.3)
 
-Do điện thoại realme RMX3370 hỏng phần cứng trước Giai đoạn 2, các bài đo thiết bị mới chạy trên thiết bị thay thế; mỗi bài N đều so CŨ–MỚI trên cùng máy và cùng APK `benchmark` (R8 bật) nên tỷ lệ cải thiện vẫn hợp lệ (QĐ-12).
+Các bài đo Giai đoạn 2 chạy trên chính realme RMX3370 của Giai đoạn 1, đêm 07/12/2026, với bộ dữ liệu 50.005 giao dịch đã nâng cấp Room 2→4. Mỗi bài N so CŨ–MỚI trên cùng máy và cùng APK `benchmark` (R8 bật).
 
 *Bảng 4.1b (bổ sung Bảng 4.1). Môi trường đo Giai đoạn 2*
 
 | Thành phần | Cấu hình | Vai trò |
 | --- | --- | --- |
-| Thiết bị Android Giai đoạn 2 | `[CHỜ ĐO: ghi model, SoC, RAM, phiên bản Android máy mượn hoặc cấu hình AVD API 34 theo QĐ-12]` | Đo N1, N2 (app), N3, N5, N6 trên bản `benchmark` |
+| Thiết bị Android Giai đoạn 2 | realme RMX3370, Android 13 (cấu hình như Bảng 4.1), cắm USB, Thermal Status 0 | Đo N1, N3, N5, N6 trên bản `benchmark` |
 | Máy chủ nghiệp vụ & SQL | Windows, .NET 10, SQL Server 2019 Express RTM (`SQL_Latin1_General_CP1_CI_AS`) | Chạy Backend (`:5087` qua `adb reverse`/`10.0.2.2`), đo N6 trên 100.007 user |
 | Dịch vụ AI & vLLM | FastAPI (`:8100`) → `vm-01` (`10.0.1.216:8000` `qwen38-27b`, `:8001` `qwen35-4b`) | Đo phân rã chặng N2 và eval OCR |
 | Mạng 3G giả lập | `NetworkThrottleInterceptor` (source set `perf`): RTT 200 ms, 3 Mbps xuống / 1,5 Mbps lên | Giảm phương sai đo lặp cho N1, N3, N6 |
@@ -340,18 +340,18 @@ Do điện thoại realme RMX3370 hỏng phần cứng trước Giai đoạn 2, 
 
 ### 4.8. Kết quả tối ưu AI và OCR (N1, N2)
 
-**N1 — Pipeline ảnh AI.** Theo quy trình `docs/04-do-luong/N1-N2-HUONG-DAN.md`, chạy `AiPipelineBenchActivity` (`n = 10`) trên ảnh 12 MP (`4000×3000`) cho 3 chế độ `old`, `new_jpeg`, `new_webp`, kết hợp lấy mẫu native heap trong app (2 ms) và `dumpsys meminfo` (200 ms, `force-stop` giữa các chế độ).
+**N1 — Pipeline ảnh AI.** Theo quy trình `docs/04-do-luong/N1-N2-HUONG-DAN.md`, chạy `AiPipelineBenchActivity` (`n = 15`) trên một ảnh 12 MP (`4000×3000`) **do công cụ tự sinh**, nên dung lượng tuyệt đối có thể khác ảnh hóa đơn thật, cho 3 chế độ `old`, `new_jpeg`, `new_webp`, kết hợp lấy mẫu native heap trong app (2 ms) và `dumpsys meminfo` (200 ms, `force-stop` giữa các chế độ).
 
-*Bảng 4.10. Kết quả tối ưu pipeline ảnh AI (N1, `n = 10`, trung vị và min–max)*
+*Bảng 4.10. Kết quả tối ưu pipeline ảnh AI (N1, `n = 15`, trung vị và min–max)*
 
 | Chỉ số | CŨ (2048 px, JPEG q90) | MỚI (1600 px, JPEG q85) | MỚI (1600 px, WebP q85) | Thay đổi (JPEG / CŨ) |
 | --- | --- | --- | --- | --- |
 | Số lần mở tệp ảnh nguồn | 3 | 1 | 1 | −66,7% |
-| Thời gian `prepareUpload` (ms) | `[CHỜ ĐO: n = 10]` | `[CHỜ ĐO: n = 10]` | `[CHỜ ĐO: n = 10]` | `[CHỜ ĐO: %]` |
-| Đỉnh native heap tăng thêm — `PerfStats` (KB) | `[CHỜ ĐO]` | `[CHỜ ĐO]` | `[CHỜ ĐO]` | `[CHỜ ĐO: %]` |
+| Thời gian `prepareUpload` (ms) | 147 (139–159) | **78** (58–83) | 222 (214–237) | −46,9% |
+| Đỉnh native heap tăng thêm — `PerfStats` (KB) | 72.709 (72.612–72.759) | **20.706** (20.702–25.601) | 20.706 (20.700–20.713) | −71,5% |
 | Đỉnh Native Heap Alloc — `dumpsys meminfo` (KB) | `[CHỜ ĐO: ≥ 3 phiên]` | `[CHỜ ĐO: ≥ 3 phiên]` | `[CHỜ ĐO: ≥ 3 phiên]` | `[CHỜ ĐO: %]` |
-| Dung lượng tải lên (KB) | `[CHỜ ĐO]` | `[CHỜ ĐO]` | `[CHỜ ĐO]` | `[CHỜ ĐO: %]` |
-| Thời gian tải lên trên 3G 1,5 Mbps (ms) | `[CHỜ ĐO]` | `[CHỜ ĐO]` | `[CHỜ ĐO]` | `[CHỜ ĐO: %]` |
+| Dung lượng tải lên (byte) | 412.994 | **235.197** | 127.862 | −43,1% |
+| Thời gian truyền ở 1,5 Mbps (ms) — *tính từ dung lượng, không phải đo* | 2.203 | 1.254 | 682 | −43,1% |
 | Số lần giải mã ML Kit khi AI server bật | 1 (chạy song song) | 0 (chỉ fallback) | 0 (chỉ fallback) | −100% |
 
 **N2 — OCR trên `vm-01` và cache đĩa.** Đợt thử sơ bộ cũ (10 ảnh trên `qwen35-27b`, ghi trong `billlocket-ai-service/README.md`) mất ~5–6 s cho ảnh thường, ~16 s cho hóa đơn ngắn và ~29 s cho hóa đơn 12 món; số này chỉ mang tính tham khảo ban đầu. Số chính thức chạy bằng `scripts/eval_receipts.py` trên ≥ 30 ảnh thật tại `vm-01` (`qwen38-27b`) và đo cache đĩa qua `force-stop`.
@@ -393,17 +393,17 @@ Mọi ca khó (số bằng chữ, hai số, câu nhiễu) đều chuyển an to�
 
 ### 4.9. Kết quả tối ưu mạng và đồng bộ (N3, N6 và số liệu phụ trợ)
 
-**N3 — Đồng bộ Bạn bè và Chia bill.** Theo `docs/04-do-luong/N3-N5-N6-HUONG-DAN.md`, mở lại màn hình 10 lần liên tiếp (tài khoản seed ≥ 30 bạn) ở ba chế độ `FULL` (CŨ), `SWR` và `ETAG` (MỚI) trên cả mạng cục bộ và 3G giả lập.
+**N3 — Đồng bộ Bạn bè và Chia bill.** Theo `docs/04-do-luong/N3-N5-N6-HUONG-DAN.md`, mở lại màn Bạn bè 12 lần liên tiếp, sau 1 lần làm nóng bị loại (tài khoản seed 56 bạn) ở ba chế độ `FULL` (CŨ), `SWR` và `ETAG` (MỚI) trên cả mạng cục bộ và 3G giả lập.
 
-*Bảng 4.14. Kết quả tối ưu đồng bộ danh sách (N3, `n = 10` lượt mở)*
+*Bảng 4.14. Kết quả tối ưu đồng bộ danh sách (N3, `n = 12` lượt mở, trung vị và min–max)*
 
 | Chỉ số | `FULL` (CŨ) | `SWR` | `ETAG` (MỚI) | Thay đổi (`ETAG` / `FULL`) |
 | --- | --- | --- | --- | --- |
-| TTFD Bạn bè / Chia bill — cục bộ (ms) | `[CHỜ ĐO]` | `[CHỜ ĐO]` | `[CHỜ ĐO]` | `[CHỜ ĐO: %]` |
-| TTFD Bạn bè — 3G giả lập (ms) | `[CHỜ ĐO]` | `[CHỜ ĐO]` | `[CHỜ ĐO]` | `[CHỜ ĐO: %]` |
-| Tổng byte thân qua 10 lượt — không đổi (KB) | `[CHỜ ĐO]` | `[CHỜ ĐO]` | `[CHỜ ĐO: 1×200 + 9×304 (0 B)]` | `[CHỜ ĐO: %]` |
+| TTFD Bạn bè — cục bộ qua USB (ms) | 80 (48–129) | 31,5 (24–43) | **30** (13–42) | −62,5% |
+| TTFD Bạn bè — 3G giả lập (ms) | 538,5 (524–758) | 30 (16–38) | **29** (20–39) | −94,6% |
+| Tổng byte thân qua 12 lượt — không đổi (byte) | 258.096 | 258.096 | **0** | −100% |
 | Tổng byte thân qua 10 lượt — có 1 thay đổi (KB) | `[CHỜ ĐO]` | `[CHỜ ĐO]` | `[CHỜ ĐO]` | `[CHỜ ĐO: %]` |
-| Tỷ lệ `304` (9 lượt mở lại) / số lần ghi Room khi 304 | 0/9 | 0/9 | `[CHỜ ĐO: 9/9]` / 0 *(unit test)* | — |
+| Tỷ lệ `304` / số lần ghi Room khi 304 | 0/12 | 0/12 | **12/12** / 0 *(unit test)* | — |
 
 **N6 — SQL Server trên 100.007 người dùng (đã đo thật).** Đo trên SQL Server 2019 Express cục bộ với 100.007 user, `TOP(21)`, cache ấm, 3 lần chạy qua `sqlcmd -I` (`BillLocket.Backend/docs/perf/n6-search-result.txt`).
 
@@ -429,17 +429,19 @@ Mọi ca khó (số bằng chữ, hai số, câu nhiễu) đều chuyển an to�
 
 `StartsWith` mặc định của EF quét tới 2.275–2.287 trang logic ở chuỗi hiếm/không khớp (tương đương `Contains`). Biến thể Range đạt **Index Seek**, giảm logical reads còn **15 trang (−99,3%)** với `NGUYEN_AN11` và **3 trang (−99,9%)** với `ZZQ`, đồng thời ổn định 89–96 trang khi đủ 21 dòng.
 
-**N6 phía ứng dụng và phụ trợ máy chủ.** Đo gõ chuỗi 10 ký tự trên 3G giả lập (`n = 10`, đặt `RateLimiting:UserSearchPerMinute = 1000` khi đo CŨ theo QĐ-19). Ngoài ra, kiểm thử khói trên Backend thật xác nhận: 30 vòng race kết bạn cho 0 lỗi 500; 32 request search liên tiếp cho đúng 30×200 và 2×429; 3 request tạo ShareBill đồng thời cùng `Idempotency-Key` tạo đúng 1 bill; chia đều 100.000 ₫ cho 3 người ra `33.334/33.333/33.333`; smoke cả `Outbox` và `Inline` đạt `fails = 0`.
+**N6 phía ứng dụng và phụ trợ máy chủ.** Đo gõ chuỗi 10 ký tự trên 3G giả lập (`n = 10`, đặt `RateLimiting:UserSearchPerMinute = 5000` khi đo CŨ theo QĐ-19). Ngoài ra, kiểm thử khói trên Backend thật xác nhận: 30 vòng race kết bạn cho 0 lỗi 500; 32 request search liên tiếp cho đúng 30×200 và 2×429; 3 request tạo ShareBill đồng thời cùng `Idempotency-Key` tạo đúng 1 bill; chia đều 100.000 ₫ cho 3 người ra `33.334/33.333/33.333`; smoke cả `Outbox` và `Inline` đạt `fails = 0`.
 
 *Bảng 4.16. Khung đo N6 phía ứng dụng (3G, `n = 10`) và phụ trợ N4 server (`Server-Timing: app;dur`)*
 
 | Bài & Chỉ số | CŨ | MỚI | Thay đổi |
 | --- | --- | --- | --- |
-| N6 — Số HTTP request gửi / lượt gõ 10 ký tự | `[CHỜ ĐO]` | `[CHỜ ĐO]` | `[CHỜ ĐO: %]` |
-| N6 — Số `Call` bị hủy / trúng `SearchPrefixCache` | 0 / 0 | `[CHỜ ĐO]` / `[CHỜ ĐO]` | — |
-| N6 — Số lần hiển thị lệch thứ tự (`outOfOrder` / 10 lượt) | `[CHỜ ĐO]` | `[CHỜ ĐO: kỳ vọng 0]` | — |
+| N6 — Số HTTP request / lượt gõ `nguyen_an1`, gõ nhanh (~70 ms/ký tự) | 9 | **1** | −88,9% |
+| N6 — Số HTTP request / lượt, gõ chậm (~420 ms/ký tự) | 9 | **7** | −22,2% |
+| N6 — Độ trễ câu truy vấn cuối, gõ nhanh / gõ chậm (ms, trung vị) | 222,5 / 223,5 | 218 / **0** (RAM), chưa gồm 300 ms debounce | — |
+| N6 — Số `Call` bị hủy / trúng `SearchPrefixCache` (gõ chậm) | 0 / 0 | 0 / 2 | — |
+| N6 — Số lần hiển thị lệch thứ tự / 10 lượt | 0 *(mạng giả lập có RTT cố định nên không tái hiện được; chỉ tái hiện trong unit test)* | 0 | — |
 | N6 — Tổng dung lượng tải / lượt gõ (KB) | `[CHỜ ĐO]` | `[CHỜ ĐO]` | `[CHỜ ĐO: %]` |
-| N4 server — `POST /share-bills` 2 / 5 / 10 / 20 người (`Inline` vs `Outbox`, ms) | `[CHỜ ĐO: 4 mức với FakeSendDelayMs]` | `[CHỜ ĐO: 4 mức]` | `[CHỜ ĐO: %]` |
+| N4 server — `POST /share-bills` 2 / 5 / 10 / 20 người (ms, `n = 10`, **giả lập 100 ms mỗi lần gửi**) | 125 / 442 / 1.009 / 2.035 | **8 / 9 / 12 / 23** | −93,4% đến −98,9% |
 
 **Kích thước APK và kiểm thử tự động (đã có số liệu thật).** Toàn bộ Giai đoạn 2 chỉ làm APK `benchmark` (R8 bật) tăng **+455.941 B (+0,92%)** so với mốc V2 (Bảng 4.17), và toàn hệ thống có **688 kiểm thử tự động pass 100%**: Android **428/428** (`testDebugUnitTest`), Backend **138/138** (Domain 65, Application 69, Infrastructure 4) và AI service **122/122** (`pytest`).
 
@@ -472,7 +474,7 @@ Mọi ca khó (số bằng chữ, hai số, câu nhiễu) đều chuyển an to�
 
 ### 4.11. Hạn chế (bổ sung cho mục 4.8 của V2)
 
-- **Thiết bị đo thay đổi (QĐ-12):** RMX3370 hỏng phần cứng trước Giai đoạn 2; số đo mới lấy trên `[CHỜ ĐO: ghi rõ máy mượn hoặc emulator]`, không so giá trị tuyệt đối với V2, và nếu dùng emulator thì N5 không có chỉ số mAh.
+- **Phạm vi phép đo:** một thiết bị (RMX3370), cắm USB, máy chủ trên cùng laptop qua `adb reverse`, mạng 3G là giả lập trong ứng dụng; ảnh N1 do công cụ sinh.
 - **Mạng nội bộ `vm-01` và cỡ bộ ảnh OCR:** `vm-01` (`10.0.1.216:8000`) chỉ vào được trong mạng nội bộ; đánh giá OCR CŨ/MỚI cần bộ ≥ 30 ảnh đã che thông tin cá nhân trên `vm-01` trước khi đổi mặc định cờ N2 server (QĐ-16).
 - **FCM registration token deprecated (QĐ-36):** đợt này giữ registration token; chuyển sang Firebase Installation ID dời sang sau khi nộp.
 - **Đồng bộ đồng bộ trong `onMessageReceived`:** `BillLocketMessagingService` dùng `runBlocking` làm mới danh sách trong giới hạn ~20 s của FCM; mạng cực chậm có thể chạm ngưỡng (cần chuyển sang WorkManager expedited).

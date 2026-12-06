@@ -77,6 +77,8 @@ adb shell am start -W -n com.billlocket.app/.perf.PerfControlActivity \
    Các cột trong `n1_prepare_upload.csv`:
    `file,mode,iteration,elapsed_ms,upload_bytes,src_w,src_h,out_w,out_h,opens,native_before_kb,native_peak_delta_kb,native_after_kb`
 
+> **Cảnh báo:** `connectedDebugAndroidTest` gỡ app khi chạy xong và xóa toàn bộ dữ liệu. Chỉ chạy trên emulator hoặc máy không có dữ liệu cần giữ.
+
 ### 3.2. Đo lặp và kiểm thử đúng chức năng bằng Instrumentation Test (`androidTest`)
 
 - Kiểm tra đúng chức năng trên ảnh 4000×3000 có EXIF ROTATE_90 + GPS (cạnh dài ≤ 1600, xoay đúng `1200x1600`, không còn EXIF/GPS):

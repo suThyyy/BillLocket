@@ -449,3 +449,30 @@ Nhận định "tail 5–12 s" trích từ tài liệu được đánh dấu th�
 
 **Quyết định**
 - **QĐ-43** — Chưa gộp nháp vào `BAO-CAO-V2.md`/V3 chính thức. Chỉ gộp sau khi đã điền đủ `[CHỜ ĐO]` từ số đo thật (dự kiến 10/12). Trước khi xuất docx/pdf phải kiểm tra lại cả 4 nguồn `[CẦN KIỂM TRA NGUỒN]`.
+
+## Phase 6.2 — Chạy thử đầu-cuối và đo trên RMX3370 (đêm 07/12)
+
+**Bối cảnh:** RMX3370 kết nối lại được qua adb, nên QĐ-12 (mượn máy/emulator) không còn cần thiết cho N1, N3, N6.
+
+**Sao lưu máy trước khi nâng cấp:** app trên máy là bản benchmark V2 (không đọc dữ liệu được). Cài đè bản debug V2 cùng chữ ký, chép dữ liệu qua `run-as` ra `D:\Backup_BillLocket\2026-12-07_phone\app-data.tar` (4,76 GB, 30.159/30.159 file, DB khớp SHA-256, `integrity_check` ok).
+
+**Chạy thử đầu-cuối (Backend thật qua `adb reverse`; user B điều khiển qua API)**
+- Room 2→4 trên dữ liệu thật: giữ đủ 50.005 giao dịch, 30.121 ảnh, `quick_check` ok, không crash.
+- Đạt: đăng nhập, tìm bạn, gửi lời mời, B chấp nhận, danh sách bạn, tạo bill tùy chỉnh từ giao dịch, B báo trả, xác nhận tới "Đã xong", hộp thông báo, polling 30 s hiện thông báo hệ thống.
+- Chưa thử trên máy: đăng ký, đăng xuất/đổi tài khoản, hủy bill, FCM thật, OCR thật.
+
+**Lỗi tìm thấy và đã sửa**
+1. Màn Chia hóa đơn: phần chia tiền và nút Tạo nằm dưới toàn bộ danh sách bạn (55 người phải cuộn hết). Đã đưa lên trên, ghim nút Tạo ở đáy.
+2. Xóa hết ô tiền thì tự điền "0", gõ 20000 thành 200000. App vẫn chặn tạo bill do lệch tổng. Đã sửa.
+3. Bản debug thiếu `PerfControlActivity` trong manifest. Đã thêm.
+4. Checklist của LEAD bảo chạy `connectedDebugAndroidTest` trên máy: lệnh này gỡ app và xóa dữ liệu. Đã sửa thành cảnh báo.
+
+**Số đo** (CSV thô ở `docs/04-do-luong/ket-qua/`; N1, N3, N6 trên bản benchmark)
+- N1 (n=15, ảnh 12 MP tự sinh): 147→78 ms; upload 412.994→235.197 B; đỉnh native heap 72.709→20.706 KB. WebP 127.862 B nhưng 222 ms.
+- N3 (n=12): TTFD 3G giả lập 538,5→29 ms, cục bộ 80→30 ms; 258.096→0 B, 12/12 lần 304.
+- N6 (n=10): gõ nhanh 9→1 request; gõ chậm 9→7, hai câu cuối lấy từ RAM. Độ trễ câu cuối khi gõ nhanh gần như không đổi. Không tái hiện được lệch thứ tự vì RTT giả lập cố định.
+- N4 server (n=10, giả lập 100 ms/lần gửi): 20 người 2.035→23 ms.
+
+**Quyết định**
+- **QĐ-44** — Giữ JPEG q85 làm mặc định cho N1: WebP nhỏ hơn 46% nhưng mã hóa chậm gần 3 lần.
+- **QĐ-45** — Báo cả kết quả kém của N6 (gõ chậm, độ trễ câu cuối, không tái hiện lệch thứ tự), và ghi rõ số N4 phụ thuộc độ trễ giả lập.

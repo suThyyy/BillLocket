@@ -37,7 +37,7 @@ gradlew :app:installDebug
 - [ ] B thấy bill (polling 30 s ở chế độ CŨ, hoặc push nếu đã có Firebase) → "Tôi đã trả". A xác nhận → bill chuyển "Đã xong".
 - [ ] Hộp thông báo của A và B có đủ các sự kiện; đánh dấu đã đọc được.
 - [ ] Đăng xuất A, đăng nhập user khác: **không còn thấy** bạn bè hay bill của A.
-- [ ] Chạy test có thiết bị: `gradlew :app:connectedDebugAndroidTest`. Phải pass migration Room 2→3→4 và `AiImagePipelineTest`.
+- [ ] **KHÔNG chạy `connectedDebugAndroidTest` trên máy có dữ liệu thật: lệnh này gỡ app khi xong và xóa sạch dữ liệu.** Chỉ chạy trên emulator. Migration Room 2→4 đã kiểm chứng trên bản dữ liệu 50k thật (NHAT-KY Phase 6.2).
 - Lỗi nào thì ghi vào `NHAT-KY.md` mục "Phase 6 — chạy thử đầu-cuối" (gồm bước, log, ảnh chụp màn hình), rồi báo LEAD.
 
 ## 4. Cắm Firebase (khoảng 20 phút)
