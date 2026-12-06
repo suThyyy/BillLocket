@@ -1,0 +1,116 @@
+# NHẬT KÝ TRIỂN KHAI — BillLocket mở rộng
+
+> Ghi theo từng phase: **đã làm gì, quyết định gì, vì sao, bằng chứng (commit/test/số đo), việc còn treo**.
+> LEAD: Claude (được người dùng giao toàn quyền quyết định từ tối 06/12/2026).
+> Quy ước:
+> - Mỗi quyết định có mã `QĐ-xx` để báo cáo V3 trích dẫn.
+> - Commit ghi theo dạng `repo@hash`. Ba repo: `app` = D:\ForIntern\BillLocket, `be` = BillLocket.Backend, `ai` = billlocket-ai-service.
+> - Thời gian theo giờ máy.
+
+---
+
+## Phase 0 — Khảo sát và họp kế hoạch (05/12)
+
+**Đã làm**
+- Khảo sát 3 repo:
+  - **Backend**: auth đã xong. Kết bạn mới có domain và handler. ShareBill là entity rỗng. Chưa có push.
+  - **AI service**: OCR chạy end-to-end, độ trễ 7–29 s. Response bỏ mất `discounts` và `surcharges`. Repo chưa có commit nào.
+  - **App**: đã gọi OCR qua server. Có bug `inSampleSize` và ML Kit chạy trùng với server.
+- Họp với Neon (Gemini 4 Neon XHigh, chạy qua Orca) theo vòng: bản nháp → review phản biện → bản chốt.
+- Tài liệu: `KE-HOACH-MO-RONG-DRAFT.md`, `NEON-REVIEW.md`, `KE-HOACH-MO-RONG.md`.
+
+**Quyết định**
+- **QĐ-01** — Thay danh sách T1–T10 bằng 6 bài tối ưu thuần di động N1–N6.
+  - Lý do: hội đồng chấm chiều sâu tối ưu *di động*. T7 (tối giản nợ, NP-khó) và T10 (rate limit) lệch môn. T4 và T9 là chức năng chống lỗi, không phải tối ưu.
+- **QĐ-02** — Cắt các phần: chặn user, tự ghi sổ khi nhận tiền, nhắc nợ định kỳ, SSE, upload ảnh gốc lên server.
+  - Lý do: không tạo ra bài toán tối ưu nào mà lại tăng rủi ro.
+- **QĐ-03** — Giữ ShareBill bản tối thiểu, dù Neon đề xuất cắt nếu thiếu thời gian.
+  - Lý do: người dùng yêu cầu ShareBill. Câu chuyện demo "chụp hóa đơn → OCR → chia bill → push" là điểm ăn tiền của đề tài.
+- **QĐ-04** — Không chặn ảnh không phải hóa đơn ở D2.
+  - Lý do: chặn sẽ phá tính năng gợi ý cho ảnh đồ ăn và ảnh chuyển khoản. Thay vào đó, không chạy ML Kit song song khi AI server đang bật.
+
+## Phase 0b — Chốt ràng buộc với người dùng (05–06/12)
+
+- Hạn nộp: **thứ 6, 11/12/2026** → **QĐ-05** áp dụng Kịch bản 0: 4 người làm song song, chốt code 09/12 22:00.
+- Lã Quân đồng ý cho nhóm sửa repo AI. Firebase chưa có, người dùng tạo sau. Backend chạy trên laptop. Nhóm 4 người.
+- **QĐ-06** — Viết code bằng agent (Claude và Antigravity) trong khoảng 2 ngày; thời gian còn lại dành cho tích hợp, đo đạc, báo cáo và luyện vấn đáp.
+  - Lý do: nút cổ chai thật là đo trên thiết bị và vấn đáp, không phải tốc độ viết code.
+- **QĐ-07** — ShareBill hỗ trợ **chia đều** và **chia tùy chỉnh** số tiền từng người (người dùng yêu cầu 06/12).
+  - Server kiểm tra Σ phần = tổng bill, lệch thì trả 400 `SPLIT_SUM_MISMATCH`.
+  - Chia đều dùng thuật toán Largest Remainder, có bộ vector test dùng chung cho Backend và App.
+- **Thiết bị:** RMX3370 (máy đã đo V2) bị hỏng, người dùng không có máy khác. Xem QĐ-12.
+
+## Phase 1 — Backup và tạo nhánh (06/12 sáng)
+
+**Đã làm**
+- Backup ở `D:\Backup_BillLocket\2026-12-06_pre-expansion\` (hướng dẫn khôi phục trong `KHOI-PHUC.md`):
+  - Tag `backup/pre-expansion-2026-12-06` ở 3 repo: app@88bad6c, be@51fea09, ai@c14b2fd. Riêng ai@c14b2fd là commit đầu tiên của repo AI.
+  - Git bundle của cả 3 repo, file `.bak` của DB (đã chạy VERIFYONLY), các file không nằm trong git.
+- APK của bản báo cáo V2, build từ app@88bad6c:
+  - `benchmark` (MỚI): 49.353.009 B ≈ 47 MiB, khớp số trong báo cáo.
+  - `before` (CŨ): 63.876.902 B.
+  - Đã kèm SHA256.
+- Tạo nhánh `feat/mo-rong` ở cả 3 repo. `ttpm` và `master` giữ nguyên.
+
+**Quyết định**
+- **QĐ-08** — Chỉ bản app ở mốc V2 là bắt buộc phải giữ, theo yêu cầu người dùng. Backup Backend và AI vẫn giữ lại vì không gây hại.
+- **QĐ-09** — Không push lên remote khi người dùng chưa đồng ý từng lần.
+
+**Sự cố**
+- JDK mặc định của máy là 25, Gradle 8.11 không chạy được. Dùng JBR của Android Studio thay thế (ghi ở mục 11.7 của kế hoạch).
+- `packageBefore` lỗi một lần do bị khóa file tạm; chạy lại thì qua.
+
+## Phase 2 — Hợp đồng API và nền Backend (06/12 trưa)
+
+**Đã làm**
+- `HOP-DONG-API.md` (app@fbfa7d1, ef67ed2, 9c27a1b, 5558e9c): endpoint, mã lỗi, ETag/304, `X-Server-Time`, Idempotency-Key, schema SQL Server, Room, phân công file giữa các agent, nội dung payload FCM.
+- **A0, be@974f703:**
+  - Thêm `GET /api/v1/users/me`.
+  - `EmailVerification:AutoConfirm` bật ở Development.
+  - Đăng ký không còn trả 500 khi SMTP lỗi (lỗi chỉ ghi log).
+  - Dùng `AddProblemDetails` + `UseExceptionHandler` + `UseStatusCodePages`.
+  - Development không còn chuyển hướng HTTPS.
+  - Đọc thêm `appsettings.Local.json` (đã gitignore). Connection string đổi `Server=SUTHYY` → `Server=.`.
+  - Viết `README.md` hướng dẫn setup.
+- **Bằng chứng:**
+  - Build 0 lỗi, `dotnet test` pass 10/10.
+  - Smoke test trên API thật: register 201 → login → `/users/me` 200 đủ trường. Gọi HTTP không bị redirect (trả 401). Route sai trả 404 dạng ProblemDetails.
+  - User dùng để test đã được xóa khỏi DB.
+
+**Quyết định**
+- **QĐ-10** — Giữ hành vi đăng nhập hiện có: sai mật khẩu, chưa xác thực email hay bị khóa đều trả 401. Hợp đồng sửa lại cho khớp code.
+  - Lý do: không tiết lộ tài khoản tồn tại hay không. Tránh đụng vào phần auth đã test kỹ.
+- **QĐ-11** — Thêm header `X-Perf-Mode: legacy`, chỉ có hiệu lực ở Development, để server có chế độ CŨ `LIKE '%q%'` cho N6.
+  - Lý do: CŨ/MỚI phải đo được trên cùng một build.
+
+## Phase 3 — Đợt agent 1 (bắt đầu 06/12 ~12:00)
+
+Run Orca `run_e876961f035f`. Spec lưu ở scratchpad của LEAD, nội dung tóm tắt dưới đây.
+
+| Agent | Model | Dispatch | Workspace | Phạm vi |
+|---|---|---|---|---|
+| W1 | Claude Opus 5.5 | ctx_0143c657a14e | worktree be `w1-backend-friends` | A1 kết bạn, search tiền tố, ETag/304, keyset, rate limit, seed 10k/100k, test, smoke |
+| W2 | Claude Opus 5.5 | ctx_0862d1f4502a | worktree app `w2-app-network` | OkHttp, Auth + Authenticator có Mutex, màn Bạn bè/Tìm bạn, Room migration, N3 (FULL/SWR/ETAG), N6, giả lập mạng chậm |
+| W3 | Gemini 4 Neon High | ctx_32ad5bc75c8b | worktree app `w3-app-ai` | N1 pipeline ảnh, N2 phía app (cache file, Quick Entry ưu tiên quy tắc, bộ 100 câu), parse `items` |
+| W4 | Gemini 4 Neon High | ctx_56075807e257 | repo ai, nhánh `feat/mo-rong` | D4 trả `discounts`/`surcharges`, N2 server (schema gọn, bỏ nén lại, cache, Server-Timing), D6 Replay, D1 eval |
+
+**Quyết định**
+- **QĐ-13** — Chia quyền sở hữu file để tránh xung đột:
+  - Chỉ W2 được sửa migration Room. W3 lưu cache bằng file.
+  - PerfFlags: mỗi agent thêm một khối riêng ở cuối file, LEAD gộp tay.
+- **QĐ-14** — Xen kẽ Claude và Antigravity (Neon) theo yêu cầu người dùng, mỗi bên 2 agent.
+- **QĐ-15** — Agent không được push/merge, không được ghi tên AI vào commit, không được bịa số đo. LEAD duyệt rồi mới gộp vào `feat/mo-rong`.
+
+**Treo**
+- Firebase: người dùng sẽ tạo sau.
+- Push (C1–C3, N5) và ShareBill nằm ở đợt agent 2.
+
+## Quyết định về thiết bị đo
+
+- **QĐ-12** — RMX3370 hỏng, người dùng không có máy Android khác:
+  1. Ưu tiên mượn máy Android của một thành viên để đo và demo. Ghi model và phiên bản Android trong báo cáo. Mỗi bài N chỉ so CŨ và MỚI trên cùng một máy, nên đổi máy so với V2 vẫn hợp lệ.
+  2. Nếu không mượn được thì đo trên emulator. N1, N2, N3, N6 vẫn so sánh tương đối được (bộ nhớ, số request, byte, thời gian). Với N5 chỉ báo số request, byte và số lần wakeup, **không báo mAh**, và ghi rõ hạn chế.
+  3. Mọi công cụ đo phải chạy được trên cả máy thật lẫn emulator.
+
+---
+<!-- Các phase tiếp theo ghi tiếp bên dưới -->
