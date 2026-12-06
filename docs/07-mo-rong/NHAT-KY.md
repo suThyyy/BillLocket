@@ -326,3 +326,30 @@ Các ca khó đều được chuyển cho server, không có ca nào trả số 
 - **QĐ-33** — Chưa tự cài emulator và system image tối nay.
   - Lý do: tải về khoảng 1,5–2 GB lên ổ C (đang đầy 93%), cần bật ảo hóa, và việc này người dùng làm trong Android Studio Device Manager nhanh hơn.
   - Đưa vào **việc đầu tiên sáng 07/12**: tạo AVD Google Play API 34 x86_64 để chạy thử end-to-end và chạy instrumented test (migration Room).
+
+## Phase 4.1 — W5 (Backend ShareBill + thông báo) hoàn thành, LEAD gộp (06/12)
+
+**Kết quả:** 8 commit `be@8164ce1..e263c6f`, LEAD fast-forward vào `be/feat/mo-rong`.
+- ShareBill chia đều và chia tùy chỉnh. Thuật toán Largest Remainder đặt ở Domain, test đọc `split-vectors.json`.
+- Migration `AddShareBills`: bảng cũ có 0 dòng, migration có chốt `THROW` để không chạy nhầm trên bảng có dữ liệu.
+- Idempotency: filter mở transaction và INSERT giữ chỗ trước khi chạy action. Bill, outbox và bản ghi idempotency commit cùng lúc. Chỉ lưu response 2xx.
+- Outbox ghi trong cùng `SaveChanges` cho 5 loại thông báo, bao gồm việc sửa các handler kết bạn của W1.
+- Dispatcher nền có backoff và đưa vào dead-letter sau 5 lần thất bại. `LoggingNotificationSender` dùng khi chưa có Firebase; `FcmNotificationSender` (FirebaseAdmin 3.7.1) tự bật khi có credential.
+- Có `DispatchMode` Inline/Outbox kèm `FakeSendDelayMs`, và header `Server-Timing` để đo.
+- DeviceTokens, `/notifications` (có ETag), đánh dấu đã đọc. Smoke script, seed, Postman, README.
+
+**Bằng chứng (LEAD chạy lại sau khi gộp)**
+- Build 0 cảnh báo, 0 lỗi.
+- Test: Domain 65/65, Application 68/68, Infrastructure 4/4.
+- Không có file credential Firebase nào bị commit.
+- Theo báo cáo W5, smoke trên API thật cho `fails=0` ở cả hai chế độ Outbox và Inline. Ca đáng chú ý: 3 request đồng thời cùng một key chỉ tạo 1 bill; chia đều 100.000 cho 3 người ra 33.334/33.333/33.333; custom lệch tổng bị chặn; ETag trả 304; luồng claim → confirm → settled chạy đúng.
+- DB được dọn về 4 user ban đầu, API đã tắt.
+
+**Quyết định**
+- **QĐ-34** — Chấp nhận 6 đề xuất của W5 và ghi thành mục 4.1 trong hợp đồng (app@2b4e61a), gửi cho W7 (msg_c89db60916d8). Các điểm chính: mã `BILL_NOT_OPEN`, claim/confirm idempotent trả 200 no-op, `NOT_FRIENDS.userIds`, header `Idempotent-Replayed`.
+- **QĐ-35** — Server sắp `/notifications` theo `updatedAt`, app tự hiển thị theo `createdAt`.
+  - Lý do: một khóa thứ tự chung giữ cho ETag/delta thống nhất trên mọi danh sách. Thứ tự hiển thị là việc của giao diện, xử lý ở cache Room.
+- **QĐ-36** — Giữ FCM registration token cho đợt này. Firebase Installation ID ghi vào việc sau khi nộp.
+  - Lý do: API vẫn chạy được. Chuyển sang FID đụng cả app lẫn server mà không tạo thêm bài tối ưu nào.
+
+**Trạng thái Backend sau đợt 2:** Phần Backend của Kịch bản 0 đã đủ: A0, A1, B1, B2 (equal + custom), B4, C1–C3. Còn lại phía Backend chỉ là chạy FCM thật khi có Firebase và đo Inline so với Outbox.
