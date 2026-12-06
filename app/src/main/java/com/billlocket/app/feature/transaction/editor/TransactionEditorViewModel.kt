@@ -656,8 +656,14 @@ class TransactionEditorViewModel @Inject constructor(
             if (primaryImageKey(_state.value.images) != imageKey || _state.value.type != TransactionType.EXPENSE) return@launch
             when (analysis) {
                 is ReceiptAnalysis.Success -> onReceiptReady(imageKey, analysis.suggestion)
-                is ReceiptAnalysis.Failed -> _state.update {
-                    it.copy(receiptState = ReceiptSuggestionState.Failed(imageKey, analysis.failure))
+                is ReceiptAnalysis.Failed -> {
+                    _state.update {
+                        it.copy(receiptState = ReceiptSuggestionState.Failed(imageKey, analysis.failure))
+                    }
+                    // N1: only fall back to on-device ML Kit when the AI server fails or times out.
+                    if (PerfFlags.aiImagePipelineOptimized) {
+                        checkAndTriggerAnalysis(_state.value.images, isReceiptFallback = true)
+                    }
                 }
             }
         }
@@ -915,7 +921,10 @@ class TransactionEditorViewModel @Inject constructor(
         return "${primary.id}:${primary.checksumSha256 ?: primary.mediaUri}"
     }
 
-    private fun checkAndTriggerAnalysis(images: List<DraftImage> = _state.value.images) {
+    private fun checkAndTriggerAnalysis(
+        images: List<DraftImage> = _state.value.images,
+        isReceiptFallback: Boolean = false,
+    ) {
         val currentType = _state.value.type
         if (currentType != TransactionType.EXPENSE) {
             analysisJob?.cancel()
@@ -951,6 +960,15 @@ class TransactionEditorViewModel @Inject constructor(
 
         analysisJob?.cancel()
         analysisJob = viewModelScope.launch {
+            if (!isReceiptFallback && PerfFlags.aiImagePipelineOptimized && _state.value.sourceTransactionId == null) {
+                val receiptFailedForPhoto = (_state.value.receiptState as? ReceiptSuggestionState.Failed)?.imageKey == imageKey
+                if (!receiptFailedForPhoto && receiptAssistant.isAvailable()) {
+                    if (_state.value.suggestionState !is CategorySuggestionState.NotRequested) {
+                        _state.update { it.copy(suggestionState = CategorySuggestionState.NotRequested) }
+                    }
+                    return@launch
+                }
+            }
             val draft = drafts.load(draftId)
             if (draft?.analyzedPrimaryImageKey == imageKey) {
                 cachedAnalyzedImageKey = imageKey

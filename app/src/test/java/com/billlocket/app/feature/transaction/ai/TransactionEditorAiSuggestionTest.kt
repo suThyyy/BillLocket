@@ -10,6 +10,7 @@ import com.billlocket.app.feature.transaction.MainDispatcherRule
 import com.billlocket.app.feature.transaction.draft.*
 import com.billlocket.app.feature.transaction.editor.*
 import com.billlocket.app.feature.transaction.quickentry.*
+import com.billlocket.app.perf.PerfFlags
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -776,6 +777,48 @@ class TransactionEditorAiSuggestionTest {
         advanceUntilIdle()
 
         assertTrue(vm.state.value.receiptState.replacesOnDeviceCategory)
+    }
+
+    @Test
+    fun `N1 optimized skips parallel ML Kit when AI server is available`() = runTest {
+        PerfFlags.overrideAiImagePipelineOptimized(true)
+        val engine = FakeSuggestionEngine(CategorySuggestion(SemanticCategoryKey.FOOD_DRINK, 0.85f, listOf("food")))
+        val assistant = FakeReceiptAssistant(available = true, result = receipt())
+        val (vm, _) = createViewModel(engine = engine, initialDraft = newExpenseDraft(), receiptAssistant = assistant)
+        advanceUntilIdle()
+
+        assertEquals(1, assistant.calls)
+        assertEquals(0, engine.suggestCalls)
+        assertTrue(vm.state.value.receiptState is ReceiptSuggestionState.Ready)
+    }
+
+    @Test
+    fun `N1 optimized falls back to ML Kit when AI server fails`() = runTest {
+        PerfFlags.overrideAiImagePipelineOptimized(true)
+        val engine = FakeSuggestionEngine(CategorySuggestion(SemanticCategoryKey.FOOD_DRINK, 0.85f, listOf("food")))
+        val assistant = FakeReceiptAssistant(available = true, result = ReceiptAnalysis.Failed(ReceiptFailure.NETWORK))
+        val (vm, _) = createViewModel(engine = engine, initialDraft = newExpenseDraft(), receiptAssistant = assistant)
+        advanceUntilIdle()
+
+        assertEquals(1, assistant.calls)
+        assertEquals(1, engine.suggestCalls)
+        assertTrue(vm.state.value.suggestionState is CategorySuggestionState.Suggested)
+    }
+
+    @Test
+    fun `N1 legacy keeps parallel ML Kit alongside AI server`() = runTest {
+        PerfFlags.overrideAiImagePipelineOptimized(false)
+        try {
+            val engine = FakeSuggestionEngine(CategorySuggestion(SemanticCategoryKey.FOOD_DRINK, 0.85f, listOf("food")))
+            val assistant = FakeReceiptAssistant(available = true, result = receipt())
+            val (_, _) = createViewModel(engine = engine, initialDraft = newExpenseDraft(), receiptAssistant = assistant)
+            advanceUntilIdle()
+
+            assertEquals(1, assistant.calls)
+            assertEquals(1, engine.suggestCalls)
+        } finally {
+            PerfFlags.overrideAiImagePipelineOptimized(true)
+        }
     }
 
     @Test
