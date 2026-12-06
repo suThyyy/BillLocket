@@ -211,7 +211,7 @@ Run Orca `run_e876961f035f`. Spec lưu ở scratchpad của LEAD, nội dung tó
 
 **Bằng chứng (báo cáo W3)**
 - Unit test: 51 suite, 383 test, 0 lỗi. `assembleDebug` và `assembleBenchmark` thành công.
-- APK benchmark 49.387.061 B, chỉ +33.052 B so với V2.
+- APK benchmark 49.387.061 B, chỉ +34.052 B so với V2 (sửa 06/12: trước đó ghi nhầm +33.052, W8 phát hiện).
 - Chưa có số đo trên thiết bị: lúc chạy không có emulator hay máy thật nào kết nối.
 
 **Phát hiện của LEAD: lỗi phương pháp**
@@ -426,3 +426,26 @@ Phần **viết code** của Kịch bản 0 đã xong, sớm khoảng 3 ngày so
   - Lý do: phần lý thuyết và cơ chế không phụ thuộc số đo. Viết sớm thì thứ 5–6 chỉ còn việc điền số và luyện vấn đáp.
 - **QĐ-42** — Giao W8 cho Neon (Antigravity) thay vì Claude.
   - Lý do: hạn mức Claude dùng chung với LEAD và các worker khác (bài học QĐ-37). Việc viết dài, độc lập, ít rủi ro xung đột file nên hợp với Neon.
+
+## Phase 6.1 — W8 nháp báo cáo V3 hoàn thành, LEAD gộp (06/12)
+
+**Kết quả:** `docs/07-mo-rong/BAO-CAO-V3-PHAN-MO-RONG.md` (579 dòng, khoảng 18–20 trang in), commit `app@b1e878f`, gộp vào `feat/mo-rong`.
+- Phần 1–5: Ch.1 (1.x, H15–H20), Ch.2 (2.9–2.11), Ch.3 (3.6 N1–N6), Ch.4 (4.8–4.11), Kết luận, Phụ lục.
+- Phần 6: ngân hàng 18 câu vấn đáp, chia theo Thy / Lã Quân / TV3 / TV4.
+- Không sửa `BAO-CAO-V2.md` hay mã nguồn.
+
+**LEAD kiểm tra:** rà các con số có đơn vị không nằm trong ô `[CHỜ ĐO]`. Tất cả đều có nguồn:
+- số trong nhật ký;
+- số tính từ cấu trúc code (3→1 lần mở file, bộ nhớ lý thuyết W×H×4);
+- chỉ tiêu cần đạt.
+
+Nhận định "tail 5–12 s" trích từ tài liệu được đánh dấu thêm `[CẦN KIỂM TRA NGUỒN]`. Tổng số kiểm thử tự động 688 = app 428 + backend 138 + AI 122, khớp với nhật ký.
+
+**Còn mở trong nháp**
+- 34 ô `[CHỜ ĐO]`: thiết bị Giai đoạn 2; N1 thời gian, heap, dung lượng, upload 3G; N2 các chặng, token, độ chính xác OCR, cache đĩa; độ trễ Quick Entry cục bộ so với 4B; N3 TTFD, byte, tỷ lệ 304; N6 app; Inline so với Outbox; N5 30 phút; Kết luận.
+- 4 chỗ `[CẦN KIỂM TRA NGUỒN]`: [41] OkHttp Calls, [47] PagedAttention SOSP'23, [48] Microsoft Learn Filtered Index, và con số tail 5–12 s.
+
+**Sửa sai:** nhật ký Phase 3.3 ghi APK sau W3 tăng +33.052 B. Đúng là **+34.052 B** (49.387.061 − 49.353.009). W8 phát hiện, LEAD đã sửa.
+
+**Quyết định**
+- **QĐ-43** — Chưa gộp nháp vào `BAO-CAO-V2.md`/V3 chính thức. Chỉ gộp sau khi đã điền đủ `[CHỜ ĐO]` từ số đo thật (dự kiến 10/12). Trước khi xuất docx/pdf phải kiểm tra lại cả 4 nguồn `[CẦN KIỂM TRA NGUỒN]`.
