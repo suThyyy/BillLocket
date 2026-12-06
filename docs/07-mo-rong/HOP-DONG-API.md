@@ -22,7 +22,7 @@
 | Method | Path | Body → Response |
 |---|---|---|
 | POST | `/auth/register` | `{email, password, displayName, userName}` → 201. `userName`: 3–20 ký tự `[a-z0-9_]`. Mật khẩu ≥8 ký tự, có hoa, thường, số và ký tự đặc biệt |
-| POST | `/auth/login` | `{email, password}` → 200 `{accessToken, tokenType:"Bearer", expiresAt, refreshToken}`. 401 nếu sai. 403 `EMAIL_NOT_CONFIRMED`. 423/429 nếu tài khoản bị khóa (giữ nguyên hành vi hiện có) |
+| POST | `/auth/login` | `{email, password}` → 200 `{accessToken, tokenType:"Bearer", expiresAt, refreshToken}`. Sai mật khẩu, email chưa xác thực hoặc tài khoản bị khóa đều trả **401** (hành vi hiện có, cố ý không tiết lộ lý do) |
 | POST | `/auth/refresh` | `{refreshToken}` → 200 cùng dạng với login. **Dùng lại refresh token cũ sẽ bị thu hồi cả family**, nên app bắt buộc dùng Authenticator có Mutex |
 | POST | `/auth/logout` | `{refreshToken}` → 204 |
 | GET | `/auth/confirm-email`, POST `/auth/resend-verification` | Giữ nguyên |
@@ -33,7 +33,7 @@
 
 ## 2. Người dùng
 
-### GET `/users/me` (MỚI)
+### GET `/users/me` (ĐÃ LÀM — commit 974f703)
 ```json
 {"userId":"…","email":"a@x.com","userName":"thy_01","displayName":"Thy","usernameChangedAt":null,"usernameChangeAvailableAt":null}
 ```
