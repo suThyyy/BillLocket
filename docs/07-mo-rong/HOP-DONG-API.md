@@ -47,6 +47,7 @@
 - `friendship.status` ∈ `friends | pending_outgoing | pending_incoming`. Trạng thái rejected không trả về (coi như `null`).
 - `complete=true` nghĩa là số kết quả < limit, tức đã trả hết các user khớp tiền tố. **App dựa vào cờ này để lọc trên RAM** khi người dùng gõ thêm ký tự.
 - Rate limit 30 request/phút/user → 429.
+- **Chế độ CŨ cho N6** (chỉ ở Development): app gửi header `X-Perf-Mode: legacy` thì server tìm bằng `LIKE '%q%'` (contains, không dùng được index). Mặc định là tiền tố. Ở Production, server bỏ qua header này.
 
 ### PATCH `/users/me/username` — ĐÃ CÓ.
 
