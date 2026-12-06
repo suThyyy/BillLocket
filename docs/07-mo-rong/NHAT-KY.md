@@ -114,3 +114,30 @@ Run Orca `run_e876961f035f`. Spec lưu ở scratchpad của LEAD, nội dung tó
 
 ---
 <!-- Các phase tiếp theo ghi tiếp bên dưới -->
+
+## Phase 3.1 — W4 (AI service) hoàn thành, LEAD duyệt (06/12)
+
+**Kết quả:** 7 commit `ai@324413c..fedc3ad` trên `feat/mo-rong`, tác giả đúng git user, không có trailer AI.
+- D4: response trả `discounts` và `surcharges` đã chuẩn hóa.
+- N2 server:
+  - `AI_RECEIPT_COMPACT_SCHEMA`: prompt `receipt_v4.txt` dùng khóa ngắn, code map ngược về khóa cũ.
+  - `AI_SKIP_REENCODE`: chỉ cho đi thẳng file JPEG RGB ≤ max_edge, không EXIF, không COM, không APP1–APP15, sau khi đã duyệt từng marker. Ngoài ra sửa thêm lỗi Pillow giữ lại comment khi nén lại ảnh.
+  - Cache SHA-256 có TTL, trả header `X-Cache`.
+  - `Server-Timing` theo từng chặng, trả thêm `usage` token, log JSON theo chặng (không chứa dữ liệu người dùng).
+- D6: Replay/Record theo SHA-256 của ảnh gốc, trả header `X-Replay`.
+- D1: `eval_receipts.py` thêm `item_count_accuracy`, `items_sum_match`, `silent_wrong`, p50/p95, completion_tokens, CSV từng ảnh, tham số cấu hình CŨ/MỚI.
+
+**Bằng chứng:** LEAD tự chạy lại `pytest` được `122 passed`. LEAD đọc lại diff `imaging.py` (đường đi thẳng không làm lọt metadata) và đường đi replay/cache trong `main.py`.
+
+**Sự cố / môi trường**
+- `.venv` cũ trỏ tới Python 3.12 của máy khác nên agent tạo lại bằng Python 3.14. `.venv` nằm trong gitignore, không ảnh hưởng repo.
+- vm-01 (`10.0.1.216:8000`) **timeout từ máy này**, và chưa có thư mục `eval-data/`. Vì vậy chưa đo được độ chính xác thật của `receipt_v4` so với `receipt_v3`.
+
+**Quyết định**
+- **QĐ-16** — Giữ mặc định các cờ N2 ở hành vi CŨ cho tới khi có eval thật trên vm-01. Chỉ bật `COMPACT_SCHEMA` làm mặc định nếu eval ≥30 ảnh cho thấy không giảm `exact_amount` và `silent_wrong = 0`.
+  - Lý do: rút gọn schema có thể làm model trả lời kém hơn. Không được đánh đổi độ chính xác để lấy độ trễ khi chưa có số liệu.
+- **QĐ-17** — Bổ sung mục 9 "AI service" vào `HOP-DONG-API.md` theo đề xuất của W4.
+
+**Treo (giao người)**
+- Lã Quân: vào mạng nội bộ tới vm-01, gom ≥30 ảnh vào `eval-data/` (che thông tin cá nhân), chạy eval CŨ/MỚI.
+- Nếu tới 10/12 vẫn không vào được vm-01: báo cáo N2 chỉ gồm phần đo được ở client và server (cache, bỏ nén lại, số byte, quy tắc trước model). Phần token/độ chính xác ghi là hạn chế.

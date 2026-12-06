@@ -181,3 +181,23 @@ Mỗi flag có nhãn CŨ/MỚI, được ghi qua `PerfStats.record`, có nút g�
 - Parse JSON bằng `org.json` như code hiện có.
 
 **Tách tài khoản:** khi đăng xuất hoặc đăng nhập user khác thì xóa toàn bộ các bảng `remote_*` và `sync_state` trong một transaction, hủy WorkManager có tag `sync`. Sổ chi tiêu cá nhân giữ nguyên.
+
+## 9. AI service (`billlocket-ai-service`, nhánh feat/mo-rong) — bổ sung 06/12
+
+`POST /v1/receipts/extract`: response giữ nguyên các trường cũ (tương thích ngược), thêm các trường sau:
+- `discounts: [{label, amount}]`, `surcharges: [{label, amount}]` (đã chuẩn hóa, VND nguyên, không có thì `[]`)
+- `usage: {prompt_tokens, completion_tokens}` (tùy chọn, có khi upstream trả về)
+- Header: `Server-Timing` (read, preprocess, queue, upstream, parse), `X-Cache: HIT|MISS` (khi bật cache), `X-Replay: 1` (khi trả từ thư mục replay)
+
+Cờ env, mặc định đều là hành vi CŨ:
+
+| Biến | Mặc định | Bài |
+|---|---|---|
+| `AI_RECEIPT_COMPACT_SCHEMA` | `false` | N2 |
+| `AI_SKIP_REENCODE` | `false` | N2 |
+| `AI_RESULT_CACHE_TTL_S` | `0` (tắt) | N2 |
+| `AI_RESULT_CACHE_MAX_ITEMS` | `256` | N2 |
+| `AI_REPLAY_DIR` | rỗng (tắt) | D6, chỉ dùng khi demo, **không dùng khi đo** |
+| `AI_REPLAY_RECORD` | `false` | D6 |
+
+App không cần đổi gì để tương thích. Parser phía app (W3) đọc `items`, `discounts`, `surcharges` nếu có.
