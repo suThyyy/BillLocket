@@ -386,3 +386,29 @@ Các ca khó đều được chuyển cho server, không có ca nào trả số 
 - WorkManager polling bị Doze giãn chu kỳ khi máy nằm yên. Đây là đặc tính thật của cách làm CŨ và nên đưa vào phần phân tích N5.
 - `onMessageReceived` dùng `runBlocking` để làm mới danh sách. Mạng rất chậm có thể chạm giới hạn khoảng 20 s của FCM. Chấp nhận trong đồ án; sau khi nộp sẽ chuyển sang enqueue WorkManager expedited.
 - Push nhận được khi flag CŨ đang bật thì bị bỏ qua, để không hiện thông báo đôi.
+
+**Kiểm chứng của LEAD trên cây đã gộp W7 (app@a2ec8b6 + sửa comment):**
+- Lần build đầu lỗi `collectBenchmarkDependencies: Java heap space`. Nguyên nhân: Gradle daemon (`-Xmx2048m`) đã chạy nhiều lượt liên tiếp, lúc đó RAM trống chỉ còn 1,1/15,7 GB. Không phải lỗi code.
+- Sau `gradlew --stop` và build lại: `testDebugUnitTest` cho **428 tests, 0 failures**. `assembleDebug`, `compileDebugAndroidTestKotlin`, `assembleBenchmark` đều xanh. APK benchmark **49.808.950 B**.
+- **QĐ-40** — Chưa tăng `org.gradle.jvmargs`. Khi build bản đo, dừng daemon trước (`gradlew --stop`) và đóng bớt ứng dụng nặng.
+  - Lý do: tăng heap trên máy 16 GB đang chạy nhiều agent chỉ dời lỗi sang chỗ khác. Ghi vào hướng dẫn đo.
+
+## Mốc M1+M2 (kế hoạch 11.6) — trạng thái cuối 06/12
+
+Phần **viết code** của Kịch bản 0 đã xong, sớm khoảng 3 ngày so với kế hoạch (mốc chốt code là 09/12 22:00):
+
+| Hạng mục | Trạng thái | Commit |
+|---|---|---|
+| A0, A1 (Backend xác thực nền, kết bạn, tìm user) | ✅ | be@974f703, be@7e075f1 |
+| B1, B2 (equal + custom), B4 (Backend) | ✅ | be@e263c6f |
+| C1–C3 Backend (outbox, device token, inbox, FCM cắm sau) | ✅ | be@e263c6f, be@f40b7e3 |
+| A2 App (đăng nhập, Bạn bè, Tìm bạn) + N3 + N6 | ✅ | app@2234dc1 |
+| N1, N2 app | ✅ | app@3807fe3, app@718971f |
+| Bộ thử độc lập Quick Entry | ✅ | app@baa73f6 |
+| App ShareBill, Inbox, N5 | ✅ | app@a2ec8b6 |
+| AI service D4, N2 server, D6, D1 | ✅ | ai@fedc3ad |
+| Chạy thử end-to-end trên emulator/máy thật | ⏳ cần AVD hoặc máy | — |
+| FCM thật | ⏳ cần Firebase | — |
+| Eval OCR trên vm-01 | ⏳ cần mạng nội bộ và ảnh | — |
+| Số đo trên thiết bị (N1, N2, N3, N5, N6) | ⏳ | — |
+| Báo cáo V3 | ⏳ | — |
