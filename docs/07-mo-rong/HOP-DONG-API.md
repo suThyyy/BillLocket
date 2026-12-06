@@ -68,6 +68,22 @@
 | DELETE | `/friendships/{id}` | Người gửi hủy lời mời đang pending, hoặc một trong hai bên xóa bạn → 204. Server đặt `DeletedAt` (tombstone) |
 | GET | `/friendships?view=friends\|incoming\|outgoing&cursor=&limit=` **[ETag]** | Sắp xếp `updatedAt DESC, id DESC`. Item đã xóa trả `deleted:true` trong 30 ngày, để app biết mà xóa khỏi cache |
 
+### 3.1 Quy ước đã chốt sau khi hiện thực (W1, 06/12) — app PHẢI theo
+
+1. accept/reject: không thuộc cặp → 404 `NOT_FOUND`. Người gửi tự accept/reject → 403 `FORBIDDEN`. Không còn pending → 409 `REQUEST_NOT_PENDING`. Người nhận gọi DELETE trên lời mời pending → 403 (phải dùng `/reject`). DELETE trên bản ghi đã xóa/đã từ chối → 204 (idempotent).
+2. Item `deleted:true` có thể mang `status` cuối (`accepted|pending|rejected`). App chỉ cần **xóa khỏi cache theo `id`**.
+   - View `friends` = accepted, cộng bạn đã xóa trong ≤30 ngày.
+   - View `incoming`/`outgoing` = pending, cộng lời mời đã hủy/bị từ chối trong ≤30 ngày.
+   - Lời mời được chấp nhận rời khỏi incoming/outgoing **không** để lại tombstone, cùng `id` sẽ xuất hiện ở `friends`. Vì vậy khi nhận sự kiện accepted, app nên làm mới cả hai view.
+3. 409 `REQUEST_ALREADY_PENDING` có thêm `direction: outgoing|incoming`. Nếu `incoming` (phía kia đã mời mình) thì hiện nút Chấp nhận với `friendshipId`.
+4. `complete` = server đã trả **hết** kết quả khớp (server lấy limit+1 dòng để biết).
+5. `limit` ngoài 1..50 bị kẹp về khoảng này, không trả 400.
+6. ETag phụ thuộc `view`, **không phụ thuộc `limit`**, nên app phải giữ `limit` cố định cho trang đầu của mỗi view.
+7. Rate limit search cấu hình được qua `RateLimiting:UserSearchPerMinute` (mặc định 30). **Khi đo N6 chế độ CŨ** (mỗi ký tự một request) đặt 1000 trong `appsettings.Local.json`, để kết quả đo không bị 429 làm nhiễu.
+8. Mọi thời gian JSON của toàn API là UTC có hậu tố `Z`, kể cả `/auth/*` và `/users/me`.
+9. Cooldown 7 ngày sau khi bị từ chối chỉ áp cho **người đã gửi**. Người đã từ chối có thể chủ động mời lại ngay.
+10. Gửi lại lời mời sau khi đã hủy/xóa bạn/bị từ chối sẽ **tái sử dụng cùng `id`**.
+
 ## 4. ShareBill (Kịch bản 0: chia đều + chia tùy chỉnh số tiền từng người)
 
 `ShareBillDto`:
@@ -129,7 +145,7 @@ share_i = base + (i < R ? 1 : 0)   với i là chỉ số sau khi sắp xếp
 ```
 Bảo đảm Σ phần = T và hai người bất kỳ lệch nhau tối đa 1 ₫. Bản tổng quát có trọng số và chia theo món nằm ở mục 5 của kế hoạch tổng, dời sang sau khi nộp.
 
-**Bộ vector test chung** (lưu ở `docs/07-mo-rong/split-vectors.json`, xUnit và JUnit cùng đọc):
+**Bộ vector test chung** (ĐÃ TẠO: `docs/07-mo-rong/split-vectors.json`, gồm equal, custom và customRebalance cho UI; xUnit và JUnit cùng đọc):
 `[{T:600000,n:3,→[200000,200000,200000]}, {T:100000,n:3,→[33334,33333,33333]}, {T:1,n:2,→[1,0]}, {T:1000000000,n:7,→[142857143,142857143,142857143,142857143,142857143,142857143,142857142]}]`
 
 ## 7. Schema (EF Core, SQL Server)
