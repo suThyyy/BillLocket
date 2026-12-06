@@ -47,6 +47,16 @@ sealed interface AppDestination {
     data object Auth : AppDestination { override val route = RoutePattern.AUTH }
     data object Friends : AppDestination { override val route = RoutePattern.FRIENDS }
     data object FindFriends : AppDestination { override val route = RoutePattern.FRIENDS_FIND }
+    data object ShareBills : AppDestination { override val route = RoutePattern.SHARE_BILLS }
+    data object Inbox : AppDestination { override val route = RoutePattern.INBOX }
+
+    data class ShareBillDetail(val shareBillId: String) : AppDestination {
+        override val route = "share-bills/${shareBillId.requireRouteId()}"
+    }
+
+    data class NewShareBill(val transactionId: TransactionId) : AppDestination {
+        override val route = "share-bills/new/${transactionId.value.requireRouteId()}"
+    }
 
     data class Day(val epochDay: Long) : AppDestination {
         override val route = "day/$epochDay"
@@ -156,6 +166,11 @@ object RoutePattern {
     const val AUTH = "auth"
     const val FRIENDS = "friends"
     const val FRIENDS_FIND = "friends/find"
+    const val ARG_SHARE_BILL_ID = "shareBillId"
+    const val SHARE_BILLS = "share-bills"
+    const val SHARE_BILL_DETAIL = "share-bills/{$ARG_SHARE_BILL_ID}"
+    const val SHARE_BILL_NEW = "share-bills/new/{$ARG_TRANSACTION_ID}"
+    const val INBOX = "notifications"
     const val MONTHLY_RECAP = "monthly-recap"
     const val MONTHLY_RECAP_ROUTE = "monthly-recap?$ARG_MONTH_EPOCH_DAY={$ARG_MONTH_EPOCH_DAY}"
 }

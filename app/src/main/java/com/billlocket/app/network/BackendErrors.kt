@@ -13,6 +13,11 @@ fun Throwable.userMessageRes(): Int = when (this) {
         code == "REQUEST_NOT_ALLOWED" -> R.string.net_error_request_not_allowed
         code == "CONCURRENCY_CONFLICT" -> R.string.net_error_conflict
         code == "REQUEST_NOT_PENDING" -> R.string.net_error_request_not_pending
+        code == "BILL_NOT_OPEN" -> R.string.net_error_bill_not_open
+        code == "NOT_FRIENDS" -> R.string.net_error_not_friends
+        code == "SPLIT_SUM_MISMATCH" -> R.string.net_error_split_mismatch
+        code == "DUPLICATE_PARTICIPANT" -> R.string.net_error_duplicate_participant
+        code == "VALIDATION_FAILED" -> R.string.net_error_validation
         code == "USER_NOT_FOUND" || status == 404 -> R.string.net_error_not_found
         status == 401 -> R.string.net_error_session
         status == 403 -> R.string.net_error_forbidden

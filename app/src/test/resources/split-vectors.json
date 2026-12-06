@@ -1,0 +1,189 @@
+{
+  "description": "Vector test dung chung Backend (xUnit) va App (JUnit). equal: participants sap theo userId tang dan (ordinal); phan thu i = base + (i<R?1:0). custom: kiem tra hop le.",
+  "equal": [
+    {
+      "total": 600000,
+      "n": 3,
+      "expected": [
+        200000,
+        200000,
+        200000
+      ]
+    },
+    {
+      "total": 100000,
+      "n": 3,
+      "expected": [
+        33334,
+        33333,
+        33333
+      ]
+    },
+    {
+      "total": 1,
+      "n": 2,
+      "expected": [
+        1,
+        0
+      ]
+    },
+    {
+      "total": 1000000000,
+      "n": 7,
+      "expected": [
+        142857143,
+        142857143,
+        142857143,
+        142857143,
+        142857143,
+        142857143,
+        142857142
+      ]
+    },
+    {
+      "total": 5,
+      "n": 5,
+      "expected": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "total": 7,
+      "n": 20,
+      "expected": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "total": 999999,
+      "n": 2,
+      "expected": [
+        500000,
+        499999
+      ]
+    },
+    {
+      "total": 250000,
+      "n": 4,
+      "expected": [
+        62500,
+        62500,
+        62500,
+        62500
+      ]
+    }
+  ],
+  "custom": [
+    {
+      "total": 600000,
+      "shares": [
+        300000,
+        200000,
+        100000
+      ],
+      "valid": true
+    },
+    {
+      "total": 600000,
+      "shares": [
+        300000,
+        200000,
+        99999
+      ],
+      "valid": false,
+      "error": "SPLIT_SUM_MISMATCH"
+    },
+    {
+      "total": 600000,
+      "shares": [
+        600000,
+        0
+      ],
+      "valid": true
+    },
+    {
+      "total": 600000,
+      "shares": [
+        700000,
+        -100000
+      ],
+      "valid": false,
+      "error": "VALIDATION_FAILED"
+    },
+    {
+      "total": 100,
+      "shares": [
+        50,
+        50
+      ],
+      "duplicateUser": true,
+      "valid": false,
+      "error": "DUPLICATE_PARTICIPANT"
+    }
+  ],
+  "customRebalance": {
+    "description": "UI app: khoa cac o da sua, phan con lai chia deu Largest Remainder cho o chua khoa (theo thu tu userId)",
+    "cases": [
+      {
+        "total": 600000,
+        "n": 3,
+        "locked": {
+          "0": 300000
+        },
+        "expected": [
+          300000,
+          150000,
+          150000
+        ]
+      },
+      {
+        "total": 100000,
+        "n": 4,
+        "locked": {
+          "1": 10000
+        },
+        "expected": [
+          30000,
+          10000,
+          30000,
+          30000
+        ]
+      },
+      {
+        "total": 100001,
+        "n": 3,
+        "locked": {
+          "2": 1
+        },
+        "expected": [
+          50000,
+          50000,
+          1
+        ]
+      }
+    ]
+  }
+}

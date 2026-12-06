@@ -5,6 +5,7 @@ plugins {
   alias(libs.plugins.androidx.baselineprofile) apply false
   alias(libs.plugins.jetbrains.kotlin.android) apply false
   alias(libs.plugins.secrets.gradle.plugin) apply false
+  alias(libs.plugins.google.services) apply false
   id("com.google.dagger.hilt.android") version "2.51.1" apply false
   id("com.google.devtools.ksp") version "2.0.21-1.0.27" apply false
   id("androidx.room") version "2.7.1" apply false
