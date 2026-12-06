@@ -55,7 +55,7 @@ import com.billlocket.app.ui.theme.AppTheme
 class PerfControlActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS) || intent.hasExtra(EXTRA_AGGREGATION) || intent.hasExtra(EXTRA_PAGING) || intent.hasExtra(EXTRA_DEFERRED_STARTUP) || intent.hasExtra(EXTRA_CAPTURE) || intent.hasExtra(EXTRA_LOCATION) || intent.hasExtra(EXTRA_SAVE) || intent.hasExtra(EXTRA_ALL)) {
+        if (intent.hasExtra(EXTRA_OPTIMIZED) || intent.hasExtra(EXTRA_FTS) || intent.hasExtra(EXTRA_AGGREGATION) || intent.hasExtra(EXTRA_PAGING) || intent.hasExtra(EXTRA_DEFERRED_STARTUP) || intent.hasExtra(EXTRA_CAPTURE) || intent.hasExtra(EXTRA_LOCATION) || intent.hasExtra(EXTRA_SAVE) || intent.hasExtra(EXTRA_ALL) || NetworkPerfIntents.has(intent)) {
             if (intent.hasExtra(EXTRA_ALL)) PerfFlags.setAll(this, intent.getBooleanExtra(EXTRA_ALL, true))
             if (intent.hasExtra(EXTRA_OPTIMIZED)) PerfFlags.setOptimizedQueries(this, intent.getBooleanExtra(EXTRA_OPTIMIZED, true))
             if (intent.hasExtra(EXTRA_FTS)) PerfFlags.setFtsSearch(this, intent.getBooleanExtra(EXTRA_FTS, true))
@@ -65,7 +65,8 @@ class PerfControlActivity : ComponentActivity() {
             if (intent.hasExtra(EXTRA_CAPTURE)) PerfFlags.setCaptureOptimized(this, intent.getBooleanExtra(EXTRA_CAPTURE, true))
             if (intent.hasExtra(EXTRA_LOCATION)) PerfFlags.setLocationOptimized(this, intent.getBooleanExtra(EXTRA_LOCATION, true))
             if (intent.hasExtra(EXTRA_SAVE)) PerfFlags.setSaveOptimized(this, intent.getBooleanExtra(EXTRA_SAVE, true))
-            setContentView(TextView(this).apply { text = "PERF_FLAGS mode=${PerfFlags.modeLabel} paging=${PerfFlags.pagingSearch} deferredStartup=${PerfFlags.deferredStartup} capture=${PerfFlags.captureLabel} location=${PerfFlags.locationLabel} save=${PerfFlags.saveLabel}" })
+            NetworkPerfIntents.apply(this, intent)
+            setContentView(TextView(this).apply { text = "PERF_FLAGS mode=${PerfFlags.modeLabel} paging=${PerfFlags.pagingSearch} deferredStartup=${PerfFlags.deferredStartup} capture=${PerfFlags.captureLabel} location=${PerfFlags.locationLabel} save=${PerfFlags.saveLabel} ${NetworkPerfIntents.summary(this@PerfControlActivity)}" })
             finish()
             return
         }
@@ -83,6 +84,7 @@ class PerfControlActivity : ComponentActivity() {
         var location by remember { mutableStateOf(PerfFlags.locationOptimized) }
         var save by remember { mutableStateOf(PerfFlags.saveOptimized) }
         var toasts by remember { mutableStateOf(PerfToasts.enabled(this)) }
+        var networkKey by remember { mutableStateOf(0) }
         val samples by PerfStats.recent.collectAsState()
 
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -94,6 +96,7 @@ class PerfControlActivity : ComponentActivity() {
                             PerfFlags.setAll(this@PerfControlActivity, on)
                             optimized = on; fts = on; aggregation = on; paging = on
                             deferredStartup = on; capture = on; location = on; save = on
+                            networkKey++
                         }) { Text(label) }
                     }
                 }
@@ -164,6 +167,7 @@ class PerfControlActivity : ComponentActivity() {
                     save = it
                     PerfFlags.setSaveOptimized(this@PerfControlActivity, it)
                 }
+                NetworkPerfSection(networkKey)
                 SwitchRow("Hiện thời gian bằng toast", "Mỗi lần tải danh sách hiện \"page(): … ms\"", toasts) {
                     toasts = it
                     PerfToasts.setEnabled(this@PerfControlActivity, it)
