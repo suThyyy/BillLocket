@@ -1,13 +1,10 @@
 package com.billlocket.app.feature.friends
 
-import com.billlocket.app.data.local.dao.RemoteDao
+import com.billlocket.app.data.local.FakeRemoteDao
 import com.billlocket.app.data.local.entity.RemoteFriendshipEntity
 import com.billlocket.app.data.local.entity.SyncStateEntity
 import com.billlocket.app.network.BackendHttp
 import com.billlocket.app.perf.PerfFlags.SyncMode
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -106,55 +103,4 @@ class FriendsRepositorySyncTest {
     }
 
     private fun entity(id: String, user: String) = RemoteFriendshipEntity(id, "accepted", null, "u-$user", user, user, 0, null, 0)
-
-    private class FakeRemoteDao : RemoteDao {
-        val rows = MutableStateFlow<List<RemoteFriendshipEntity>>(emptyList())
-        val states = mutableMapOf<String, SyncStateEntity>()
-        var writes = 0
-
-        private fun matches(e: RemoteFriendshipEntity, status: String, direction: String?) =
-            e.status == status && (direction == null || e.direction == direction)
-
-        override fun observeFriendships(status: String, direction: String?): Flow<List<RemoteFriendshipEntity>> =
-            rows.map { list -> list.filter { matches(it, status, direction) } }
-
-        override suspend fun friendshipIds(status: String, direction: String?) = rows.value.filter { matches(it, status, direction) }.map { it.id }
-
-        override suspend fun deleteFriendships(status: String, direction: String?) {
-            writes++
-            rows.value = rows.value.filterNot { matches(it, status, direction) }
-        }
-
-        override suspend fun deleteFriendshipsById(ids: List<String>) {
-            writes++
-            rows.value = rows.value.filterNot { it.id in ids }
-        }
-
-        override suspend fun deleteFriendship(id: String) = deleteFriendshipsById(listOf(id))
-
-        override suspend fun insertFriendships(items: List<RemoteFriendshipEntity>) = upsertFriendships(items)
-
-        override suspend fun upsertFriendships(items: List<RemoteFriendshipEntity>) {
-            writes++
-            val ids = items.map { it.id }.toSet()
-            rows.value = rows.value.filterNot { it.id in ids } + items
-        }
-
-        override suspend fun syncState(key: String) = states[key]
-
-        override suspend fun upsertSyncState(state: SyncStateEntity) {
-            writes++
-            states[state.endpointKey] = state
-        }
-
-        override suspend fun deleteSyncState(key: String) {
-            states.remove(key)
-        }
-
-        override suspend fun clearFriendships() {
-            rows.value = emptyList()
-        }
-
-        override suspend fun clearSyncState() = states.clear()
-    }
 }

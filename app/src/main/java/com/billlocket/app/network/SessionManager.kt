@@ -32,6 +32,9 @@ class SessionManager @Inject constructor(
     private val _signedIn = MutableStateFlow(tokens.accessToken() != null)
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
 
+    /** `sub` of the signed-in user (GUID, lower case), used to tell "me" apart in share bills. */
+    fun currentUserId(): String? = preferences.getString(KEY_LAST_USER_ID, null) ?: tokens.accessToken()?.let(::jwtSubject)
+
     suspend fun onSignedIn(newTokens: AuthTokens) = withContext(Dispatchers.IO) {
         val userId = jwtSubject(newTokens.accessToken)
         val previous = preferences.getString(KEY_LAST_USER_ID, null)
