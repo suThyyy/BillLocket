@@ -257,3 +257,72 @@ Các ca khó đều được chuyển cho server, không có ca nào trả số 
   - **Không** sửa danh mục, **không** thêm viết tắt "hqua". Làm vậy là tinh chỉnh theo bộ thử và sẽ làm mất tính độc lập.
   - Số sau khi sửa (v2) ghi là "đã nhìn thấy bộ thử". Muốn đánh giá v2 sạch thì cần bộ thứ ba do thành viên tự gõ.
   - Giao lại cho W3 (msg gửi tới ctx_32ad5bc75c8b).
+
+## Phase 3.5 — W2 (App mạng, đăng nhập, bạn bè, N3, N6) hoàn thành, LEAD gộp (06/12)
+
+**Kết quả:** 7 commit cộng 1 merge, gộp vào `feat/mo-rong` bằng `app@2234dc1`. W2 đã tự merge W3 và tự giải xung đột `PerfFlags`/`PerfControlActivity` theo QĐ-26.
+- Thêm OkHttp với một client dùng chung; client gọi `/auth/refresh` tách riêng, không gắn auth.
+- `AuthInterceptor` gắn token; `TokenAuthenticator` có Mutex để chỉ một request đi refresh.
+- Token mã hóa bằng Keystore (tách `KeystoreSecretCipher` dùng chung).
+- `BackendSettingsStore`: base URL mặc định là `10.0.2.2` trên emulator, `127.0.0.1` trên máy thật.
+- Room v3 (`MIGRATION_2_3`): bảng `remote_friendships` và `sync_state`. `clearAllRemote()` xóa trong một transaction khi đăng xuất.
+- Màn hình: Đăng nhập/Đăng ký, Tài khoản & máy chủ, Bạn bè 3 tab, Tìm bạn.
+- **N3** — flag `syncMode` có 3 chế độ: FULL (đi hết các trang rồi thay toàn bộ), SWR (đọc cache trước, làm mới sau), ETAG (304 thì không ghi DB). Ghi PerfStats thời gian tới khi hiện danh sách và số byte tải về.
+- **N6** — flag `searchCancelCache`: debounce, hủy `Call` thật, cache tiền tố. Ghi PerfStats số request gửi, số request bị hủy, số lần kết quả về lệch thứ tự.
+- `NetworkThrottleInterceptor` (preset 3G) chỉ có ở debug/benchmark/before.
+
+**Bằng chứng (LEAD chạy lại trên cây đã gộp W2 + W3 + W6)**
+- `testDebugUnitTest`: **410 tests, 0 failures, 0 errors**.
+- `assembleDebug` và `assembleBenchmark` build thành công.
+- APK benchmark 49.641.912 B, tăng +288.903 B (+0,59%) so với V2. Phần tăng chủ yếu do OkHttp/Okio.
+- Test quan trọng:
+  - 20 request song song cùng gặp 401 → chỉ đúng 1 lần gọi `/auth/refresh`.
+  - Hủy coroutine → `Call.isCanceled()`.
+  - Nhận 304 → không ghi DB.
+  - Chế độ CŨ của N6 tạo ra lệch thứ tự (`outOfOrder = 1`), đúng như thiết kế.
+
+**Chưa làm:** chưa chạy instrumented test (chưa có thiết bị), chưa thử tay với backend thật, chưa có số đo trên thiết bị.
+
+**Quyết định**
+- **QĐ-29** — Cập nhật hợp đồng theo W2 (app@a6b4e76):
+  - Tên trong hợp đồng là tên logic; cột SQLite dùng snake_case.
+  - DB hiện ở v3, đợt tiếp theo phải lên 3→4.
+  - `endpoint_key` có dạng `<resource>:<view>`.
+  - `/auth/logout` cần Bearer.
+
+## Phase 3.6 — W3 v2: sửa an toàn Quick Entry (06/12)
+
+**Kết quả:** commit `app@b82e5ae`, gộp bằng `app@718971f`.
+- Câu có **ngày tuyệt đối** (dd/mm, yyyy-mm-dd, "ngày/hôm/mùng N") → chuyển cho server.
+- Câu có **từ hai chiều** (lì xì, mừng, biếu, cho) mà không rõ chiều → chuyển cho server.
+- Không chỉnh danh mục, không thêm viết tắt (đúng QĐ-28).
+
+**Số đo v1 → v2**
+
+| Bộ | Bypass | silent_wrong | Đúng loại | Danh mục | Đúng mọi trường |
+|---|---|---|---|---|---|
+| held-out 120 — v1 (**chính thức**) | 95 (79,2%) | 0 | 94/95 | 86/95 | 84/95 (88,4%) |
+| held-out 120 — v2 (đã thấy bộ thử) | 92 (76,7%) | 0 | 92/92 | 84/92 | 83/92 (90,2%) |
+| tự soạn 100 — v1 → v2 | 79 → 77 | 0 → 0 | 100% | 100% | 100% |
+
+- Đánh đổi: hết lỗi sai loại giao dịch và sai ngày, đổi lại tỷ lệ bypass giảm 2,5 điểm.
+- Có 1 ca bị chặn quá tay: "thức ăn cho mèo" bị chuyển cho server vì chứa chữ "cho". Đây là hệ quả của quy tắc bảo thủ. Ca này không sai, chỉ chậm hơn.
+- Unit test của W3 trên nhánh riêng: 385/385 pass.
+
+**Quyết định**
+- **QĐ-30** — Giữ v2 trong code, vì an toàn quan trọng hơn tỷ lệ bypass. Báo cáo trình bày cả hai dòng v1 và v2, nói rõ số chính thức (độc lập) là v1, còn v2 là bản sửa sau khi đã thấy lỗi. Số sạch cho v2 cần bộ thứ ba do thành viên tự gõ.
+
+## Phase 5 — Đợt 2 phía app: W7 = W2 làm tiếp (06/12)
+
+| Agent | Dispatch | Workspace | Phạm vi |
+|---|---|---|---|
+| W7 (W2 làm tiếp, Claude) | ctx_bf00bdb958fc | worktree `w2-app-network`, merge `feat/mo-rong@718971f` trước khi làm | Room 3→4 (share bills, participants, notifications); chia đều + rebalance tùy chỉnh đọc `split-vectors.json`; tạo bill từ giao dịch kèm Idempotency-Key; danh sách và chi tiết bill (FULL/SWR/ETAG); claim/confirm/cancel; hộp thông báo; **N5** `pushInsteadOfPolling` (CŨ polling 30 s, MỚI FCM data); FCM cắm sau (build xanh khi không có `google-services.json`); xin quyền POST_NOTIFICATIONS; hướng dẫn đo N3/N5/N6 |
+
+**Quyết định**
+- **QĐ-31** — Giao W7 cho chính worker W2 thay vì mở agent mới.
+  - Lý do: W2 nắm mẫu mạng/Room/ETag nó tự viết, ít rủi ro sai kiến trúc hơn. Room vẫn chỉ có một chủ, đúng QĐ-13.
+- **QĐ-32** — Chỉ apply plugin `google-services` khi có file `app/google-services.json`. Mọi lệnh gọi Firebase được bọc bằng `FirebaseApp.getApps()`.
+  - Lý do: Firebase chưa được tạo, nhưng build và demo polling không được phép hỏng vì thiếu Firebase.
+- **QĐ-33** — Chưa tự cài emulator và system image tối nay.
+  - Lý do: tải về khoảng 1,5–2 GB lên ổ C (đang đầy 93%), cần bật ảo hóa, và việc này người dùng làm trong Android Studio Device Manager nhanh hơn.
+  - Đưa vào **việc đầu tiên sáng 07/12**: tạo AVD Google Play API 34 x86_64 để chạy thử end-to-end và chạy instrumented test (migration Room).
