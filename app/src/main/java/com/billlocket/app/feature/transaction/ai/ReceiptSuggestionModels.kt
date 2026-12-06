@@ -7,6 +7,18 @@ enum class ReceiptDocumentKind { RECEIPT, TRANSFER, OTHER }
 
 enum class ReceiptAmountSource { PRINTED, COMPUTED, TRANSFER }
 
+data class ReceiptLineItem(
+    val name: String,
+    val quantity: Double?,
+    val unitPrice: Long?,
+    val lineTotal: Long?,
+)
+
+data class ReceiptAdjustment(
+    val label: String?,
+    val amount: Long,
+)
+
 /** What the BillLocket AI service read from one photo (docs/06-ky-thuat/19, docs/06-ky-thuat/20 §2). Every field is a suggestion. */
 data class ReceiptSuggestion(
     val documentKind: ReceiptDocumentKind,
@@ -17,6 +29,11 @@ data class ReceiptSuggestion(
     val categoryId: CategoryId?,
     val noteSuggestion: String?,
     val merchant: String?,
+    val date: String? = null,
+    val scene: String? = null,
+    val items: List<ReceiptLineItem> = emptyList(),
+    val discounts: List<ReceiptAdjustment> = emptyList(),
+    val surcharges: List<ReceiptAdjustment> = emptyList(),
 )
 
 enum class ReceiptFailure {
