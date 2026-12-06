@@ -141,3 +141,54 @@ Run Orca `run_e876961f035f`. Spec lưu ở scratchpad của LEAD, nội dung tó
 **Treo (giao người)**
 - Lã Quân: vào mạng nội bộ tới vm-01, gom ≥30 ảnh vào `eval-data/` (che thông tin cá nhân), chạy eval CŨ/MỚI.
 - Nếu tới 10/12 vẫn không vào được vm-01: báo cáo N2 chỉ gồm phần đo được ở client và server (cache, bỏ nén lại, số byte, quy tắc trước model). Phần token/độ chính xác ghi là hạn chế.
+
+## Phase 3.2 — W1 (Backend kết bạn) hoàn thành, LEAD duyệt và gộp (06/12)
+
+**Kết quả:** 8 commit `be@d704bff..7e075f1`. LEAD đã fast-forward vào `be/feat/mo-rong`.
+- Domain có tombstone, cancel, unfriend, reopen (gửi lại thì tái sử dụng cùng `id`).
+- Migration `AddFriendships`: unique `(UserLowId, UserHighId)`, 4 index, FK `NoAction`, `RowVersion`.
+- Endpoint friendships và users/search. Helper `ConditionalList` (ETag/304 + `X-Server-Time`) dùng lại được cho các danh sách khác.
+- Rate limit search 30/phút/user (cấu hình được).
+- Tool seed 10k/100k user (chỉ chạy ở Dev), script smoke và script race, Postman, `docs/perf`.
+
+**Bằng chứng (LEAD chạy lại sau khi gộp)**
+- Build 0 cảnh báo, 0 lỗi. Test Domain 27/27, Application 36/36.
+- DB có migration `20261206050402_AddFriendships`, còn đúng 4 user ban đầu.
+- Theo báo cáo W1:
+  - Smoke đủ luồng: tìm → mời → accept → ETag → 304 body 0 byte → unfriend ra `deleted:true` → mời lại dùng cùng `id`.
+  - Race 30 vòng A và B mời nhau cùng lúc: không có 500, toàn 201/409.
+  - 32 request search liên tiếp: 30×200 và 2×429.
+
+**Phát hiện kỹ thuật (đưa vào báo cáo N6)**
+- EF `StartsWith` sinh `LIKE @p ESCAPE '\'`. Mẫu LIKE có tham số khiến SQL Server **không seek được index** và phải Index Scan.
+- W1 đổi sang `NormalizedUserName >= @lo AND <= @hi AND LIKE @pattern` để có Index Seek. Logical reads trên 100.007 user (TOP 21):
+
+  | Truy vấn | EF StartsWith | Range (MỚI) | Contains (CŨ) |
+  |---|---|---|---|
+  | `NG` | 1.406–1.475 | 89–96 | 100–190 |
+  | `NGUYEN_AN11` | 2.287 | 15 | 2.288–2.290 |
+  | không khớp | 2.275 | 3 | 2.275 |
+
+  Đây là ví dụ tốt cho mục "bẫy của cách làm mặc định": dùng ORM đúng cú pháp nhưng vẫn quét toàn bảng.
+- Khi đo bằng sqlcmd phải bật `-I` (QUOTED_IDENTIFIER). Thiếu cờ này, SQL Server bỏ qua filtered index `UserNameIndex` và quét PK khoảng 12.600 reads. Lần đo đầu bị sai vì lý do này nên đã bỏ.
+
+**Quyết định**
+- **QĐ-18** — Chấp nhận cả 7 đề xuất sửa hợp đồng của W1, ghi thành mục 3.1 "Quy ước đã chốt" trong `HOP-DONG-API.md` (app@cb1df9d) và gửi cho W2 (msg_ceed16e44063).
+  - Nguyên tắc: code đã test và chạy thật thì hợp đồng theo code, trừ khi code sai nghiệp vụ.
+- **QĐ-19** — Khi đo N6 ở chế độ CŨ, nâng `RateLimiting:UserSearchPerMinute` lên 1000.
+  - Lý do: CŨ gửi một request cho mỗi ký tự. Nếu bị 429, số đo phản ánh rate limit chứ không phản ánh hiệu năng tìm kiếm.
+- **QĐ-20** — Tạo `split-vectors.json` gồm 3 nhóm: equal, custom và customRebalance (cho UI khóa ô). LEAD đã kiểm tra mọi ca bằng Python trước khi commit. Backend và App cùng đọc file này.
+
+## Phase 4 — Đợt agent 2: W5 Backend ShareBill + thông báo (bắt đầu 06/12)
+
+| Agent | Model | Dispatch | Workspace | Phạm vi |
+|---|---|---|---|---|
+| W5 | Claude Opus 5.5 | ctx_d740b2695b15 | worktree be `w5-backend-sharebill`, tách từ `feat/mo-rong` đã có W1 | ShareBill (equal + custom, Largest Remainder ở Domain), Idempotency-Key, DeviceTokens, NotificationOutbox ghi cùng transaction cho 5 loại sự kiện, dispatcher nền có retry/backoff/dead-letter, `INotificationSender` (Logging mặc định, FCM bật khi có credential), `DispatchMode=Outbox\|Inline` để đo, smoke |
+
+**Quyết định**
+- **QĐ-21** — Push được viết theo kiểu cắm sau: Firebase chưa có thì dùng `LoggingNotificationSender`. Khi có file service account thì chỉ cần trỏ `Fcm:CredentialPath`, không phải sửa code.
+  - Lý do: không để việc thiếu Firebase chặn các phần khác, và hộp thông báo C3 vẫn chạy được ngay.
+- **QĐ-22** — Có công tắc `Notifications:DispatchMode = Inline` (CŨ) / `Outbox` (MỚI), kèm `FakeSendDelayMs`.
+  - Lý do: giữ khả năng đo "gửi push đồng bộ trong request" so với "outbox". Đây là phần server của N4/N5, dù N4 phía app đã dời sang sau ngày nộp.
+- **QĐ-23** — Chưa mở agent cho ShareBill UI và nhận push trên app.
+  - Lý do: phần này phụ thuộc tầng mạng của W2 (OkHttp, Auth, Room migration). Làm song song sẽ xung đột Room và DI. Sẽ mở ngay sau khi gộp W2.
