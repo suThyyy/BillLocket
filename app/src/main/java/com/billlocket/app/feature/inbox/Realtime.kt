@@ -209,7 +209,7 @@ class RealtimeSync @Inject constructor(
             }
             inbox.refresh(PerfFlags.SyncMode.ETAG)
         }
-        // Latency = arrival - server createdAt (data has no createdAt, so read it from the refreshed inbox). Clock skew applies.
+        // Latency = arrival - server createdAt (from the push data since be@f40b7e3; falls back to the refreshed inbox). Clock skew applies.
         val createdAt = data["createdAt"]?.let { parseIsoMillis(it) }
             ?: data["notificationId"]?.let { inbox.find(it)?.createdAt }
         PerfStats.record("N5 push $type", "MỚI", createdAt?.let { (receivedAt - it).coerceAtLeast(0) } ?: -1, 0)
