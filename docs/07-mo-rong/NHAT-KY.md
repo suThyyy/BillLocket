@@ -226,3 +226,34 @@ Run Orca `run_e876961f035f`. Spec lưu ở scratchpad của LEAD, nội dung tó
 | Agent | Model | Dispatch | Workspace | Phạm vi |
 |---|---|---|---|---|
 | W6 | Claude Opus 5.5 | ctx_85a395dbf114 | worktree app `w6-qe-holdout` | Bộ thử độc lập 120 câu (everyday / informal / tricky), test in bypass, độ chính xác, silent_wrong và danh sách ca sai. Không sửa quy tắc |
+
+## Phase 3.4 — W6 bộ thử độc lập Quick Entry, LEAD gộp (06/12)
+
+**Kết quả:** 2 commit `app@3b1f020, 63499dd`, gộp bằng `app@baa73f6`. Chỉ thêm file test và dataset, không đụng code chính (LEAD đã kiểm tra `git diff --stat -- app/src/main` rỗng).
+- `quick_entry_vi_holdout_120.json` gồm 120 câu: everyday 60, informal 30, tricky 30. W6 soạn **mà không đọc** `QuickEntryRules.kt` hay bộ 100 câu cũ.
+- Fixture danh mục/tài khoản được tách ra `QuickEntryEvalFixtures.kt` để hai test dùng chung.
+
+**Số chính thức cho báo cáo (N2 — Quick Entry ưu tiên quy tắc, quy tắc v1):**
+
+| Nhóm | Xử lý trên máy | Số tiền | silent_wrong | Danh mục | Đúng mọi trường |
+|---|---|---|---|---|---|
+| Tất cả (120) | 95 (79,2%) | 95/95 | **0** | 86/95 (90,5%) | 84/95 (88,4%) |
+| everyday (60) | 55 (91,7%) | — | 0 | 53/55 | 53/55 (96,4%) |
+| informal (30) | 25 (83,3%) | — | 0 | 23/25 | 22/25 (88,0%) |
+| tricky (30) | 15 (50,0%) | — | 0 | 10/15 | 9/15 (60,0%) |
+
+So với bộ 100 câu tự soạn (bypass 79%, đúng 100%), tỷ lệ bypass gần như giữ nguyên, nhưng độ chính xác danh mục giảm khoảng 10 điểm. Điều này **chứng minh có hiệu ứng học tủ** và cho thấy cần một bộ thử độc lập. Đây là luận điểm phương pháp nên đưa vào báo cáo.
+
+Các ca khó đều được chuyển cho server, không có ca nào trả số tiền sai: số viết bằng chữ, số không có đơn vị, câu có hai số, câu nhiễu.
+
+11 ca sai trên nhánh quy tắc:
+- Danh mục (8 ca): trà sữa/nước mía → Cà phê; "grab food" → Di chuyển; "sửa ống nước" → Nước; "mẹ cho" → Trợ cấp. Một vài ca có thể tranh luận được.
+- Ngày (2 ca): viết tắt "hqua"; ngày tuyệt đối 15/10 bị gán thành hôm nay.
+- Loại giao dịch (1 ca): "lì xì cháu" bị đoán thành thu nhập. Đây là lỗi nặng nhất.
+
+**Quyết định**
+- **QĐ-27** — Số trên bộ held-out với quy tắc v1 là **số chính thức**, được chốt trước khi sửa bất cứ gì.
+- **QĐ-28** — Chỉ sửa 2 lỗi an toàn tổng quát theo nguyên tắc "mơ hồ thì để server làm": (1) câu có ngày tuyệt đối thì chuyển cho server; (2) từ hai chiều như lì xì/mừng/biếu/cho mà không rõ chiều thì chuyển cho server.
+  - **Không** sửa danh mục, **không** thêm viết tắt "hqua". Làm vậy là tinh chỉnh theo bộ thử và sẽ làm mất tính độc lập.
+  - Số sau khi sửa (v2) ghi là "đã nhìn thấy bộ thử". Muốn đánh giá v2 sạch thì cần bộ thứ ba do thành viên tự gõ.
+  - Giao lại cho W3 (msg gửi tới ctx_32ad5bc75c8b).
