@@ -412,3 +412,17 @@ Phần **viết code** của Kịch bản 0 đã xong, sớm khoảng 3 ngày so
 | Eval OCR trên vm-01 | ⏳ cần mạng nội bộ và ảnh | — |
 | Số đo trên thiết bị (N1, N2, N3, N5, N6) | ⏳ | — |
 | Báo cáo V3 | ⏳ | — |
+
+## Phase 6 — Chuẩn bị đo và báo cáo (06/12 chiều)
+
+| Agent | Model | Dispatch | Workspace | Phạm vi |
+|---|---|---|---|---|
+| W8 | Gemini 4 Neon High | ctx_f8960a8c01b4 | worktree app `w8-report-draft` | Nháp `BAO-CAO-V3-PHAN-MO-RONG.md`: Ch.1 (1.x, H15–H20), Ch.2 (2.9–2.11), Ch.3 (3.6 N1–N6), Ch.4 (4.8–4.10 có ô `[CHỜ ĐO]`), Hạn chế, phụ lục, câu hỏi vấn đáp theo người phụ trách |
+
+- LEAD viết `CHECKLIST-07-12.md`: tạo AVD, chạy backend + seed, cài app, các bước chạy thử đầu-cuối, cắm Firebase, eval OCR, bộ Quick Entry thứ ba, bảng phân công đo.
+
+**Quyết định**
+- **QĐ-41** — Viết nháp báo cáo song song với việc chờ thiết bị. Mọi số chưa đo để `[CHỜ ĐO]`, chỉ điền số đã có thật trong nhật ký.
+  - Lý do: phần lý thuyết và cơ chế không phụ thuộc số đo. Viết sớm thì thứ 5–6 chỉ còn việc điền số và luyện vấn đáp.
+- **QĐ-42** — Giao W8 cho Neon (Antigravity) thay vì Claude.
+  - Lý do: hạn mức Claude dùng chung với LEAD và các worker khác (bài học QĐ-37). Việc viết dài, độc lập, ít rủi ro xung đột file nên hợp với Neon.
