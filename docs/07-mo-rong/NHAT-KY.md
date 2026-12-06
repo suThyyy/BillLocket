@@ -353,3 +353,11 @@ Các ca khó đều được chuyển cho server, không có ca nào trả số 
   - Lý do: API vẫn chạy được. Chuyển sang FID đụng cả app lẫn server mà không tạo thêm bài tối ưu nào.
 
 **Trạng thái Backend sau đợt 2:** Phần Backend của Kịch bản 0 đã đủ: A0, A1, B1, B2 (equal + custom), B4, C1–C3. Còn lại phía Backend chỉ là chạy FCM thật khi có Firebase và đo Inline so với Outbox.
+
+## Sự cố 06/12 — W7 chạm giới hạn phiên của Claude
+
+- W7 (ctx_bf00bdb958fc) dừng vì hết hạn mức 5 giờ của Claude, reset lúc 14:50. Orca tự cho chạy tiếp; lúc 14:50:41 LEAD kiểm tra thấy `liveness=live, activity=working`.
+- **QĐ-37** — Giữ W7 trên Claude, không chuyển agent giữa chừng.
+  - Lý do: W7 đang dở migration Room 3→4 và UI. Chuyển sang agent khác phải làm lại ngữ cảnh và dễ đụng đúng file đang sửa.
+  - Phương án dự phòng: nếu W7 dừng lại vì hạn mức trước khi xong, LEAD `worker-stop` rồi `worker-start --task task_c3cd098da067 --retry-of ctx_bf00bdb958fc --agent antigravity` (Neon) để làm tiếp từ các commit đã có trên nhánh `w2-app-network`.
+- **Bài học cho các đợt sau:** hạn mức Claude dùng chung cho các worker Claude và cho chính LEAD. Việc dài và độc lập nên chia đều sang Antigravity (Neon).
