@@ -19,8 +19,13 @@ object QuickEntryRules {
     private val token = Regex("""\d+(?:[.,]\d+)*|\p{L}+|%""")
     private val separator = Regex("[.,]")
     private val daysAgoRegex = Regex("""(?:^| )([1-9]|[12][0-9]|3[01]) ngay truoc(?: |$)""")
-    private val explicitDateRegex = Regex(
-        """(?i)(?:\bng[àa]y\s+(\d{1,2})/(\d{1,2})(?:/(\d{4}))?|\b(\d{1,2})/(\d{1,2})/(\d{4}))\b""",
+    private val numericSlashDashDateRegex = Regex("""(?<![\d.,])(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?(?![\d.,])""")
+    private val isoDateRegex = Regex("""(?<![\d.,])\d{4}[/-](\d{1,2})[/-](\d{1,2})(?![\d.,])""")
+    private val namedAbsoluteDayRegex = Regex("""(?:^| )(?:ngay|hom|mung|mong) ([1-9]|[12][0-9]|3[01])(?: |$)""")
+    private val passiveGiveRegex = Regex("""(?:^| )duoc (?:[a-z]+ ){0,2}(?:cho|li xi|mung|bieu)(?: |$)""")
+    private val incomingGiftRegex = Regex("""(?:^| )(?:nhan|duoc|duoc tang) (?:tien )?(?:li xi|mung|bieu)(?: |$)""")
+    private val clearExpenseVerbBeforeChoRegex = Regex(
+        """(?:^| )(?:mua|dat|dong|nap|thue|sua|cat|kham|tra|thanh toan|nop|lam)(?: [a-z0-9]+){0,4} cho(?: |$)""",
     )
     private val spokenWordAmountRegex = Regex(
         """(?:^| )(?:mot|hai|ba|bon|tu|nam|lam|sau|bay|tam|chin|muoi|chuc|tram|ruoi)(?: (?:mot|hai|ba|bon|tu|nam|lam|sau|bay|tam|chin|muoi|chuc|tram|ruoi|linh|le))+ (?:nghin|ngan|trieu|ty|ti|k|dong|cu)(?: |$)""",
@@ -73,7 +78,7 @@ object QuickEntryRules {
     private val incomeWords = listOf(
         "nhan luong", "luong thang", "ung luong", "luong",
         "tien thuong", "thuong tet", "thuong du an", "thuong", "hoa hong",
-        "duoc cho", "duoc tang", "nhan li xi", "li xi",
+        "duoc cho", "duoc tang", "nhan li xi", "duoc li xi",
         "hoan tien", "cashback", "refund",
         "thu nhap", "tien lai", "lai tiet kiem", "lai ngan hang", "co tuc", "dividend",
         "tro cap", "phu cap", "hoc bong", "bo me gui", "me gui tien", "bo gui tien", "me cho", "bo cho",
@@ -452,7 +457,7 @@ object QuickEntryRules {
         "pass do" to BuiltInCategoryIds.ITEM_SALES,
 
         "nhan li xi" to BuiltInCategoryIds.INCOME_GIFTS,
-        "li xi" to BuiltInCategoryIds.INCOME_GIFTS,
+        "duoc li xi" to BuiltInCategoryIds.INCOME_GIFTS,
         "duoc tang" to BuiltInCategoryIds.INCOME_GIFTS,
         "duoc cho" to BuiltInCategoryIds.INCOME_GIFTS,
 
@@ -595,13 +600,16 @@ object QuickEntryRules {
         val lower = text.lowercase(Locale.ROOT)
         if (accentedIncomePhrases.any { lower.containsWord(it) }) return TransactionType.INCOME
         val masked = maskPhrases(SearchText.normalize(text), nonIncomeMasks)
+        if (passiveGiveRegex.containsMatchIn(masked) || incomingGiftRegex.containsMatchIn(masked)) {
+            return TransactionType.INCOME
+        }
         return TransactionType.INCOME.takeIf { incomeWords.any { masked.containsNormalizedPhrase(it) } }
     }
 
     /**
      * High-confidence rule-first parser (N2). Returns a [QuickEntryParse] only when rules cleanly
-     * determine amount, date (explicit or unambiguous implicit today), type, and a single matching
-     * active category. Returns null whenever ambiguous so the caller falls back to the AI server.
+     * determine amount, date (explicit relative or unambiguous implicit today), type, and a single
+     * matching active category. Returns null whenever ambiguous so the caller falls back to the AI server.
      */
     fun tryParseLocal(
         text: String,
@@ -612,6 +620,7 @@ object QuickEntryRules {
         val normalized = SearchText.normalize(text)
         if (normalized.isEmpty()) return null
         if (hasSpokenNumberWords(normalized)) return null
+        if (hasUncertainDirection(text, normalized)) return null
 
         val allAmounts = amounts(text)
         if (allAmounts.size != 1) return null
@@ -725,6 +734,9 @@ object QuickEntryRules {
 
     private fun resolveDate(text: String, today: LocalDate): DateResolution {
         val normalized = SearchText.normalize(text)
+        if (hasAbsoluteDate(text, normalized)) {
+            return DateResolution.Ambiguous
+        }
         if (ambiguousDatePhrases.any { normalized.containsNormalizedPhrase(it) }) {
             return DateResolution.Ambiguous
         }
@@ -743,23 +755,51 @@ object QuickEntryRules {
             candidates += today.minusDays(days)
         }
 
-        for (match in explicitDateRegex.findAll(text)) {
-            val dayStr = match.groupValues[1].ifEmpty { match.groupValues[4] }
-            val monthStr = match.groupValues[2].ifEmpty { match.groupValues[5] }
-            val yearStr = match.groupValues[3].ifEmpty { match.groupValues[6] }
-            val day = dayStr.toIntOrNull() ?: return DateResolution.Ambiguous
-            val month = monthStr.toIntOrNull() ?: return DateResolution.Ambiguous
-            val year = yearStr.toIntOrNull() ?: today.year
-            val parsed = runCatching { LocalDate.of(year, month, day) }.getOrNull() ?: return DateResolution.Ambiguous
-            if (parsed.isAfter(today)) return DateResolution.Ambiguous
-            candidates += parsed
-        }
-
         return when (candidates.size) {
             0 -> DateResolution.ImplicitToday
             1 -> DateResolution.Explicit(candidates.single())
             else -> DateResolution.Ambiguous
         }
+    }
+
+    /** Absolute dates (dd/mm, dd-mm, dd/mm/yyyy, "ngày 15", "hôm 15/10"...) always defer to the server. */
+    private fun hasAbsoluteDate(rawText: String, normalized: String): Boolean {
+        for (match in numericSlashDashDateRegex.findAll(rawText)) {
+            val day = match.groupValues[1].toIntOrNull() ?: continue
+            val month = match.groupValues[2].toIntOrNull() ?: continue
+            val yearStr = match.groupValues[3]
+            val yearOk = yearStr.isEmpty() || (yearStr.toIntOrNull()?.let { it in 0..99 || it in 1900..2100 } == true)
+            if (day in 1..31 && month in 1..12 && yearOk) return true
+        }
+        for (match in isoDateRegex.findAll(rawText)) {
+            val month = match.groupValues[1].toIntOrNull() ?: continue
+            val day = match.groupValues[2].toIntOrNull() ?: continue
+            if (month in 1..12 && day in 1..31) return true
+        }
+        return namedAbsoluteDayRegex.containsMatchIn(normalized)
+    }
+
+    /**
+     * Bidirectional transfer/gift words ("lì xì", "mừng", "biếu", "cho") can mean either giving or
+     * receiving unless the sentence explicitly states direction. Defer uncertain cases to the server.
+     */
+    private fun hasUncertainDirection(rawText: String, normalized: String): Boolean {
+        val lower = rawText.lowercase(Locale.ROOT)
+        val hasClearIncomingGift = incomingGiftRegex.containsMatchIn(normalized) || passiveGiveRegex.containsMatchIn(normalized)
+        if (normalized.containsNormalizedPhrase("li xi") && !hasClearIncomingGift) return true
+        if (normalized.containsNormalizedPhrase("bieu") && !hasClearIncomingGift) return true
+        if ((lower.containsWord("mừng") || normalized.containsNormalizedPhrase("mung")) && !hasClearIncomingGift) return true
+
+        // Check raw lowercase "cho" so diacritic words like "chợ" (market) and "chó" (dog) are not flagged.
+        if (lower.containsWord("cho")) {
+            val clearIncomingCho = passiveGiveRegex.containsMatchIn(normalized) ||
+                normalized.containsNormalizedPhrase("duoc cho") ||
+                normalized.containsNormalizedPhrase("me cho") ||
+                normalized.containsNormalizedPhrase("bo cho")
+            val clearExpensePreposition = clearExpenseVerbBeforeChoRegex.containsMatchIn(normalized)
+            if (!clearIncomingCho && !clearExpensePreposition) return true
+        }
+        return false
     }
 
     private fun hasSpokenNumberWords(normalized: String): Boolean =

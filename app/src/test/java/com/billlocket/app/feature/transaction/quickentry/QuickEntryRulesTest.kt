@@ -57,9 +57,53 @@ class QuickEntryRulesTest {
     fun `income words`() {
         assertEquals(TransactionType.INCOME, QuickEntryRules.type("Nhận lương 12 triệu"))
         assertEquals(TransactionType.INCOME, QuickEntryRules.type("duoc cho 500k"))
+        assertEquals(TransactionType.INCOME, QuickEntryRules.type("được mẹ cho 500k"))
+        assertEquals(TransactionType.INCOME, QuickEntryRules.type("nhận lì xì 500k"))
+        assertNull(QuickEntryRules.type("lì xì cháu 200k"))
         assertNull(QuickEntryRules.type("ăn phở 50k"))
         // Whole words only: "thuong" must not match inside "thuongmai".
         assertNull(QuickEntryRules.type("mua đồ thuongmai"))
+    }
+
+    @Test
+    fun `tryParseLocal defers absolute dates and uncertain bidirectional gift or transfer phrases`() {
+        val cats = quickEntryEvalCategories()
+        val accs = quickEntryEvalAccounts()
+
+        val mustDefer = listOf(
+            "hôm 15/10 đổ xăng 60k",
+            "15/10 ăn phở 50k",
+            "15-10 uống cà phê 35k",
+            "15/10/2026 đổ xăng 80k",
+            "ngày 15 mua sách 100k",
+            "ngày 15/10 đặt phòng khách sạn 1tr4",
+            "lì xì cháu 200k",
+            "lì xì Tết 500k",
+            "mừng cưới bạn 500k",
+            "biếu bố mẹ 2 triệu",
+            "cho mẹ 1 triệu",
+            "cho cháu 200k",
+        )
+        for (sentence in mustDefer) {
+            assertNull("Expected server fallback for: $sentence", QuickEntryRules.tryParseLocal(sentence, today, cats, accs))
+        }
+
+        // Clear direction cases remain handled locally.
+        val salaryLocal = QuickEntryRules.tryParseLocal("Nhận lương 12 triệu vào Vietcombank", today, cats, accs)
+        assertNotNull(salaryLocal)
+        assertEquals(TransactionType.INCOME, salaryLocal!!.type)
+
+        val momGaveLocal = QuickEntryRules.tryParseLocal("được mẹ cho 500k", today, cats, accs)
+        assertNotNull(momGaveLocal)
+        assertEquals(TransactionType.INCOME, momGaveLocal!!.type)
+
+        val receivedLiXi = QuickEntryRules.tryParseLocal("được tặng lì xì 500k", today, cats, accs)
+        assertNotNull(receivedLiXi)
+        assertEquals(TransactionType.INCOME, receivedLiXi!!.type)
+
+        val marketNotFlagged = QuickEntryRules.tryParseLocal("đi chợ 150k hôm qua", today, cats, accs)
+        assertNotNull(marketNotFlagged)
+        assertEquals(TransactionType.EXPENSE, marketNotFlagged!!.type)
     }
 
     private val food = Category(CategoryId("food"), "Ăn uống", TransactionType.EXPENSE, 0, null, 0, true, false)
