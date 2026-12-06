@@ -174,7 +174,7 @@ Mọi cột UserId là `nvarchar(450)`, FK về `AspNetUsers` dùng `DeleteBehav
 **Room** (migration do **TV3** sở hữu, TV4 gửi yêu cầu bảng cho TV3):
 - `remote_friendships`, `remote_share_bills`, `remote_share_bill_participants`, `remote_notifications`.
 - `sync_state(endpointKey PK, etag, serverTime, updatedAt)`.
-- `ai_result_cache(sha256 PK, json, createdAt)` — bảng của TV4.
+- ~~`ai_result_cache`~~ → **đổi (QĐ-24):** cache AI dùng file JSON trong `cacheDir/ai-cache/`, key = SHA-256(byte ảnh nguồn + categoryIds + locale), LRU 100 mục / 2 MB (`PersistentAiResultCache.kt`). Lý do: không đụng migration Room của W2, và khi cache hit thì bỏ qua được cả bước decode ảnh.
 - `transaction_receipt_items(id, transactionId FK, name, quantity, unitPrice, lineTotal, sortOrder)` — bảng của TV4.
 
 **PerfFlags mới** (file `PerfFlags.kt` do **TV4** sở hữu, TV3 gửi yêu cầu flag cho TV4):
@@ -182,6 +182,7 @@ Mọi cột UserId là `nvarchar(450)`, FK về `AspNetUsers` dùng `DeleteBehav
 | Flag | Bài | Ghi chú |
 |---|---|---|
 | `aiImagePipelineOptimized` | N1 | |
+| `aiImageUseWebp`, `aiImageQuality` | N1 (phụ) | Thử nghiệm WebP lossy và chất lượng nén, mặc định JPEG q85 |
 | `aiPersistentCache` | N2 | |
 | `quickEntryRuleFirst` | N2 | |
 | `syncMode` | N3 | enum `FULL` / `SWR` / `ETAG` |
@@ -216,4 +217,4 @@ Cờ env, mặc định đều là hành vi CŨ:
 | `AI_REPLAY_DIR` | rỗng (tắt) | D6, chỉ dùng khi demo, **không dùng khi đo** |
 | `AI_REPLAY_RECORD` | `false` | D6 |
 
-App không cần đổi gì để tương thích. Parser phía app (W3) đọc `items`, `discounts`, `surcharges` nếu có.
+App không cần đổi gì để tương thích. Parser phía app (W3, đã gộp) đọc `items: [{name, quantity, unit_price, line_total}]`, `date`, `scene`, `discounts`/`surcharges: [{label, amount}]`. Thiếu trường nào thì bỏ qua, không lỗi.
