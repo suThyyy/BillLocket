@@ -24,7 +24,7 @@
 | POST | `/auth/register` | `{email, password, displayName, userName}` → 201. `userName`: 3–20 ký tự `[a-z0-9_]`. Mật khẩu ≥8 ký tự, có hoa, thường, số và ký tự đặc biệt |
 | POST | `/auth/login` | `{email, password}` → 200 `{accessToken, tokenType:"Bearer", expiresAt, refreshToken}`. Sai mật khẩu, email chưa xác thực hoặc tài khoản bị khóa đều trả **401** (hành vi hiện có, cố ý không tiết lộ lý do) |
 | POST | `/auth/refresh` | `{refreshToken}` → 200 cùng dạng với login. **Dùng lại refresh token cũ sẽ bị thu hồi cả family**, nên app bắt buộc dùng Authenticator có Mutex |
-| POST | `/auth/logout` | `{refreshToken}` → 204 |
+| POST | `/auth/logout` | **Cần Bearer** (`[Authorize]`). `{refreshToken}` → 204 |
 | GET | `/auth/confirm-email`, POST `/auth/resend-verification` | Giữ nguyên |
 
 **Thay đổi ở A0:**
@@ -196,6 +196,13 @@ Mỗi flag có nhãn CŨ/MỚI, được ghi qua `PerfStats.record`, có nút g�
 - `AuthInterceptor` gắn token, `TokenAuthenticator` có Mutex.
 - `NetworkThrottleInterceptor` chỉ có ở debug/benchmark, dùng cho mạng giả lập: RTT 200 ms, băng thông 1,5/3 Mbps.
 - Parse JSON bằng `org.json` như code hiện có.
+
+
+**Quy ước Room đã chốt sau W2 (06/12):**
+- Tên trong mục 8 là tên logic. Cột thật trong SQLite viết snake_case theo quy ước repo (`other_user_id`, `endpoint_key`, `server_time`…).
+- DB đang ở version **3** (`MIGRATION_2_3`). Agent ShareBill thêm bảng `remote_share_bills`, `remote_share_bill_participants`, `remote_notifications` thì phải tăng lên **3 → 4** và thêm các bảng mới vào `RemoteDao.clearAllRemote()`.
+- `sync_state.endpoint_key` có dạng `<resource>:<view>`, ví dụ `friendships:friends`, `share-bills:all`, `notifications:all`.
+- Tầng mạng app: `di/NetworkModule.kt` (`@BaseHttpClient` không gắn auth, dùng cho `/auth/refresh`; client chính dùng chung pool), `network/BackendHttp.awaitResult` (hủy Call thật), `BackendErrors` (map theo `code`), `SessionManager`, `FriendsRepository` (mẫu FULL/SWR/ETAG để ShareBill/Notifications làm lại theo).
 
 **Tách tài khoản:** khi đăng xuất hoặc đăng nhập user khác thì xóa toàn bộ các bảng `remote_*` và `sync_state` trong một transaction, hủy WorkManager có tag `sync`. Sổ chi tiêu cá nhân giữ nguyên.
 
