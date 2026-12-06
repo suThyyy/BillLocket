@@ -54,7 +54,24 @@ class FriendsViewModel @Inject constructor(private val repository: FriendsReposi
 
     fun clearError() = _state.update { it.copy(error = null) }
 
-    fun accept(id: String) = act(id) { repository.accept(id) }
+    /** An accepted request leaves incoming/outgoing without a tombstone and reappears under friends (§3.1.2). */
+    fun accept(id: String) = act(id) {
+        repository.accept(id)
+        val current = _state.value.tab
+        viewModelScope.launch {
+            sync(current)
+            if (current != FriendsView.FRIENDS) syncQuietly(FriendsView.FRIENDS)
+        }
+    }
+
+    private suspend fun syncQuietly(view: FriendsView) {
+        try {
+            repository.refresh(view, mode)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
 
     fun reject(id: String) = act(id) { repository.reject(id) }
 
@@ -124,6 +141,7 @@ class FriendsViewModel @Inject constructor(private val repository: FriendsReposi
                 throw e
             } catch (e: Exception) {
                 _state.update { it.copy(error = e) }
+                if (e is BackendException.Http && e.code == "REQUEST_NOT_PENDING") launch { sync(_state.value.tab) }
             } finally {
                 _state.update { it.copy(busyIds = it.busyIds - id) }
             }
@@ -161,7 +179,7 @@ class FindFriendsViewModel @Inject constructor(
     val actions: StateFlow<FindFriendsUiState> = actionState.asStateFlow()
     val search: StateFlow<UserSearchState> = engine.state
 
-    fun onQueryChanged(value: String) = engine.onQueryChanged(value.take(40))
+    fun onQueryChanged(value: String) = engine.onQueryChanged(value.take(MAX_SEARCH_LENGTH + 2))
 
     fun clearError() = actionState.update { it.copy(error = null) }
 
@@ -173,7 +191,7 @@ class FindFriendsViewModel @Inject constructor(
             when (e.code) {
                 "REQUEST_ALREADY_PENDING" -> {
                     val incomingId = e.pendingFriendshipId()
-                    if (incomingId != null) {
+                    if (incomingId != null && e.pendingDirection() != "outgoing") {
                         engine.updateItem(item.userId) { it.copy(friendship = SearchFriendship.PENDING_INCOMING, friendshipId = incomingId) }
                     } else {
                         engine.updateItem(item.userId) { it.copy(friendship = SearchFriendship.PENDING_OUTGOING) }

@@ -55,6 +55,12 @@ class SearchPrefixCacheTest {
     }
 
     @Test
+    fun `queries are trimmed, lowercased and capped at 20 characters like the server`() {
+        assertEquals("nguyen", normalizeSearchQuery("  NGUYEN "))
+        assertEquals(20, normalizeSearchQuery("a".repeat(30)).length)
+    }
+
+    @Test
     fun `cache keeps at most maxEntries prefixes`() {
         val cache = SearchPrefixCache(maxEntries = 2)
         cache.put(UserSearchResult("aa", emptyList(), true))

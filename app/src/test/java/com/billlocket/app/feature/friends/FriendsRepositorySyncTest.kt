@@ -86,6 +86,25 @@ class FriendsRepositorySyncTest {
         assertEquals(java.time.Instant.parse("2026-12-02T00:00:00.123Z").toEpochMilli(), dao.rows.value.first { it.id == "f2" }.updatedAt)
     }
 
+    @Test
+    fun `tombstones with any status are removed by id from every view`() = runBlocking {
+        dao.rows.value = listOf(entity("f1", "an"), RemoteFriendshipEntity("p7", "pending", "incoming", "u-x", "x", "x", 0, null, 0))
+        val rejectedTombstone = friendJson("p7", "x", deleted = true).replace("\"status\":\"accepted\"", "\"status\":\"rejected\"")
+        server.enqueue(page(friendJson("f1", "an"), rejectedTombstone))
+
+        repository.refresh(FriendsView.FRIENDS, SyncMode.ETAG)
+
+        assertEquals(listOf("f1"), dao.rows.value.map { it.id })
+    }
+
+    @Test
+    fun `iso times with Z or +00 offset parse to the same instant`() {
+        assertEquals(parseIsoMillis("2026-12-06T08:00:00Z"), parseIsoMillis("2026-12-06T08:00:00+00:00"))
+        assertEquals(parseIsoMillis("2026-12-06T08:00:00.5Z"), parseIsoMillis("2026-12-06T08:00:00.500+00:00"))
+        assertNull(parseIsoMillis(null))
+        assertNull(parseIsoMillis("garbage"))
+    }
+
     private fun entity(id: String, user: String) = RemoteFriendshipEntity(id, "accepted", null, "u-$user", user, user, 0, null, 0)
 
     private class FakeRemoteDao : RemoteDao {

@@ -6,6 +6,7 @@ import com.billlocket.app.network.BackendHttp
 import com.billlocket.app.network.toHttpException
 import com.billlocket.app.network.toJsonBody
 import java.time.Instant
+import java.time.OffsetDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
 import org.json.JSONObject
@@ -45,8 +46,13 @@ data class FriendshipDto(
     )
 }
 
-internal fun parseIsoMillis(value: String?): Long? =
-    value?.takeIf { it.isNotBlank() && it != "null" }?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+/** Server sends UTC with `Z` (HOP-DONG-API §3.1.8); `+00:00` is accepted too because older Android `Instant.parse` rejects offsets. */
+internal fun parseIsoMillis(value: String?): Long? {
+    val text = value?.takeIf { it.isNotBlank() && it != "null" } ?: return null
+    return runCatching { Instant.parse(text).toEpochMilli() }
+        .recoverCatching { OffsetDateTime.parse(text).toInstant().toEpochMilli() }
+        .getOrNull()
+}
 
 private fun JSONObject.optStringOrNull(name: String): String? =
     if (isNull(name)) null else optString(name).ifBlank { null }
@@ -138,3 +144,7 @@ class FriendsApi @Inject constructor(private val http: BackendHttp) {
 /** `friendshipId` extension of 409 REQUEST_ALREADY_PENDING: the other user already invited us. */
 fun BackendException.Http.pendingFriendshipId(): String? =
     problem?.optString("friendshipId")?.ifBlank { null }
+
+/** `direction` extension of 409 REQUEST_ALREADY_PENDING (§3.1.3): `incoming` means they invited us first. */
+fun BackendException.Http.pendingDirection(): String? =
+    problem?.optString("direction")?.ifBlank { null }

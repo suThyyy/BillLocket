@@ -12,6 +12,7 @@ fun Throwable.userMessageRes(): Int = when (this) {
         code == "REQUEST_ALREADY_PENDING" -> R.string.net_error_request_pending
         code == "REQUEST_NOT_ALLOWED" -> R.string.net_error_request_not_allowed
         code == "CONCURRENCY_CONFLICT" -> R.string.net_error_conflict
+        code == "REQUEST_NOT_PENDING" -> R.string.net_error_request_not_pending
         code == "USER_NOT_FOUND" || status == 404 -> R.string.net_error_not_found
         status == 401 -> R.string.net_error_session
         status == 403 -> R.string.net_error_forbidden

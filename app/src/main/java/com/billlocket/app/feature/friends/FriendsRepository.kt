@@ -34,6 +34,7 @@ class FriendsRepository @Inject constructor(
         var etag: String? = null
         var serverTime: String? = null
         val items = ArrayList<RemoteFriendshipEntity>()
+        val tombstones = ArrayList<String>()
         do {
             val page = api.list(view, cursor, ifNoneMatch.takeIf { cursor == null })
             pages++
@@ -45,9 +46,13 @@ class FriendsRepository @Inject constructor(
                         etag = page.etag
                         serverTime = page.serverTime
                     }
-                    page.items.asSequence()
-                        .filter { !it.deleted && it.status == view.status && (view.direction == null || it.direction == view.direction) }
-                        .mapTo(items) { it.toEntity() }
+                    // Tombstones may carry any final status (§3.1.2): drop them from the cache by id, whatever view holds them.
+                    page.items.forEach { item ->
+                        when {
+                            item.deleted -> tombstones += item.id
+                            item.status == view.status && (view.direction == null || item.direction == view.direction) -> items += item.toEntity()
+                        }
+                    }
                     cursor = page.nextCursor
                 }
             }
@@ -59,6 +64,7 @@ class FriendsRepository @Inject constructor(
             serverTime = serverTime,
             updatedAt = System.currentTimeMillis(),
         )
+        if (tombstones.isNotEmpty()) dao.deleteFriendshipsById(tombstones)
         if (mode == SyncMode.FULL) {
             dao.replaceFriendships(view.status, view.direction, items, state)
         } else {

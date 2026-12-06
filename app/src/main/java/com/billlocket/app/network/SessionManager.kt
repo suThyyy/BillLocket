@@ -7,10 +7,12 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 const val SYNC_WORK_TAG = "sync"
@@ -30,7 +32,7 @@ class SessionManager @Inject constructor(
     private val _signedIn = MutableStateFlow(tokens.accessToken() != null)
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
 
-    suspend fun onSignedIn(newTokens: AuthTokens) {
+    suspend fun onSignedIn(newTokens: AuthTokens) = withContext(Dispatchers.IO) {
         val userId = jwtSubject(newTokens.accessToken)
         val previous = preferences.getString(KEY_LAST_USER_ID, null)
         if (previous != null && previous != userId) wipeRemoteData()
@@ -39,14 +41,16 @@ class SessionManager @Inject constructor(
         _signedIn.value = true
     }
 
-    suspend fun signOutLocally() {
+    suspend fun signOutLocally() = withContext(Dispatchers.IO) {
         tokens.clear()
         wipeRemoteData()
         preferences.edit().remove(KEY_LAST_USER_ID).apply()
         _signedIn.value = false
     }
 
-    override fun onSessionExpired() = runBlocking { signOutLocally() }
+    override fun onSessionExpired() {
+        runBlocking { signOutLocally() }
+    }
 
     private suspend fun wipeRemoteData() {
         remoteDao.clearAllRemote()

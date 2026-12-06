@@ -19,9 +19,12 @@ data class UserSearchItem(
 data class UserSearchResult(val query: String, val items: List<UserSearchItem>, val complete: Boolean)
 
 /** Same normalization as the server (trim + lowercase) so cache keys match what was searched. */
-fun normalizeSearchQuery(raw: String): String = raw.trim().lowercase()
+fun normalizeSearchQuery(raw: String): String = raw.trim().lowercase().take(MAX_SEARCH_LENGTH)
 
 const val MIN_SEARCH_LENGTH = 2
+
+/** Server answers 400 outside 2..20 characters after trim (§2, §3.1). */
+const val MAX_SEARCH_LENGTH = 20
 
 fun parseUserSearch(query: String, json: JSONObject): UserSearchResult {
     val array = json.optJSONArray("items")

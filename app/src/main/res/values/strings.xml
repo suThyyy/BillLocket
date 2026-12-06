@@ -787,5 +787,6 @@
     <string name="net_error_bad_url">Địa chỉ máy chủ không hợp lệ</string>
     <string name="net_error_already_friends">Hai bạn đã là bạn bè</string>
     <string name="net_error_request_pending">Đã có lời mời đang chờ</string>
+    <string name="net_error_request_not_pending">Lời mời này không còn chờ xử lý. Hãy làm mới.</string>
     <string name="net_error_request_not_allowed">Chưa thể gửi lời mời cho người này</string>
 </resources>
