@@ -7,6 +7,10 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.billlocket.app.data.local.entity.RemoteFriendshipEntity
+import com.billlocket.app.data.local.entity.RemoteNotificationEntity
+import com.billlocket.app.data.local.entity.RemoteShareBillEntity
+import com.billlocket.app.data.local.entity.RemoteShareBillParticipantEntity
+import com.billlocket.app.data.local.entity.RemoteShareBillWithParticipants
 import com.billlocket.app.data.local.entity.SyncStateEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -68,6 +72,107 @@ interface RemoteDao {
     @Query("DELETE FROM remote_friendships")
     suspend fun clearFriendships()
 
+    // --- share bills ---
+
+    @Transaction
+    @Query("SELECT * FROM remote_share_bills ORDER BY updated_at DESC, id DESC")
+    fun observeShareBills(): Flow<List<RemoteShareBillWithParticipants>>
+
+    @Transaction
+    @Query("SELECT * FROM remote_share_bills WHERE id = :id")
+    fun observeShareBill(id: String): Flow<RemoteShareBillWithParticipants?>
+
+    @Query("SELECT id FROM remote_share_bills")
+    suspend fun shareBillIds(): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertShareBills(items: List<RemoteShareBillEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertShareBillParticipants(items: List<RemoteShareBillParticipantEntity>)
+
+    @Query("DELETE FROM remote_share_bill_participants WHERE share_bill_id IN (:billIds)")
+    suspend fun deleteParticipantsOf(billIds: List<String>)
+
+    @Query("DELETE FROM remote_share_bills WHERE id IN (:ids)")
+    suspend fun deleteShareBillsById(ids: List<String>)
+
+    @Query("DELETE FROM remote_share_bills")
+    suspend fun clearShareBills()
+
+    /** Replaces bills and their participant rows (participants are always rewritten whole for the given bills). */
+    @Transaction
+    suspend fun upsertShareBills(bills: List<RemoteShareBillWithParticipants>) {
+        if (bills.isEmpty()) return
+        deleteParticipantsOf(bills.map { it.bill.id })
+        upsertShareBillRows(bills.map { it.bill })
+        insertShareBillParticipants(bills.flatMap { it.participants })
+    }
+
+    @Upsert
+    suspend fun upsertShareBillRows(items: List<RemoteShareBillEntity>)
+
+    /** FULL (CŨ): wipe every bill (participants cascade) and write the downloaded list. */
+    @Transaction
+    suspend fun replaceShareBills(bills: List<RemoteShareBillWithParticipants>, syncState: SyncStateEntity?) {
+        clearShareBills()
+        insertShareBills(bills.map { it.bill })
+        insertShareBillParticipants(bills.flatMap { it.participants })
+        syncState?.let { upsertSyncState(it) }
+    }
+
+    /** SWR/ETAG: upsert what came back, drop bills the server no longer lists. */
+    @Transaction
+    suspend fun mergeShareBills(bills: List<RemoteShareBillWithParticipants>, syncState: SyncStateEntity?) {
+        val keep = bills.mapTo(HashSet()) { it.bill.id }
+        val stale = shareBillIds().filterNot(keep::contains)
+        if (stale.isNotEmpty()) deleteShareBillsById(stale)
+        upsertShareBills(bills)
+        syncState?.let { upsertSyncState(it) }
+    }
+
+    // --- notifications ---
+
+    @Query("SELECT * FROM remote_notifications ORDER BY created_at DESC, id DESC")
+    fun observeNotifications(): Flow<List<RemoteNotificationEntity>>
+
+    @Query("SELECT COUNT(*) FROM remote_notifications WHERE read_at IS NULL")
+    fun observeUnreadNotificationCount(): Flow<Int>
+
+    @Query("SELECT id FROM remote_notifications")
+    suspend fun notificationIds(): List<String>
+
+    @Query("SELECT * FROM remote_notifications WHERE id = :id")
+    suspend fun notification(id: String): RemoteNotificationEntity?
+
+    @Upsert
+    suspend fun upsertNotifications(items: List<RemoteNotificationEntity>)
+
+    @Query("DELETE FROM remote_notifications WHERE id IN (:ids)")
+    suspend fun deleteNotificationsById(ids: List<String>)
+
+    @Query("UPDATE remote_notifications SET read_at = :readAt WHERE id = :id AND read_at IS NULL")
+    suspend fun markNotificationRead(id: String, readAt: Long)
+
+    @Query("DELETE FROM remote_notifications")
+    suspend fun clearNotifications()
+
+    @Transaction
+    suspend fun replaceNotifications(items: List<RemoteNotificationEntity>, syncState: SyncStateEntity?) {
+        clearNotifications()
+        upsertNotifications(items)
+        syncState?.let { upsertSyncState(it) }
+    }
+
+    @Transaction
+    suspend fun mergeNotifications(items: List<RemoteNotificationEntity>, syncState: SyncStateEntity?) {
+        val keep = items.mapTo(HashSet()) { it.id }
+        val stale = notificationIds().filterNot(keep::contains)
+        if (stale.isNotEmpty()) deleteNotificationsById(stale)
+        upsertNotifications(items)
+        syncState?.let { upsertSyncState(it) }
+    }
+
     @Query("DELETE FROM sync_state")
     suspend fun clearSyncState()
 
@@ -75,6 +180,8 @@ interface RemoteDao {
     @Transaction
     suspend fun clearAllRemote() {
         clearFriendships()
+        clearShareBills()
+        clearNotifications()
         clearSyncState()
     }
 }
