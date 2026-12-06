@@ -469,3 +469,8 @@ Câu chuyện demo vẫn liền mạch: chụp hóa đơn (N1/N2) → tạo bill
 | M3 | 22:00 T4 09/12 | Chốt code. Bản benchmark build được. Kịch bản demo chạy trọn |
 | M4 | Tối T5 10/12 | Đủ CSV số đo N1, N2, N3, N5, N6. Nháp các mục báo cáo |
 | M5 | T6 11/12 | Nộp BAO-CAO-V3 + slide |
+
+### 11.7 Lưu ý môi trường build (máy GOVITA-VU)
+- JDK mặc định là 25, Gradle 8.11 **không chạy được**. Build app bằng JDK của Android Studio: `JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"` (hoặc `C:\Program Files\Java\jdk-17`).
+- Lần build đầu có thể lỗi `packageBefore` vì file tạm bị khóa, chạy lại là qua.
+- Bản V2 (`88bad6c`): benchmark 49,35 MB (≈47 MiB, khớp báo cáo), before 63,9 MB. Lưu ở `D:\Backup_BillLocket�6-12-06_pre-expansionpk\`.
