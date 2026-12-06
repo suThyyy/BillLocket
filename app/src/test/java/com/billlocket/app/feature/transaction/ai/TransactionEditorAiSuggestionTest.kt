@@ -10,6 +10,7 @@ import com.billlocket.app.feature.transaction.MainDispatcherRule
 import com.billlocket.app.feature.transaction.draft.*
 import com.billlocket.app.feature.transaction.editor.*
 import com.billlocket.app.feature.transaction.quickentry.*
+import com.billlocket.app.perf.PerfFlags
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -779,6 +780,48 @@ class TransactionEditorAiSuggestionTest {
     }
 
     @Test
+    fun `N1 optimized skips parallel ML Kit when AI server is available`() = runTest {
+        PerfFlags.overrideAiImagePipelineOptimized(true)
+        val engine = FakeSuggestionEngine(CategorySuggestion(SemanticCategoryKey.FOOD_DRINK, 0.85f, listOf("food")))
+        val assistant = FakeReceiptAssistant(available = true, result = receipt())
+        val (vm, _) = createViewModel(engine = engine, initialDraft = newExpenseDraft(), receiptAssistant = assistant)
+        advanceUntilIdle()
+
+        assertEquals(1, assistant.calls)
+        assertEquals(0, engine.suggestCalls)
+        assertTrue(vm.state.value.receiptState is ReceiptSuggestionState.Ready)
+    }
+
+    @Test
+    fun `N1 optimized falls back to ML Kit when AI server fails`() = runTest {
+        PerfFlags.overrideAiImagePipelineOptimized(true)
+        val engine = FakeSuggestionEngine(CategorySuggestion(SemanticCategoryKey.FOOD_DRINK, 0.85f, listOf("food")))
+        val assistant = FakeReceiptAssistant(available = true, result = ReceiptAnalysis.Failed(ReceiptFailure.NETWORK))
+        val (vm, _) = createViewModel(engine = engine, initialDraft = newExpenseDraft(), receiptAssistant = assistant)
+        advanceUntilIdle()
+
+        assertEquals(1, assistant.calls)
+        assertEquals(1, engine.suggestCalls)
+        assertTrue(vm.state.value.suggestionState is CategorySuggestionState.Suggested)
+    }
+
+    @Test
+    fun `N1 legacy keeps parallel ML Kit alongside AI server`() = runTest {
+        PerfFlags.overrideAiImagePipelineOptimized(false)
+        try {
+            val engine = FakeSuggestionEngine(CategorySuggestion(SemanticCategoryKey.FOOD_DRINK, 0.85f, listOf("food")))
+            val assistant = FakeReceiptAssistant(available = true, result = receipt())
+            val (_, _) = createViewModel(engine = engine, initialDraft = newExpenseDraft(), receiptAssistant = assistant)
+            advanceUntilIdle()
+
+            assertEquals(1, assistant.calls)
+            assertEquals(1, engine.suggestCalls)
+        } finally {
+            PerfFlags.overrideAiImagePipelineOptimized(true)
+        }
+    }
+
+    @Test
     fun `manual category choice withdraws the receipt category`() = runTest {
         val assistant = FakeReceiptAssistant(available = true, result = receipt())
         val (vm, _) = createViewModel(initialDraft = newExpenseDraft(), receiptAssistant = assistant)
@@ -872,40 +915,92 @@ class TransactionEditorAiSuggestionTest {
     // Clock 1700000000000 is 2023-11-15 in Asia/Ho_Chi_Minh, so "hôm qua" is epoch day 19675.
     @Test
     fun `quick entry with the server fills the form and can be undone`() = runTest {
+        PerfFlags.overrideQuickEntryRuleFirst(false)
+        try {
+            val assistant = FakeQuickEntryAssistant(
+                available = true,
+                result = QuickEntryAnalysis.Success(
+                    QuickEntryParse(TransactionType.EXPENSE, 50_000L, shoppingCategory.id, defaultAccount.id, null, "Phở"),
+                ),
+            )
+            val sentence = "Ăn phở 50 nghìn tiền mặt hôm qua"
+            val (vm, _) = createViewModel(initialDraft = newExpenseDraft(note = sentence, images = emptyList()), quickEntryAssistant = assistant)
+            advanceUntilIdle()
+            val before = vm.state.value
+
+            vm.onAction(TransactionEditorAction.QuickEntry(sentence, QuickEntrySource.NOTE))
+            advanceUntilIdle()
+
+            val state = vm.state.value
+            assertEquals(sentence, assistant.lastText)
+            assertEquals("50000", state.amountText)
+            assertEquals(shoppingCategory.id, state.selectedCategoryId)
+            assertEquals("Phở", state.note)
+            assertEquals(19675L, state.occurred?.localDateEpochDay)
+            val applied = state.quickEntryState as QuickEntryState.Applied
+            assertTrue(applied.usedServer && applied.canUndo)
+            assertTrue(applied.filled.containsAll(setOf(QuickEntryField.AMOUNT, QuickEntryField.CATEGORY, QuickEntryField.DATE, QuickEntryField.NOTE)))
+            assertFalse(QuickEntryField.TYPE in applied.filled)
+
+            vm.onAction(TransactionEditorAction.UndoQuickEntry)
+            advanceUntilIdle()
+
+            val undone = vm.state.value
+            assertEquals(before.amountText, undone.amountText)
+            assertEquals(before.selectedCategoryId, undone.selectedCategoryId)
+            assertEquals(sentence, undone.note)
+            assertEquals(before.occurred, undone.occurred)
+            assertEquals(QuickEntryState.Idle, undone.quickEntryState)
+        } finally {
+            PerfFlags.overrideQuickEntryRuleFirst(true)
+        }
+    }
+
+    @Test
+    fun `N2 quickEntryRuleFirst bypasses server when local rules are confident`() = runTest {
+        PerfFlags.overrideQuickEntryRuleFirst(true)
         val assistant = FakeQuickEntryAssistant(
             available = true,
             result = QuickEntryAnalysis.Success(
-                QuickEntryParse(TransactionType.EXPENSE, 50_000L, shoppingCategory.id, defaultAccount.id, null, "Phở"),
+                QuickEntryParse(TransactionType.EXPENSE, 50_000L, shoppingCategory.id, defaultAccount.id, null, "Server"),
             ),
         )
-        val sentence = "Ăn phở 50 nghìn tiền mặt hôm qua"
-        val (vm, _) = createViewModel(initialDraft = newExpenseDraft(note = sentence, images = emptyList()), quickEntryAssistant = assistant)
+        val sentence = "Mua sắm shopee 250k hôm qua tiền mặt"
+        val (vm, _) = createViewModel(initialDraft = newExpenseDraft(images = emptyList()), quickEntryAssistant = assistant)
         advanceUntilIdle()
-        val before = vm.state.value
 
         vm.onAction(TransactionEditorAction.QuickEntry(sentence, QuickEntrySource.NOTE))
         advanceUntilIdle()
 
         val state = vm.state.value
-        assertEquals(sentence, assistant.lastText)
-        assertEquals("50000", state.amountText)
+        assertEquals(0, assistant.calls)
+        assertEquals("250000", state.amountText)
         assertEquals(shoppingCategory.id, state.selectedCategoryId)
-        assertEquals("Phở", state.note)
         assertEquals(19675L, state.occurred?.localDateEpochDay)
         val applied = state.quickEntryState as QuickEntryState.Applied
-        assertTrue(applied.usedServer && applied.canUndo)
-        assertTrue(applied.filled.containsAll(setOf(QuickEntryField.AMOUNT, QuickEntryField.CATEGORY, QuickEntryField.DATE, QuickEntryField.NOTE)))
-        assertFalse(QuickEntryField.TYPE in applied.filled)
+        assertFalse(applied.usedServer)
+        assertNull(applied.failure)
+    }
 
-        vm.onAction(TransactionEditorAction.UndoQuickEntry)
+    @Test
+    fun `N2 quickEntryRuleFirst falls back to server when sentence is ambiguous`() = runTest {
+        PerfFlags.overrideQuickEntryRuleFirst(true)
+        val assistant = FakeQuickEntryAssistant(
+            available = true,
+            result = QuickEntryAnalysis.Success(
+                QuickEntryParse(TransactionType.EXPENSE, 25_000L, foodCategory.id, defaultAccount.id, null, "Trà sữa"),
+            ),
+        )
+        val sentence = "Chi linh tinh hai lăm nghìn cho bạn"
+        val (vm, _) = createViewModel(initialDraft = newExpenseDraft(images = emptyList()), quickEntryAssistant = assistant)
         advanceUntilIdle()
 
-        val undone = vm.state.value
-        assertEquals(before.amountText, undone.amountText)
-        assertEquals(before.selectedCategoryId, undone.selectedCategoryId)
-        assertEquals(sentence, undone.note)
-        assertEquals(before.occurred, undone.occurred)
-        assertEquals(QuickEntryState.Idle, undone.quickEntryState)
+        vm.onAction(TransactionEditorAction.QuickEntry(sentence, QuickEntrySource.NOTE))
+        advanceUntilIdle()
+
+        assertEquals(1, assistant.calls)
+        val applied = vm.state.value.quickEntryState as QuickEntryState.Applied
+        assertTrue(applied.usedServer)
     }
 
     @Test

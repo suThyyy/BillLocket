@@ -12,6 +12,11 @@
             android:name=".perf.PerfSeedActivity"
             android:exported="true"
             android:theme="@style/Theme.BillLocket" />
+        <!-- Repeatable N1 image pipeline benchmark (CŨ vs MỚI JPEG/WebP). -->
+        <activity
+            android:name=".perf.AiPipelineBenchActivity"
+            android:exported="true"
+            android:theme="@style/Theme.BillLocket" />
         <!-- Before/after switch + timings (docs/04-do-luong/21). Second launcher icon for demos. -->
         <activity
             android:name=".perf.PerfControlActivity"

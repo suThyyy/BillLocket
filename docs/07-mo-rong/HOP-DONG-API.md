@@ -68,6 +68,22 @@
 | DELETE | `/friendships/{id}` | Người gửi hủy lời mời đang pending, hoặc một trong hai bên xóa bạn → 204. Server đặt `DeletedAt` (tombstone) |
 | GET | `/friendships?view=friends\|incoming\|outgoing&cursor=&limit=` **[ETag]** | Sắp xếp `updatedAt DESC, id DESC`. Item đã xóa trả `deleted:true` trong 30 ngày, để app biết mà xóa khỏi cache |
 
+### 3.1 Quy ước đã chốt sau khi hiện thực (W1, 06/12) — app PHẢI theo
+
+1. accept/reject: không thuộc cặp → 404 `NOT_FOUND`. Người gửi tự accept/reject → 403 `FORBIDDEN`. Không còn pending → 409 `REQUEST_NOT_PENDING`. Người nhận gọi DELETE trên lời mời pending → 403 (phải dùng `/reject`). DELETE trên bản ghi đã xóa/đã từ chối → 204 (idempotent).
+2. Item `deleted:true` có thể mang `status` cuối (`accepted|pending|rejected`). App chỉ cần **xóa khỏi cache theo `id`**.
+   - View `friends` = accepted, cộng bạn đã xóa trong ≤30 ngày.
+   - View `incoming`/`outgoing` = pending, cộng lời mời đã hủy/bị từ chối trong ≤30 ngày.
+   - Lời mời được chấp nhận rời khỏi incoming/outgoing **không** để lại tombstone, cùng `id` sẽ xuất hiện ở `friends`. Vì vậy khi nhận sự kiện accepted, app nên làm mới cả hai view.
+3. 409 `REQUEST_ALREADY_PENDING` có thêm `direction: outgoing|incoming`. Nếu `incoming` (phía kia đã mời mình) thì hiện nút Chấp nhận với `friendshipId`.
+4. `complete` = server đã trả **hết** kết quả khớp (server lấy limit+1 dòng để biết).
+5. `limit` ngoài 1..50 bị kẹp về khoảng này, không trả 400.
+6. ETag phụ thuộc `view`, **không phụ thuộc `limit`**, nên app phải giữ `limit` cố định cho trang đầu của mỗi view.
+7. Rate limit search cấu hình được qua `RateLimiting:UserSearchPerMinute` (mặc định 30). **Khi đo N6 chế độ CŨ** (mỗi ký tự một request) đặt 1000 trong `appsettings.Local.json`, để kết quả đo không bị 429 làm nhiễu.
+8. Mọi thời gian JSON của toàn API là UTC có hậu tố `Z`, kể cả `/auth/*` và `/users/me`.
+9. Cooldown 7 ngày sau khi bị từ chối chỉ áp cho **người đã gửi**. Người đã từ chối có thể chủ động mời lại ngay.
+10. Gửi lại lời mời sau khi đã hủy/xóa bạn/bị từ chối sẽ **tái sử dụng cùng `id`**.
+
 ## 4. ShareBill (Kịch bản 0: chia đều + chia tùy chỉnh số tiền từng người)
 
 `ShareBillDto`:
@@ -129,7 +145,7 @@ share_i = base + (i < R ? 1 : 0)   với i là chỉ số sau khi sắp xếp
 ```
 Bảo đảm Σ phần = T và hai người bất kỳ lệch nhau tối đa 1 ₫. Bản tổng quát có trọng số và chia theo món nằm ở mục 5 của kế hoạch tổng, dời sang sau khi nộp.
 
-**Bộ vector test chung** (lưu ở `docs/07-mo-rong/split-vectors.json`, xUnit và JUnit cùng đọc):
+**Bộ vector test chung** (ĐÃ TẠO: `docs/07-mo-rong/split-vectors.json`, gồm equal, custom và customRebalance cho UI; xUnit và JUnit cùng đọc):
 `[{T:600000,n:3,→[200000,200000,200000]}, {T:100000,n:3,→[33334,33333,33333]}, {T:1,n:2,→[1,0]}, {T:1000000000,n:7,→[142857143,142857143,142857143,142857143,142857143,142857143,142857142]}]`
 
 ## 7. Schema (EF Core, SQL Server)
@@ -158,7 +174,7 @@ Mọi cột UserId là `nvarchar(450)`, FK về `AspNetUsers` dùng `DeleteBehav
 **Room** (migration do **TV3** sở hữu, TV4 gửi yêu cầu bảng cho TV3):
 - `remote_friendships`, `remote_share_bills`, `remote_share_bill_participants`, `remote_notifications`.
 - `sync_state(endpointKey PK, etag, serverTime, updatedAt)`.
-- `ai_result_cache(sha256 PK, json, createdAt)` — bảng của TV4.
+- ~~`ai_result_cache`~~ → **đổi (QĐ-24):** cache AI dùng file JSON trong `cacheDir/ai-cache/`, key = SHA-256(byte ảnh nguồn + categoryIds + locale), LRU 100 mục / 2 MB (`PersistentAiResultCache.kt`). Lý do: không đụng migration Room của W2, và khi cache hit thì bỏ qua được cả bước decode ảnh.
 - `transaction_receipt_items(id, transactionId FK, name, quantity, unitPrice, lineTotal, sortOrder)` — bảng của TV4.
 
 **PerfFlags mới** (file `PerfFlags.kt` do **TV4** sở hữu, TV3 gửi yêu cầu flag cho TV4):
@@ -166,6 +182,7 @@ Mọi cột UserId là `nvarchar(450)`, FK về `AspNetUsers` dùng `DeleteBehav
 | Flag | Bài | Ghi chú |
 |---|---|---|
 | `aiImagePipelineOptimized` | N1 | |
+| `aiImageUseWebp`, `aiImageQuality` | N1 (phụ) | Thử nghiệm WebP lossy và chất lượng nén, mặc định JPEG q85 |
 | `aiPersistentCache` | N2 | |
 | `quickEntryRuleFirst` | N2 | |
 | `syncMode` | N3 | enum `FULL` / `SWR` / `ETAG` |
@@ -181,3 +198,23 @@ Mỗi flag có nhãn CŨ/MỚI, được ghi qua `PerfStats.record`, có nút g�
 - Parse JSON bằng `org.json` như code hiện có.
 
 **Tách tài khoản:** khi đăng xuất hoặc đăng nhập user khác thì xóa toàn bộ các bảng `remote_*` và `sync_state` trong một transaction, hủy WorkManager có tag `sync`. Sổ chi tiêu cá nhân giữ nguyên.
+
+## 9. AI service (`billlocket-ai-service`, nhánh feat/mo-rong) — bổ sung 06/12
+
+`POST /v1/receipts/extract`: response giữ nguyên các trường cũ (tương thích ngược), thêm các trường sau:
+- `discounts: [{label, amount}]`, `surcharges: [{label, amount}]` (đã chuẩn hóa, VND nguyên, không có thì `[]`)
+- `usage: {prompt_tokens, completion_tokens}` (tùy chọn, có khi upstream trả về)
+- Header: `Server-Timing` (read, preprocess, queue, upstream, parse), `X-Cache: HIT|MISS` (khi bật cache), `X-Replay: 1` (khi trả từ thư mục replay)
+
+Cờ env, mặc định đều là hành vi CŨ:
+
+| Biến | Mặc định | Bài |
+|---|---|---|
+| `AI_RECEIPT_COMPACT_SCHEMA` | `false` | N2 |
+| `AI_SKIP_REENCODE` | `false` | N2 |
+| `AI_RESULT_CACHE_TTL_S` | `0` (tắt) | N2 |
+| `AI_RESULT_CACHE_MAX_ITEMS` | `256` | N2 |
+| `AI_REPLAY_DIR` | rỗng (tắt) | D6, chỉ dùng khi demo, **không dùng khi đo** |
+| `AI_REPLAY_RECORD` | `false` | D6 |
+
+App không cần đổi gì để tương thích. Parser phía app (W3, đã gộp) đọc `items: [{name, quantity, unit_price, line_total}]`, `date`, `scene`, `discounts`/`surcharges: [{label, amount}]`. Thiếu trường nào thì bỏ qua, không lỗi.

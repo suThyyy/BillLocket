@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:networkSecurityConfig="@xml/network_security_config_debug">
         <activity
+            android:name=".perf.AiPipelineBenchActivity"
+            android:exported="true"
+            android:theme="@style/Theme.BillLocket" />
+        <activity
             android:name=".debug.MonthlyRecapDemoActivity"
             android:exported="true"
             android:label="Demo Seeder Tháng 9-10/2026"

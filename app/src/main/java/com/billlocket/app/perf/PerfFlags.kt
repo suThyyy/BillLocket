@@ -130,6 +130,9 @@ object PerfFlags {
         setLocationOptimized(context, enabled)
         setSaveOptimized(context, enabled)
         setDeferredStartup(context, enabled)
+        setAiImagePipelineOptimized(context, enabled)
+        setAiPersistentCache(context, enabled)
+        setQuickEntryRuleFirst(context, enabled)
         setNetworkFlags(context, enabled)
     }
 
@@ -142,6 +145,7 @@ object PerfFlags {
         sqlAggregation = prefs(context).getBoolean(KEY_SQL_AGGREGATION, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
         pagingSearch = prefs(context).getBoolean(KEY_PAGING_SEARCH, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
         deferredStartup = prefs(context).getBoolean(KEY_DEFERRED_STARTUP, com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON)
+        loadAiFlags(context)
         loadNetworkFlags(context)
     }
 
@@ -179,6 +183,99 @@ object PerfFlags {
     }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    // --- mo-rong: ai ---
+    private const val KEY_AI_IMAGE_PIPELINE = "ai_image_pipeline_optimized"
+    private const val KEY_AI_IMAGE_USE_WEBP = "ai_image_use_webp"
+    private const val KEY_AI_IMAGE_QUALITY = "ai_image_quality"
+    private const val KEY_AI_PERSISTENT_CACHE = "ai_persistent_cache"
+    private const val KEY_QUICK_ENTRY_RULE_FIRST = "quick_entry_rule_first"
+
+    const val DEFAULT_AI_IMAGE_QUALITY = 85
+
+    @Volatile
+    var aiImagePipelineOptimized: Boolean = true
+        private set
+
+    val aiImagePipelineLabel: String get() = if (aiImagePipelineOptimized) "MỚI" else "CŨ"
+
+    internal fun overrideAiImagePipelineOptimized(enabled: Boolean) {
+        aiImagePipelineOptimized = enabled
+    }
+
+    fun setAiImagePipelineOptimized(context: Context, enabled: Boolean) {
+        aiImagePipelineOptimized = enabled
+        prefs(context).edit().putBoolean(KEY_AI_IMAGE_PIPELINE, enabled).apply()
+    }
+
+    @Volatile
+    var aiImageUseWebp: Boolean = false
+        private set
+
+    val aiImageFormatLabel: String get() = if (aiImageUseWebp) "WebP" else "JPEG"
+
+    internal fun overrideAiImageUseWebp(enabled: Boolean) {
+        aiImageUseWebp = enabled
+    }
+
+    fun setAiImageUseWebp(context: Context, enabled: Boolean) {
+        aiImageUseWebp = enabled
+        prefs(context).edit().putBoolean(KEY_AI_IMAGE_USE_WEBP, enabled).apply()
+    }
+
+    @Volatile
+    var aiImageQuality: Int = DEFAULT_AI_IMAGE_QUALITY
+        private set
+
+    internal fun overrideAiImageQuality(quality: Int) {
+        aiImageQuality = quality.coerceIn(50, 100)
+    }
+
+    fun setAiImageQuality(context: Context, quality: Int) {
+        val clamped = quality.coerceIn(50, 100)
+        aiImageQuality = clamped
+        prefs(context).edit().putInt(KEY_AI_IMAGE_QUALITY, clamped).apply()
+    }
+
+    @Volatile
+    var aiPersistentCache: Boolean = true
+        private set
+
+    val aiPersistentCacheLabel: String get() = if (aiPersistentCache) "MỚI" else "CŨ"
+
+    internal fun overrideAiPersistentCache(enabled: Boolean) {
+        aiPersistentCache = enabled
+    }
+
+    fun setAiPersistentCache(context: Context, enabled: Boolean) {
+        aiPersistentCache = enabled
+        prefs(context).edit().putBoolean(KEY_AI_PERSISTENT_CACHE, enabled).apply()
+    }
+
+    @Volatile
+    var quickEntryRuleFirst: Boolean = true
+        private set
+
+    val quickEntryRuleFirstLabel: String get() = if (quickEntryRuleFirst) "MỚI" else "CŨ"
+
+    internal fun overrideQuickEntryRuleFirst(enabled: Boolean) {
+        quickEntryRuleFirst = enabled
+    }
+
+    fun setQuickEntryRuleFirst(context: Context, enabled: Boolean) {
+        quickEntryRuleFirst = enabled
+        prefs(context).edit().putBoolean(KEY_QUICK_ENTRY_RULE_FIRST, enabled).apply()
+    }
+
+    private fun loadAiFlags(context: Context) {
+        val p = prefs(context)
+        val def = com.billlocket.app.BuildConfig.PERF_DEFAULTS_ON
+        aiImagePipelineOptimized = p.getBoolean(KEY_AI_IMAGE_PIPELINE, def)
+        aiImageUseWebp = p.getBoolean(KEY_AI_IMAGE_USE_WEBP, false)
+        aiImageQuality = p.getInt(KEY_AI_IMAGE_QUALITY, DEFAULT_AI_IMAGE_QUALITY).coerceIn(50, 100)
+        aiPersistentCache = p.getBoolean(KEY_AI_PERSISTENT_CACHE, def)
+        quickEntryRuleFirst = p.getBoolean(KEY_QUICK_ENTRY_RULE_FIRST, def)
+    }
 
     // --- mo-rong: network ---
 
