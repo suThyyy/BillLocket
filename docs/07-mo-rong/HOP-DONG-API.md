@@ -113,6 +113,22 @@
 
 *Dời sang sau khi nộp: `splitMode: by_item`, `items[]`, `discountMinor`, `surchargeMinor`.*
 
+### 4.1 Quy ước đã chốt sau khi hiện thực (W5, 06/12) — app PHẢI theo
+
+1. **Idempotent:** claim-paid khi đã claimed/confirmed, hoặc confirm khi đã confirmed → **200** trả DTO hiện tại (no-op, không sinh thông báo mới).
+2. **409 `BILL_NOT_OPEN`** (mã mới): claim hoặc confirm trên bill đã hủy; DELETE bill đã settled. DELETE bill đã hủy → 204.
+3. **Phân quyền:** người không thuộc bill → 404. Participant gọi confirm hoặc DELETE → 403. Confirm một `userId` không có trong bill → 404.
+4. **`NOT_FRIENDS`** có extension `userIds` (danh sách người chưa là bạn) để app đánh dấu đúng người.
+5. **`includeMe:false`:** chủ bill không chia tiền nhưng vẫn thấy bill và vẫn được tính vào giới hạn 2–20 người. Nếu chủ bill có trong `participantUserIds` thì coi như `includeMe:true`.
+6. **Idempotency-Key:**
+   - Response được phát lại có header `Idempotent-Replayed: true`.
+   - **Chỉ response 2xx được lưu.** Request bị 4xx thì gửi lại cùng key sẽ chạy lại.
+   - Server không so body giữa các lần gửi cùng key, nên app **không được dùng lại key cho nội dung khác**.
+   - Thiếu header → 400 `VALIDATION_FAILED`.
+7. **Thứ tự `/notifications`:** server trả theo `updatedAt DESC` để ETag/đồng bộ thống nhất với các danh sách khác (đánh dấu đã đọc cũng làm đổi `updatedAt`). **App hiển thị theo `createdAt DESC`** từ cache Room. (QĐ-35)
+8. **Server-Timing:** `POST /share-bills` trả header `Server-Timing: app;dur=<ms>`. Dùng để đo chênh lệch giữa `Notifications:DispatchMode` Inline (CŨ) và Outbox (MỚI) với nhóm 2/5/10/20 người, giả lập chi phí gửi bằng `Notifications:FakeSendDelayMs`.
+9. **FCM:** backend dùng FirebaseAdmin 3.7.1 và bật khi `Fcm:CredentialPath` trỏ tới file có thật. Registration token bị Google đánh dấu deprecated, nên sau khi nộp sẽ cân nhắc chuyển sang Firebase Installation ID. Đợt này giữ registration token.
+
 ## 5. Thiết bị và thông báo
 
 | Method | Path | Ghi chú |
@@ -162,7 +178,7 @@ Mọi cột UserId là `nvarchar(450)`, FK về `AspNetUsers` dùng `DeleteBehav
 - **ShareBillParticipants**: `Id, ShareBillId (FK cascade), UserId, ShareAmountMinor bigint, PaidStatus tinyint, ClaimedPaidAt, ConfirmedAt, UpdatedAt, RowVersion`.
   - Unique `(ShareBillId, UserId)`, index `(UserId, UpdatedAt)`.
 - **IdempotencyRecords**: `Id, UserId, IdempotencyKey nvarchar(64), Endpoint nvarchar(100), StatusCode int, ResponseJson nvarchar(max), CreatedAt, ExpiresAt`.
-  - Unique `(UserId, IdempotencyKey, Endpoint)`.
+  - Unique `(UserId, IdempotencyKey, Endpoint)`, index `(ExpiresAt)` cho job dọn.
 - **DeviceTokens**: `Id, UserId, Token nvarchar(512), Platform tinyint, AppId nvarchar(100), UpdatedAt, LastSeenAt, RevokedAt NULL`.
   - Unique `(Token)`, index `(UserId, RevokedAt)`.
 - **NotificationOutbox**: `Id, RecipientUserId, Type nvarchar(40), EntityId uniqueidentifier, CollapseKey nvarchar(100), Title nvarchar(200), Body nvarchar(500), PayloadJson nvarchar(2000), ReadAt NULL, DeliveryStatus tinyint (Pending=1, Sent=2, DeadLetter=3), RetryCount int, NextAttemptAt, CreatedAt, SentAt NULL, UpdatedAt`.
