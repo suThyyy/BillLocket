@@ -1,0 +1,176 @@
+# HỢP ĐỒNG API DÙNG CHUNG — BillLocket mở rộng (v1, chốt 06/12/2026)
+
+> Nguồn sự thật duy nhất cho App (TV3, TV4), Backend (Thy) và các agent. Muốn đổi gì thì sửa file này trước rồi mới sửa code, và báo cả nhóm.
+> Kế hoạch tổng: `KE-HOACH-MO-RONG.md`. Thuộc Kịch bản 0 (nộp 11/12).
+
+## 0. Quy ước chung
+
+| Mục | Quy ước |
+|---|---|
+| Base URL | Điện thoại thật: `http://127.0.0.1:5087` (qua `adb reverse tcp:5087 tcp:5087`). Emulator: `http://10.0.2.2:5087`. Tiền tố `/api/v1` |
+| Xác thực | `Authorization: Bearer <accessToken>` (JWT, `sub` = userId GUID dạng `D` chữ thường) |
+| JSON | camelCase. Thời gian là chuỗi ISO-8601 UTC có `Z`. Tiền là `long` **VND nguyên** (hậu tố `Minor`, 1 = 1 ₫). Id là GUID string |
+| Lỗi | `application/problem+json`: `{"status":409,"title":"...","code":"ALREADY_FRIENDS", ...extensions}`. App xử lý theo `code`, không theo `title` |
+| Mã HTTP | 200/201 thành công · 204 không có body · 304 không đổi (ETag) · 400 `VALIDATION_FAILED` (kèm `errors`) · 401 · 403 `FORBIDDEN` · 404 `NOT_FOUND` · 409 xung đột · 429 `RATE_LIMITED` |
+| Danh sách | Kiểu keyset: `?cursor=&limit=` (limit mặc định 20, tối đa 50). Trả `{"items":[...],"nextCursor":"opaque"|null}` |
+| ETag | Chỉ áp dụng cho các endpoint có ghi **[ETag]**. Server trả `ETag: W/"v1-{count}-{maxUpdatedTicks}"`. App gửi `If-None-Match` → nhận **304** với body rỗng. Khi `cursor` khác rỗng thì không dùng ETag (chỉ trang đầu có ETag) |
+| Thời gian server | Mọi response danh sách đều có header `X-Server-Time` (ISO UTC). App lưu giá trị này, không dùng đồng hồ điện thoại |
+| Idempotency | Các lệnh POST tạo mới hoặc đổi trạng thái của ShareBill **bắt buộc** gửi `Idempotency-Key: <uuid>`. Gửi lại cùng key thì nhận đúng response cũ, không tạo bản ghi mới |
+
+## 1. Xác thực (ĐÃ CÓ — chỉ ghi lại để app dùng)
+
+| Method | Path | Body → Response |
+|---|---|---|
+| POST | `/auth/register` | `{email, password, displayName, userName}` → 201. `userName`: 3–20 ký tự `[a-z0-9_]`. Mật khẩu ≥8 ký tự, có hoa, thường, số và ký tự đặc biệt |
+| POST | `/auth/login` | `{email, password}` → 200 `{accessToken, tokenType:"Bearer", expiresAt, refreshToken}`. 401 nếu sai. 403 `EMAIL_NOT_CONFIRMED`. 423/429 nếu tài khoản bị khóa (giữ nguyên hành vi hiện có) |
+| POST | `/auth/refresh` | `{refreshToken}` → 200 cùng dạng với login. **Dùng lại refresh token cũ sẽ bị thu hồi cả family**, nên app bắt buộc dùng Authenticator có Mutex |
+| POST | `/auth/logout` | `{refreshToken}` → 204 |
+| GET | `/auth/confirm-email`, POST `/auth/resend-verification` | Giữ nguyên |
+
+**Thay đổi ở A0:**
+- `EmailVerification:AutoConfirmInDevelopment=true` thì đăng ký xong đăng nhập được ngay. Gửi mail lỗi thì không trả 500.
+- Ở Development không còn chuyển hướng HTTPS.
+
+## 2. Người dùng
+
+### GET `/users/me` (MỚI)
+```json
+{"userId":"…","email":"a@x.com","userName":"thy_01","displayName":"Thy","usernameChangedAt":null,"usernameChangeAvailableAt":null}
+```
+
+### GET `/users/search?q=ngu&limit=20` (MỚI, N6)
+- `q`: ≥2 ký tự. Server chuẩn hóa (trim, lowercase) rồi tìm **tiền tố** trên `NormalizedUserName` (`LIKE 'NGU%'`, `NormalizedUserName IS NOT NULL`). Không trả về chính mình.
+- Response:
+  ```json
+  {"items":[{"userId":"…","userName":"nguyen_a","displayName":"Nguyễn A","friendship":{"id":"…","status":"pending_outgoing"}|null}],"complete":true}
+  ```
+- `friendship.status` ∈ `friends | pending_outgoing | pending_incoming`. Trạng thái rejected không trả về (coi như `null`).
+- `complete=true` nghĩa là số kết quả < limit, tức đã trả hết các user khớp tiền tố. **App dựa vào cờ này để lọc trên RAM** khi người dùng gõ thêm ký tự.
+- Rate limit 30 request/phút/user → 429.
+
+### PATCH `/users/me/username` — ĐÃ CÓ.
+
+## 3. Bạn bè
+
+`FriendshipDto`:
+```json
+{"id":"…","status":"pending|accepted","direction":"incoming|outgoing|null",
+ "otherUser":{"userId":"…","userName":"…","displayName":"…"},
+ "createdAt":"…","respondedAt":null,"updatedAt":"…","deleted":false}
+```
+
+| Method | Path | Ghi chú |
+|---|---|---|
+| POST | `/friendships/requests` | `{targetUserId}` → 201 `FriendshipDto`. 404 `USER_NOT_FOUND` · 409 `REQUEST_ALREADY_PENDING`, `ALREADY_FRIENDS`, `REQUEST_NOT_ALLOWED` (từ chối chưa đủ 7 ngày / tự kết bạn với mình), `CONCURRENCY_CONFLICT`. Nếu B đã gửi lời mời cho A mà A lại gửi cho B thì trả 409 `REQUEST_ALREADY_PENDING` kèm `friendshipId` để app chuyển sang nút Chấp nhận |
+| POST | `/friendships/{id}/accept` | Chỉ người nhận được gọi → 200 `FriendshipDto`. 403 nếu không phải người nhận, 409 nếu lời mời không còn ở trạng thái pending |
+| POST | `/friendships/{id}/reject` | Như trên → 204 |
+| DELETE | `/friendships/{id}` | Người gửi hủy lời mời đang pending, hoặc một trong hai bên xóa bạn → 204. Server đặt `DeletedAt` (tombstone) |
+| GET | `/friendships?view=friends\|incoming\|outgoing&cursor=&limit=` **[ETag]** | Sắp xếp `updatedAt DESC, id DESC`. Item đã xóa trả `deleted:true` trong 30 ngày, để app biết mà xóa khỏi cache |
+
+## 4. ShareBill (bản tối thiểu cho Kịch bản 0: chỉ chia đều)
+
+`ShareBillDto`:
+```json
+{"id":"…","title":"Lẩu tối thứ 6","currencyCode":"VND","totalAmountMinor":600000,
+ "splitMode":"equal","status":"open|settled|cancelled",
+ "createdBy":{"userId":"…","userName":"…","displayName":"…"},
+ "participants":[{"userId":"…","userName":"…","displayName":"…","shareAmountMinor":200000,
+                  "paidStatus":"unpaid|claimed_paid|confirmed","claimedPaidAt":null,"confirmedAt":null}],
+ "clientTransactionId":"…|null","createdAt":"…","updatedAt":"…","deleted":false}
+```
+
+| Method | Path | Ghi chú |
+|---|---|---|
+| POST | `/share-bills` **(Idempotency-Key)** | Body: `{title (1–200), totalAmountMinor (1..1e9), participantUserIds:[...], includeMe:true, clientTransactionId?}`. Mọi người tham gia phải là bạn bè đã accepted, nếu không trả 409 `NOT_FRIENDS`. Có 2–20 người tính cả chủ bill. Server chia bằng **Largest Remainder** (mục 6) → 201 `ShareBillDto`. Phần của chủ bill tự chuyển `confirmed` |
+| GET | `/share-bills?cursor=&limit=` **[ETag]** | Gồm bill mình tạo và bill mình được thêm vào. Sắp xếp `updatedAt DESC, id DESC` |
+| GET | `/share-bills/{id}` | 404 nếu mình không thuộc bill |
+| POST | `/share-bills/{id}/participants/me/claim-paid` **(Idempotency-Key)** | `unpaid → claimed_paid` → 200 `ShareBillDto` |
+| POST | `/share-bills/{id}/participants/{userId}/confirm` **(Idempotency-Key)** | Chỉ chủ bill gọi được, `claimed_paid\|unpaid → confirmed`. Khi tất cả đã `confirmed` thì bill chuyển `settled` |
+| DELETE | `/share-bills/{id}` | Chủ bill hủy → `cancelled` + tombstone → 204 |
+
+*Dời sang sau khi nộp: `splitMode: custom|by_item`, `items[]`, `discountMinor`, `surchargeMinor`.*
+
+## 5. Thiết bị và thông báo
+
+| Method | Path | Ghi chú |
+|---|---|---|
+| PUT | `/devices/fcm-token` | `{token, platform:"android", appId:"com.billlocket.app"}` → 204. Upsert theo `token`: nếu token đang thuộc user khác thì chuyển sang user hiện tại |
+| DELETE | `/devices/fcm-token` | `{token}` → 204. App gọi khi đăng xuất, trước khi xóa JWT |
+| GET | `/notifications?cursor=&limit=` **[ETag]** | `[{id, type, entityId, title, body, createdAt, readAt}]`. Đây cũng là endpoint mà **chế độ CŨ (polling 30 s) của N5** gọi |
+| POST | `/notifications/{id}/read` | → 204 |
+
+**Các loại `type` và nội dung FCM data message** (chỉ dùng *data*, không dùng *notification* payload, để app tự quyết cách hiển thị):
+
+| type | Người nhận | data |
+|---|---|---|
+| `friend_request` | người được mời | `{type, notificationId, entityId: friendshipId, actorName}` |
+| `friend_accepted` | người đã gửi lời mời | như trên |
+| `bill_added` | mọi người tham gia trừ chủ bill | `{type, notificationId, entityId: shareBillId, actorName, amountMinor}` |
+| `bill_claimed_paid` | chủ bill | `{…, entityId: shareBillId, actorName}` |
+| `bill_confirmed` | người vừa được xác nhận | như trên |
+
+- `collapse_key` = `type:entityId`, `priority=high`, `ttl=1h`.
+- Khi nhận message, app hiển thị thông báo (gom nhóm theo `type` bằng `setGroup`) rồi tải lại trang đầu của danh sách tương ứng, có gửi `If-None-Match`.
+
+## 6. Thuật toán chia đều (Largest Remainder) — Backend và App phải cho kết quả giống hệt
+
+```
+input: T (long > 0), participants sắp xếp theo userId tăng dần (ordinal), n = số người
+base = T / n            (chia nguyên)
+R    = T - base * n     (0 ≤ R < n)
+share_i = base + (i < R ? 1 : 0)   với i là chỉ số sau khi sắp xếp
+```
+Bảo đảm Σ phần = T và hai người bất kỳ lệch nhau tối đa 1 ₫. Bản tổng quát có trọng số và chia theo món nằm ở mục 5 của kế hoạch tổng, dời sang sau khi nộp.
+
+**Bộ vector test chung** (lưu ở `docs/07-mo-rong/split-vectors.json`, xUnit và JUnit cùng đọc):
+`[{T:600000,n:3,→[200000,200000,200000]}, {T:100000,n:3,→[33334,33333,33333]}, {T:1,n:2,→[1,0]}, {T:1000000000,n:7,→[142857143,142857143,142857143,142857143,142857143,142857143,142857142]}]`
+
+## 7. Schema (EF Core, SQL Server)
+
+Mọi cột UserId là `nvarchar(450)`, FK về `AspNetUsers` dùng `DeleteBehavior.NoAction`, `RowVersion` dùng `.IsRowVersion()`.
+
+- **Friendships**: các cột đã có + `DeletedAt datetimeoffset NULL`.
+  - Unique `(UserLowId, UserHighId)`.
+  - Index `(AddresseeId, Status, UpdatedAt)`, `(RequesterId, Status, UpdatedAt)`, `(UserLowId, UpdatedAt)`, `(UserHighId, UpdatedAt)`.
+- **ShareBills** (migration nâng cấp bảng đã có):
+  - `Title nvarchar(200)`, `CurrencyCode char(3) default 'VND'`.
+  - Thêm `CreatedByUserId`, `SplitMode tinyint`, `Status tinyint`, `ClientTransactionId nvarchar(64) NULL`, `UpdatedAt`, `DeletedAt NULL`, `RowVersion`.
+  - Index `(CreatedByUserId, UpdatedAt)`.
+- **ShareBillParticipants**: `Id, ShareBillId (FK cascade), UserId, ShareAmountMinor bigint, PaidStatus tinyint, ClaimedPaidAt, ConfirmedAt, UpdatedAt, RowVersion`.
+  - Unique `(ShareBillId, UserId)`, index `(UserId, UpdatedAt)`.
+- **IdempotencyRecords**: `Id, UserId, IdempotencyKey nvarchar(64), Endpoint nvarchar(100), StatusCode int, ResponseJson nvarchar(max), CreatedAt, ExpiresAt`.
+  - Unique `(UserId, IdempotencyKey, Endpoint)`.
+- **DeviceTokens**: `Id, UserId, Token nvarchar(512), Platform tinyint, AppId nvarchar(100), UpdatedAt, LastSeenAt, RevokedAt NULL`.
+  - Unique `(Token)`, index `(UserId, RevokedAt)`.
+- **NotificationOutbox**: `Id, RecipientUserId, Type nvarchar(40), EntityId uniqueidentifier, CollapseKey nvarchar(100), Title nvarchar(200), Body nvarchar(500), PayloadJson nvarchar(2000), ReadAt NULL, DeliveryStatus tinyint (Pending=1, Sent=2, DeadLetter=3), RetryCount int, NextAttemptAt, CreatedAt, SentAt NULL, UpdatedAt`.
+  - Index `(DeliveryStatus, NextAttemptAt)`, `(RecipientUserId, UpdatedAt)`.
+  - Bản ghi outbox được ghi **trong cùng transaction** với thay đổi nghiệp vụ.
+
+## 8. Phía app (Room, flag) — để TV3/TV4 không đụng nhau
+
+**Room** (migration do **TV3** sở hữu, TV4 gửi yêu cầu bảng cho TV3):
+- `remote_friendships`, `remote_share_bills`, `remote_share_bill_participants`, `remote_notifications`.
+- `sync_state(endpointKey PK, etag, serverTime, updatedAt)`.
+- `ai_result_cache(sha256 PK, json, createdAt)` — bảng của TV4.
+- `transaction_receipt_items(id, transactionId FK, name, quantity, unitPrice, lineTotal, sortOrder)` — bảng của TV4.
+
+**PerfFlags mới** (file `PerfFlags.kt` do **TV4** sở hữu, TV3 gửi yêu cầu flag cho TV4):
+
+| Flag | Bài | Ghi chú |
+|---|---|---|
+| `aiImagePipelineOptimized` | N1 | |
+| `aiPersistentCache` | N2 | |
+| `quickEntryRuleFirst` | N2 | |
+| `syncMode` | N3 | enum `FULL` / `SWR` / `ETAG` |
+| `searchCancelCache` | N6 | |
+| `pushInsteadOfPolling` | N5 | |
+
+Mỗi flag có nhãn CŨ/MỚI, được ghi qua `PerfStats.record`, có nút gạt trong `PerfControlActivity`.
+
+**Mạng:**
+- OkHttp, một `OkHttpClient` singleton (Hilt).
+- `AuthInterceptor` gắn token, `TokenAuthenticator` có Mutex.
+- `NetworkThrottleInterceptor` chỉ có ở debug/benchmark, dùng cho mạng giả lập: RTT 200 ms, băng thông 1,5/3 Mbps.
+- Parse JSON bằng `org.json` như code hiện có.
+
+**Tách tài khoản:** khi đăng xuất hoặc đăng nhập user khác thì xóa toàn bộ các bảng `remote_*` và `sync_state` trong một transaction, hủy WorkManager có tag `sync`. Sổ chi tiêu cá nhân giữ nguyên.
