@@ -192,3 +192,37 @@ Run Orca `run_e876961f035f`. Spec lưu ở scratchpad của LEAD, nội dung tó
   - Lý do: giữ khả năng đo "gửi push đồng bộ trong request" so với "outbox". Đây là phần server của N4/N5, dù N4 phía app đã dời sang sau ngày nộp.
 - **QĐ-23** — Chưa mở agent cho ShareBill UI và nhận push trên app.
   - Lý do: phần này phụ thuộc tầng mạng của W2 (OkHttp, Auth, Room migration). Làm song song sẽ xung đột Room và DI. Sẽ mở ngay sau khi gộp W2.
+
+## Phase 3.3 — W3 (App N1/N2) hoàn thành, LEAD duyệt và gộp (06/12)
+
+**Kết quả:** 6 commit `app@d08bbe3..d71532d`, gộp vào `feat/mo-rong` bằng merge commit `app@3807fe3`.
+- **N1** (`aiImagePipelineOptimized`):
+  - CŨ giữ nguyên 100% code gốc: 2048 px, q90, mở file 3 lần, vòng lặp `inSampleSize` gốc. LEAD đã đối chiếu `prepareLegacy`.
+  - MỚI:
+    - API 28+ dùng `ImageDecoder` decode thẳng về cạnh dài ≤1600 px. API 26–27 dùng `BitmapFactory` mở file đúng 1 lần, `inSampleSize` tính đúng.
+    - JPEG q85, có tùy chọn WebP. Không mang EXIF/GPS.
+    - Không chạy ML Kit song song khi AI server đang bật; ML Kit chỉ chạy dự phòng khi server lỗi.
+  - Ghi PerfStats: thời gian, số byte, native heap trước/đỉnh/sau.
+- **N2 phía app:**
+  - `aiPersistentCache`: cache file JSON theo SHA-256 ảnh nguồn. Cache hit thì bỏ qua cả decode lẫn request mạng.
+  - `quickEntryRuleFirst`: khớp danh mục/tài khoản không dấu, xử lý trên máy khi đủ tin cậy.
+- Parse đủ `items`, `date`, `scene`, `discounts`, `surcharges`.
+- Công cụ đo `AiPipelineBenchActivity` (debug/benchmark), androidTest, hướng dẫn `docs/04-do-luong/N1-N2-HUONG-DAN.md`.
+
+**Bằng chứng (báo cáo W3)**
+- Unit test: 51 suite, 383 test, 0 lỗi. `assembleDebug` và `assembleBenchmark` thành công.
+- APK benchmark 49.387.061 B, chỉ +33.052 B so với V2.
+- Chưa có số đo trên thiết bị: lúc chạy không có emulator hay máy thật nào kết nối.
+
+**Phát hiện của LEAD: lỗi phương pháp**
+- Bộ 100 câu Quick Entry (79% xử lý trên máy, đúng 100% trên nhánh quy tắc) **do chính agent viết quy tắc tự soạn**. Đây là rò rỉ dữ liệu kiểm thử ("học tủ"), nên con số này **không được đưa vào báo cáo như kết quả đánh giá**.
+- **QĐ-25** — Tạo bộ thử độc lập 120 câu bằng agent W6 (Claude). W6 bị cấm đọc `QuickEntryRules.kt` và bộ 100 câu cũ. Báo cáo dùng số của bộ độc lập. Bộ 100 câu chỉ là test hồi quy.
+  - Bổ sung khi có người: mỗi thành viên gõ 10 câu thật của mình làm bộ thứ ba.
+- **QĐ-24** — Chấp nhận cache AI dùng file thay cho Room. Hợp đồng mục 8 đã sửa (app@8badfb2).
+  - Lý do: tránh xung đột migration với W2. Cache hit còn bỏ qua được bước decode, nhanh hơn thiết kế dùng Room ban đầu.
+- **QĐ-26** — Yêu cầu W2 tự merge `feat/mo-rong` (đã có W3) vào nhánh của mình và giải xung đột `PerfFlags`/`PerfControlActivity` trước khi báo xong.
+  - Lý do: người viết code hiểu rõ phần của mình hơn LEAD, nên tự giải xung đột ít rủi ro hơn.
+
+| Agent | Model | Dispatch | Workspace | Phạm vi |
+|---|---|---|---|---|
+| W6 | Claude Opus 5.5 | ctx_85a395dbf114 | worktree app `w6-qe-holdout` | Bộ thử độc lập 120 câu (everyday / informal / tricky), test in bypass, độ chính xác, silent_wrong và danh sách ca sai. Không sửa quy tắc |
