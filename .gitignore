@@ -100,3 +100,6 @@ gradle/gradle-daemon-jvm.properties
 /graphify-out/
 # Word lock files
 ~$*
+
+# Firebase config (per developer, see docs/04-do-luong/N3-N5-N6-HUONG-DAN.md)
+app/google-services.json

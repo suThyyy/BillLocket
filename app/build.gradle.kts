@@ -10,6 +10,11 @@ plugins {
     alias(libs.plugins.androidx.baselineprofile)
 }
 
+// FCM is plugged in later: without app/google-services.json the build stays green and push reports "not configured".
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.billlocket.app"
     compileSdk = 35
@@ -154,6 +159,8 @@ dependencies {
     implementation(libs.maps.compose)
     implementation(libs.mlkit.image.labeling)
     implementation(libs.okhttp)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
