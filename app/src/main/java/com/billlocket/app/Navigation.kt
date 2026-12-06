@@ -40,6 +40,12 @@ import com.billlocket.app.feature.account.AccountScreen
 import com.billlocket.app.feature.account.AuthScreen
 import com.billlocket.app.feature.friends.FindFriendsScreen
 import com.billlocket.app.feature.friends.FriendsScreen
+import com.billlocket.app.feature.inbox.ACTION_OPEN_FRIENDS
+import com.billlocket.app.feature.inbox.ACTION_OPEN_SHARE_BILL
+import com.billlocket.app.feature.inbox.InboxScreen
+import com.billlocket.app.feature.sharebill.CreateShareBillScreen
+import com.billlocket.app.feature.sharebill.ShareBillDetailScreen
+import com.billlocket.app.feature.sharebill.ShareBillListScreen
 import com.billlocket.app.feature.transaction.detail.TransactionDetailScreen
 import com.billlocket.app.feature.transaction.editor.TransactionEditorScreen
 import com.billlocket.app.feature.transaction.search.TransactionSearchScreen
@@ -73,6 +79,8 @@ fun Navigation(navController: NavHostController = rememberNavController(), widge
                 navController.navigate(AppDestination.Day(epochDay).route)
             }
             WIDGET_ACTION_WEEKLY -> navController.navigate(AppDestination.Statistics.route)
+            ACTION_OPEN_SHARE_BILL -> widgetLaunch.stableId?.let(::parseRouteId)?.let { navController.navigate(AppDestination.ShareBillDetail(it).route) }
+            ACTION_OPEN_FRIENDS -> navController.navigate(AppDestination.Friends.route)
         }
     }
     Scaffold(
@@ -181,6 +189,7 @@ fun Navigation(navController: NavHostController = rememberNavController(), widge
                         navController.navigate(AppDestination.Map(targetId, targetImageId).route)
                     },
                     onNavigateBack = navController::navigateUp,
+                    onSplitBill = { navController.navigate(AppDestination.NewShareBill(it).route) },
                 )
             }
             composable(RoutePattern.TRANSACTION_EDIT) { entry ->
@@ -288,6 +297,34 @@ fun Navigation(navController: NavHostController = rememberNavController(), widge
                     onSignIn = { navController.navigate(AppDestination.Auth.route) },
                     onFriends = { navController.navigate(AppDestination.Friends.route) },
                     onFindFriends = { navController.navigate(AppDestination.FindFriends.route) },
+                    onShareBills = { navController.navigate(AppDestination.ShareBills.route) },
+                    onInbox = { navController.navigate(AppDestination.Inbox.route) },
+                )
+            }
+            composable(RoutePattern.SHARE_BILLS) {
+                ShareBillListScreen(
+                    onBack = navController::navigateUp,
+                    onOpen = { navController.navigate(AppDestination.ShareBillDetail(it).route) },
+                )
+            }
+            composable(RoutePattern.SHARE_BILL_NEW) {
+                CreateShareBillScreen(
+                    onBack = navController::navigateUp,
+                    onCreated = { id ->
+                        navController.navigate(AppDestination.ShareBillDetail(id).route) {
+                            popUpTo(RoutePattern.SHARE_BILL_NEW) { inclusive = true }
+                        }
+                    },
+                )
+            }
+            composable(RoutePattern.SHARE_BILL_DETAIL) {
+                ShareBillDetailScreen(onBack = navController::navigateUp)
+            }
+            composable(RoutePattern.INBOX) {
+                InboxScreen(
+                    onBack = navController::navigateUp,
+                    onOpenShareBill = { id -> parseRouteId(id)?.let { navController.navigate(AppDestination.ShareBillDetail(it).route) } },
+                    onOpenFriends = { navController.navigate(AppDestination.Friends.route) },
                 )
             }
             composable(RoutePattern.AUTH) {

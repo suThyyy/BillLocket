@@ -13,6 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,9 +56,12 @@ fun AccountScreen(
     onSignIn: () -> Unit,
     onFriends: () -> Unit,
     onFindFriends: () -> Unit,
+    onShareBills: () -> Unit = {},
+    onInbox: () -> Unit = {},
     viewModel: AccountViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
+    NotificationPermissionAfterSignIn(state.signedIn)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -110,6 +115,20 @@ fun AccountScreen(
                         subtitle = stringResource(R.string.find_friends_entry_sub),
                         icon = Icons.Filled.PersonAdd,
                         onClick = onFindFriends,
+                    )
+                    HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    BillLocketGroupItem(
+                        title = stringResource(R.string.share_bill_list_title),
+                        subtitle = stringResource(R.string.share_bill_entry_sub),
+                        icon = Icons.Filled.Groups,
+                        onClick = onShareBills,
+                    )
+                    HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    BillLocketGroupItem(
+                        title = stringResource(R.string.inbox_title),
+                        subtitle = stringResource(R.string.inbox_entry_sub),
+                        icon = Icons.Filled.Notifications,
+                        onClick = onInbox,
                     )
                 }
             }
@@ -250,4 +269,24 @@ private fun AuthField(
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Next),
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/** Android 13+: ask for POST_NOTIFICATIONS once, right after the user signs in (friend requests and bills need it). */
+@Composable
+private fun NotificationPermissionAfterSignIn(signedIn: Boolean) {
+    if (android.os.Build.VERSION.SDK_INT < 33) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { }
+    LaunchedEffect(signedIn) {
+        if (!signedIn) return@LaunchedEffect
+        val preferences = context.getSharedPreferences("billlocket.push", android.content.Context.MODE_PRIVATE)
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!granted && !preferences.getBoolean("asked_post_notifications", false)) {
+            preferences.edit().putBoolean("asked_post_notifications", true).apply()
+            launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 }

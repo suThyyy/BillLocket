@@ -314,14 +314,31 @@ object PerfFlags {
         prefs(context).edit().putBoolean(KEY_SEARCH_CANCEL_CACHE, enabled).apply()
     }
 
-    internal fun overrideNetworkFlags(syncMode: SyncMode, searchCancelCache: Boolean) {
+    /**
+     * N5: on = FCM data messages (no polling); off (CŨ) = poll GET /notifications every 30 s with WorkManager.
+     * Without google-services.json push is "not configured" and nothing arrives; PerfControlActivity says so.
+     */
+    @Volatile
+    var pushInsteadOfPolling: Boolean = true
+        private set
+
+    val pushLabel: String get() = if (pushInsteadOfPolling) "MỚI" else "CŨ"
+
+    fun setPushInsteadOfPolling(context: Context, enabled: Boolean) {
+        pushInsteadOfPolling = enabled
+        prefs(context).edit().putBoolean(KEY_PUSH_INSTEAD_OF_POLLING, enabled).apply()
+    }
+
+    internal fun overrideNetworkFlags(syncMode: SyncMode, searchCancelCache: Boolean, pushInsteadOfPolling: Boolean = true) {
         this.syncMode = syncMode
         this.searchCancelCache = searchCancelCache
+        this.pushInsteadOfPolling = pushInsteadOfPolling
     }
 
     private fun setNetworkFlags(context: Context, enabled: Boolean) {
         setSyncMode(context, if (enabled) SyncMode.ETAG else SyncMode.FULL)
         setSearchCancelCache(context, enabled)
+        setPushInsteadOfPolling(context, enabled)
     }
 
     private fun loadNetworkFlags(context: Context) {
@@ -330,10 +347,12 @@ object PerfFlags {
             ?.let { name -> SyncMode.entries.firstOrNull { it.name == name } }
             ?: if (defaultsOn) SyncMode.ETAG else SyncMode.FULL
         searchCancelCache = prefs(context).getBoolean(KEY_SEARCH_CANCEL_CACHE, defaultsOn)
+        pushInsteadOfPolling = prefs(context).getBoolean(KEY_PUSH_INSTEAD_OF_POLLING, defaultsOn)
     }
 
     private const val KEY_SYNC_MODE = "net_sync_mode"
     private const val KEY_SEARCH_CANCEL_CACHE = "net_search_cancel_cache"
+    private const val KEY_PUSH_INSTEAD_OF_POLLING = "net_push_instead_of_polling"
 }
 
 /** Last measured durations, shown by PerfControlActivity / toasts during demos. In-memory only. */

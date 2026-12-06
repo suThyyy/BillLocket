@@ -1,5 +1,6 @@
 package com.billlocket.app.feature.account
 
+import com.billlocket.app.feature.inbox.DeviceTokenRegistrar
 import com.billlocket.app.network.BackendException
 import com.billlocket.app.network.BackendHttp
 import com.billlocket.app.network.SessionManager
@@ -30,6 +31,7 @@ class AuthRepository @Inject constructor(
     private val http: BackendHttp,
     private val session: SessionManager,
     private val tokens: TokenStore,
+    private val devices: DeviceTokenRegistrar,
 ) {
     val signedIn: StateFlow<Boolean> = session.signedIn
 
@@ -50,6 +52,7 @@ class AuthRepository @Inject constructor(
 
     /** Best effort on the server; the local session and cached server data are always cleared. */
     suspend fun logout() {
+        devices.unregister()
         val refreshToken = tokens.refreshToken()
         if (refreshToken != null) {
             try {

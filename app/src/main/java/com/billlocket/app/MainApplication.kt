@@ -17,6 +17,7 @@ import androidx.tracing.Trace
 import androidx.work.Configuration
 import com.billlocket.app.backup.AndroidPortableBackup
 import com.billlocket.app.di.ApplicationScope
+import com.billlocket.app.feature.inbox.RealtimeSync
 import com.billlocket.app.media.MediaWorkScheduler
 import com.billlocket.app.perf.PerfFlags
 import com.billlocket.app.perf.PerfTrace
@@ -24,6 +25,7 @@ import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import okio.Path.Companion.toPath
 
 @HiltAndroidApp
@@ -31,6 +33,7 @@ class MainApplication : Application(), Configuration.Provider {
 
     @Inject lateinit var portableBackup: Lazy<AndroidPortableBackup>
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
+    @Inject lateinit var realtimeSync: Lazy<RealtimeSync>
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().build()
@@ -66,6 +69,9 @@ class MainApplication : Application(), Configuration.Provider {
                 .crossfade(true)
                 .build()
         }
+
+        // N5: start polling or register for push once the session is known; off the main thread.
+        appScope.launch { realtimeSync.get().start(appScope) }
 
         MediaWorkScheduler.scheduleOnStartup(
             context = this,

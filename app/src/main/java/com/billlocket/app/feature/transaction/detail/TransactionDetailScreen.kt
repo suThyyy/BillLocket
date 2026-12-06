@@ -69,6 +69,7 @@ fun TransactionDetailScreen(
     onNavigateEdit: (TransactionId, DraftId) -> Unit,
     onNavigateMap: (TransactionId, TransactionImageId?) -> Unit,
     onNavigateBack: () -> Unit,
+    onSplitBill: (TransactionId) -> Unit = {},
     viewModel: TransactionDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectUiState()
@@ -116,6 +117,16 @@ fun TransactionDetailScreen(
                 },
                 actions = {
                     if (state.transaction != null && !state.isDeleting) {
+                        val current = state.transaction
+                        if (current != null && current.type == TransactionType.EXPENSE) {
+                            IconButton(onClick = { onSplitBill(current.id) }) {
+                                Icon(
+                                    Icons.Filled.Groups,
+                                    contentDescription = stringResource(R.string.share_bill_split_action),
+                                    tint = Color(0xFFFFB800),
+                                )
+                            }
+                        }
                         IconButton(onClick = { viewModel.onAction(TransactionDetailAction.Edit) }) {
                             Icon(
                                 Icons.Filled.Edit,

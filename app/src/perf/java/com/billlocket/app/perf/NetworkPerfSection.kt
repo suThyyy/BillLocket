@@ -25,23 +25,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.billlocket.app.feature.inbox.isPushConfigured
+import com.billlocket.app.feature.inbox.realtimeEntryPoint
 
 /**
  * mo-rong network block of PerfControlActivity (N3 syncMode, N6 searchCancelCache, throttling).
- * Scripted: `--es syncMode FULL|SWR|ETAG`, `--ez searchCancelCache false`, `--ez throttle true` (3G preset).
+ * Scripted: `--es syncMode FULL|SWR|ETAG`, `--ez searchCancelCache false`, `--ez throttle true` (3G preset),
+ * `--ez pushInsteadOfPolling false` (N5 CŨ: 30 s polling).
  */
 object NetworkPerfIntents {
     const val EXTRA_SYNC_MODE = "syncMode"
     const val EXTRA_SEARCH = "searchCancelCache"
     const val EXTRA_THROTTLE = "throttle"
+    const val EXTRA_PUSH = "pushInsteadOfPolling"
 
-    fun has(intent: Intent) = intent.hasExtra(EXTRA_SYNC_MODE) || intent.hasExtra(EXTRA_SEARCH) || intent.hasExtra(EXTRA_THROTTLE)
+    fun has(intent: Intent) = intent.hasExtra(EXTRA_SYNC_MODE) || intent.hasExtra(EXTRA_SEARCH) || intent.hasExtra(EXTRA_THROTTLE) || intent.hasExtra(EXTRA_PUSH)
+
+    /** Starts or stops the polling loop / push registration after the N5 flag (or "all") changed. */
+    fun applyRealtime(context: Context) {
+        runCatching { realtimeEntryPoint(context).realtimeSync().apply() }
+    }
 
     fun apply(context: Context, intent: Intent) {
         intent.getStringExtra(EXTRA_SYNC_MODE)?.let { name ->
             PerfFlags.SyncMode.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }?.let { PerfFlags.setSyncMode(context, it) }
         }
         if (intent.hasExtra(EXTRA_SEARCH)) PerfFlags.setSearchCancelCache(context, intent.getBooleanExtra(EXTRA_SEARCH, true))
+        if (intent.hasExtra(EXTRA_PUSH)) PerfFlags.setPushInsteadOfPolling(context, intent.getBooleanExtra(EXTRA_PUSH, true))
+        applyRealtime(context)
         if (intent.hasExtra(EXTRA_THROTTLE)) {
             val on = intent.getBooleanExtra(EXTRA_THROTTLE, false)
             NetworkThrottle.set(context, if (on) NetworkThrottleConfig.PRESET_3G else NetworkThrottle.load(context).copy(enabled = false))
@@ -49,7 +60,7 @@ object NetworkPerfIntents {
     }
 
     fun summary(context: Context) =
-        "syncMode=${PerfFlags.syncMode}(${PerfFlags.syncModeLabel}) search=${PerfFlags.searchLabel} throttle=${NetworkThrottle.load(context)}"
+        "syncMode=${PerfFlags.syncMode}(${PerfFlags.syncModeLabel}) search=${PerfFlags.searchLabel} push=${PerfFlags.pushLabel}(configured=${isPushConfigured(context)}) throttle=${NetworkThrottle.load(context)}"
 }
 
 /** [refreshKey] changes when "Tất cả CŨ/MỚI" is pressed so the controls re-read [PerfFlags]. */
@@ -58,6 +69,8 @@ fun NetworkPerfSection(refreshKey: Int) {
     val context = LocalContext.current
     var syncMode by remember(refreshKey) { mutableStateOf(PerfFlags.syncMode) }
     var search by remember(refreshKey) { mutableStateOf(PerfFlags.searchCancelCache) }
+    var push by remember(refreshKey) { mutableStateOf(PerfFlags.pushInsteadOfPolling) }
+    androidx.compose.runtime.LaunchedEffect(refreshKey) { if (refreshKey > 0) NetworkPerfIntents.applyRealtime(context) }
     var throttle by remember { mutableStateOf(NetworkThrottle.load(context)) }
     var rtt by remember { mutableStateOf(throttle.rttMs.toString()) }
     var down by remember { mutableStateOf(throttle.downKbps.toString()) }
@@ -97,6 +110,19 @@ fun NetworkPerfSection(refreshKey: Int) {
         ) {
             search = it
             PerfFlags.setSearchCancelCache(context, it)
+        }
+        ToggleRow(
+            title = if (push) "Thông báo: MỚI (FCM push)" else "Thông báo: CŨ (polling 30 s)",
+            subtitle = when {
+                !push -> "WorkManager gọi GET /notifications 30 s/lần, If-None-Match"
+                isPushConfigured(context) -> "FCM data message, không polling"
+                else -> "Push chưa cấu hình (thiếu app/google-services.json): sẽ không nhận được thông báo"
+            },
+            checked = push,
+        ) {
+            push = it
+            PerfFlags.setPushInsteadOfPolling(context, it)
+            NetworkPerfIntents.applyRealtime(context)
         }
         ToggleRow(
             title = if (throttle.enabled) "Giả lập mạng chậm: BẬT" else "Giả lập mạng chậm: TẮT",
