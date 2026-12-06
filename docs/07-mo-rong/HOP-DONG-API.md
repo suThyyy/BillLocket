@@ -67,12 +67,12 @@
 | DELETE | `/friendships/{id}` | Người gửi hủy lời mời đang pending, hoặc một trong hai bên xóa bạn → 204. Server đặt `DeletedAt` (tombstone) |
 | GET | `/friendships?view=friends\|incoming\|outgoing&cursor=&limit=` **[ETag]** | Sắp xếp `updatedAt DESC, id DESC`. Item đã xóa trả `deleted:true` trong 30 ngày, để app biết mà xóa khỏi cache |
 
-## 4. ShareBill (bản tối thiểu cho Kịch bản 0: chỉ chia đều)
+## 4. ShareBill (Kịch bản 0: chia đều + chia tùy chỉnh số tiền từng người)
 
 `ShareBillDto`:
 ```json
 {"id":"…","title":"Lẩu tối thứ 6","currencyCode":"VND","totalAmountMinor":600000,
- "splitMode":"equal","status":"open|settled|cancelled",
+ "splitMode":"equal|custom","status":"open|settled|cancelled",
  "createdBy":{"userId":"…","userName":"…","displayName":"…"},
  "participants":[{"userId":"…","userName":"…","displayName":"…","shareAmountMinor":200000,
                   "paidStatus":"unpaid|claimed_paid|confirmed","claimedPaidAt":null,"confirmedAt":null}],
@@ -81,14 +81,20 @@
 
 | Method | Path | Ghi chú |
 |---|---|---|
-| POST | `/share-bills` **(Idempotency-Key)** | Body: `{title (1–200), totalAmountMinor (1..1e9), participantUserIds:[...], includeMe:true, clientTransactionId?}`. Mọi người tham gia phải là bạn bè đã accepted, nếu không trả 409 `NOT_FRIENDS`. Có 2–20 người tính cả chủ bill. Server chia bằng **Largest Remainder** (mục 6) → 201 `ShareBillDto`. Phần của chủ bill tự chuyển `confirmed` |
+| POST | `/share-bills` **(Idempotency-Key)** | Body chung: `{title (1–200), totalAmountMinor (1..1e9), splitMode:"equal"\|"custom", clientTransactionId?}`. <br>• **equal**: thêm `participantUserIds:[...]`, `includeMe:true`. Server chia bằng **Largest Remainder** (mục 6). <br>• **custom**: thêm `shares:[{userId, amountMinor}]`, có thể gồm cả chính mình. Mỗi `amountMinor` ≥ 0 và **Σ amountMinor phải đúng bằng totalAmountMinor**, nếu không trả 400 `SPLIT_SUM_MISMATCH` (kèm `expected`, `actual`). `userId` trùng nhau → 400 `DUPLICATE_PARTICIPANT`. <br>Áp dụng cho cả hai cách chia: mọi người tham gia (trừ chủ bill) phải là bạn bè đã accepted, nếu không trả 409 `NOT_FRIENDS`. Có 2–20 người tính cả chủ bill → 201 `ShareBillDto`. Phần của chủ bill tự chuyển `confirmed`; người có phần bằng 0 cũng tự chuyển `confirmed` |
 | GET | `/share-bills?cursor=&limit=` **[ETag]** | Gồm bill mình tạo và bill mình được thêm vào. Sắp xếp `updatedAt DESC, id DESC` |
 | GET | `/share-bills/{id}` | 404 nếu mình không thuộc bill |
 | POST | `/share-bills/{id}/participants/me/claim-paid` **(Idempotency-Key)** | `unpaid → claimed_paid` → 200 `ShareBillDto` |
 | POST | `/share-bills/{id}/participants/{userId}/confirm` **(Idempotency-Key)** | Chỉ chủ bill gọi được, `claimed_paid\|unpaid → confirmed`. Khi tất cả đã `confirmed` thì bill chuyển `settled` |
 | DELETE | `/share-bills/{id}` | Chủ bill hủy → `cancelled` + tombstone → 204 |
 
-*Dời sang sau khi nộp: `splitMode: custom|by_item`, `items[]`, `discountMinor`, `surchargeMinor`.*
+**Màn chia tùy chỉnh trên app:**
+- Mở ra với các ô điền sẵn kết quả chia đều.
+- Sửa ô nào thì ô đó bị khóa. Phần còn lại tự chia đều (Largest Remainder) cho các ô chưa khóa.
+- Dòng "Còn lại: X ₫" chuyển đỏ khi tổng lệch. Nút Tạo chỉ bật khi tổng khớp.
+- Kiểm tra trên app chỉ để trải nghiệm mượt; server vẫn kiểm tra lại.
+
+*Dời sang sau khi nộp: `splitMode: by_item`, `items[]`, `discountMinor`, `surchargeMinor`.*
 
 ## 5. Thiết bị và thông báo
 
@@ -134,7 +140,7 @@ Mọi cột UserId là `nvarchar(450)`, FK về `AspNetUsers` dùng `DeleteBehav
   - Index `(AddresseeId, Status, UpdatedAt)`, `(RequesterId, Status, UpdatedAt)`, `(UserLowId, UpdatedAt)`, `(UserHighId, UpdatedAt)`.
 - **ShareBills** (migration nâng cấp bảng đã có):
   - `Title nvarchar(200)`, `CurrencyCode char(3) default 'VND'`.
-  - Thêm `CreatedByUserId`, `SplitMode tinyint`, `Status tinyint`, `ClientTransactionId nvarchar(64) NULL`, `UpdatedAt`, `DeletedAt NULL`, `RowVersion`.
+  - Thêm `CreatedByUserId`, `SplitMode tinyint (Equal=1, Custom=2)`, `Status tinyint`, `ClientTransactionId nvarchar(64) NULL`, `UpdatedAt`, `DeletedAt NULL`, `RowVersion`.
   - Index `(CreatedByUserId, UpdatedAt)`.
 - **ShareBillParticipants**: `Id, ShareBillId (FK cascade), UserId, ShareAmountMinor bigint, PaidStatus tinyint, ClaimedPaidAt, ConfirmedAt, UpdatedAt, RowVersion`.
   - Unique `(ShareBillId, UserId)`, index `(UserId, UpdatedAt)`.
