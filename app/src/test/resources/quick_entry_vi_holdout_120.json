@@ -1,0 +1,1205 @@
+{
+  "referenceToday": "2026-10-18",
+  "cases": [
+    {
+      "id": 1,
+      "group": "everyday",
+      "text": "ăn trưa 45k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 45000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 2,
+      "group": "everyday",
+      "text": "cà phê sáng 30k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 30000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000005",
+      "expectedAccountId": null
+    },
+    {
+      "id": 3,
+      "group": "everyday",
+      "text": "đổ xăng 70k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 70000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000007",
+      "expectedAccountId": null
+    },
+    {
+      "id": 4,
+      "group": "everyday",
+      "text": "gửi xe 5k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 5000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000008",
+      "expectedAccountId": null
+    },
+    {
+      "id": 5,
+      "group": "everyday",
+      "text": "tiền điện tháng này 650k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 650000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000009",
+      "expectedAccountId": null
+    },
+    {
+      "id": 6,
+      "group": "everyday",
+      "text": "tiền nước 120 nghìn",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 120000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000000a",
+      "expectedAccountId": null
+    },
+    {
+      "id": 7,
+      "group": "everyday",
+      "text": "đóng tiền mạng 220k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 220000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000000b",
+      "expectedAccountId": null
+    },
+    {
+      "id": 8,
+      "group": "everyday",
+      "text": "nạp tiền điện thoại 100k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 100000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000000c",
+      "expectedAccountId": null
+    },
+    {
+      "id": 9,
+      "group": "everyday",
+      "text": "học phí tiếng Anh 2 triệu",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 2000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000000d",
+      "expectedAccountId": null
+    },
+    {
+      "id": 10,
+      "group": "everyday",
+      "text": "mua sách 150k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 150000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000000e",
+      "expectedAccountId": null
+    },
+    {
+      "id": 11,
+      "group": "everyday",
+      "text": "cắt tóc 80k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 80000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000000f",
+      "expectedAccountId": null
+    },
+    {
+      "id": 12,
+      "group": "everyday",
+      "text": "khám răng 500k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 500000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000010",
+      "expectedAccountId": null
+    },
+    {
+      "id": 13,
+      "group": "everyday",
+      "text": "mua thuốc cảm 65k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 65000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000011",
+      "expectedAccountId": null
+    },
+    {
+      "id": 14,
+      "group": "everyday",
+      "text": "xem phim CGV 120k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 120000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000012",
+      "expectedAccountId": null
+    },
+    {
+      "id": 15,
+      "group": "everyday",
+      "text": "trả tiền thuê nhà 3,5 triệu",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 3500000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000004",
+      "expectedAccountId": null
+    },
+    {
+      "id": 16,
+      "group": "everyday",
+      "text": "mua áo sơ mi 350k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 350000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000006",
+      "expectedAccountId": null
+    },
+    {
+      "id": 17,
+      "group": "everyday",
+      "text": "đi siêu thị 450k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 450000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000002",
+      "expectedAccountId": null
+    },
+    {
+      "id": 18,
+      "group": "everyday",
+      "text": "quà sinh nhật bạn 300k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 300000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000014",
+      "expectedAccountId": null
+    },
+    {
+      "id": 19,
+      "group": "everyday",
+      "text": "gửi tiền về cho bố mẹ 2 triệu",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 2000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000015",
+      "expectedAccountId": null
+    },
+    {
+      "id": 20,
+      "group": "everyday",
+      "text": "mua bỉm cho con 280k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 280000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000016",
+      "expectedAccountId": null
+    },
+    {
+      "id": 21,
+      "group": "everyday",
+      "text": "thức ăn cho mèo 150k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 150000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000017",
+      "expectedAccountId": null
+    },
+    {
+      "id": 22,
+      "group": "everyday",
+      "text": "mua bút vở 40k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 40000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000019",
+      "expectedAccountId": null
+    },
+    {
+      "id": 23,
+      "group": "everyday",
+      "text": "phí chuyển khoản 3.300đ",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 3300,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000001a",
+      "expectedAccountId": null
+    },
+    {
+      "id": 24,
+      "group": "everyday",
+      "text": "đóng bảo hiểm xe máy 66k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 66000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000001b",
+      "expectedAccountId": null
+    },
+    {
+      "id": 25,
+      "group": "everyday",
+      "text": "trả góp điện thoại 1,2 triệu",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 1200000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000001c",
+      "expectedAccountId": null
+    },
+    {
+      "id": 26,
+      "group": "everyday",
+      "text": "đặt phòng khách sạn Đà Lạt 900k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 900000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000013",
+      "expectedAccountId": null
+    },
+    {
+      "id": 27,
+      "group": "everyday",
+      "text": "đi grab 35k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 35000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000003",
+      "expectedAccountId": null
+    },
+    {
+      "id": 28,
+      "group": "everyday",
+      "text": "vé xe buýt 7k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 7000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000003",
+      "expectedAccountId": null
+    },
+    {
+      "id": 29,
+      "group": "everyday",
+      "text": "hôm qua ăn tối 120k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 120000,
+      "expectedDaysOffset": 1,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 30,
+      "group": "everyday",
+      "text": "hôm qua đổ xăng 50k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 50000,
+      "expectedDaysOffset": 1,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000007",
+      "expectedAccountId": null
+    },
+    {
+      "id": 31,
+      "group": "everyday",
+      "text": "hôm kia mua quần jean 450k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 450000,
+      "expectedDaysOffset": 2,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000006",
+      "expectedAccountId": null
+    },
+    {
+      "id": 32,
+      "group": "everyday",
+      "text": "hôm nay ăn phở 50k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 50000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 33,
+      "group": "everyday",
+      "text": "uống cà phê với bạn 55k hôm qua",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 55000,
+      "expectedDaysOffset": 1,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000005",
+      "expectedAccountId": null
+    },
+    {
+      "id": 34,
+      "group": "everyday",
+      "text": "mua rau ở chợ 60k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 60000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 35,
+      "group": "everyday",
+      "text": "ăn sáng bánh mì 20k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 20000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 36,
+      "group": "everyday",
+      "text": "tiền điện 780k trả bằng Vietcombank",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 780000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000009",
+      "expectedAccountId": "acc-vcb"
+    },
+    {
+      "id": 37,
+      "group": "everyday",
+      "text": "cà phê 35k tiền mặt",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 35000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000005",
+      "expectedAccountId": "acc-cash"
+    },
+    {
+      "id": 38,
+      "group": "everyday",
+      "text": "đóng tiền internet 200k qua MoMo",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 200000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000000b",
+      "expectedAccountId": "acc-momo"
+    },
+    {
+      "id": 39,
+      "group": "everyday",
+      "text": "mua sách 120k bằng Techcombank",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 120000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000000e",
+      "expectedAccountId": "acc-tcb"
+    },
+    {
+      "id": 40,
+      "group": "everyday",
+      "text": "ăn trưa 60k trả MoMo",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 60000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": "acc-momo"
+    },
+    {
+      "id": 41,
+      "group": "everyday",
+      "text": "nhận lương 15 triệu",
+      "expectedType": "INCOME",
+      "expectedAmount": 15000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 42,
+      "group": "everyday",
+      "text": "lương về 18 triệu vào Vietcombank",
+      "expectedType": "INCOME",
+      "expectedAmount": 18000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-000000000001",
+      "expectedAccountId": "acc-vcb"
+    },
+    {
+      "id": 43,
+      "group": "everyday",
+      "text": "được thưởng 2 triệu",
+      "expectedType": "INCOME",
+      "expectedAmount": 2000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-000000000002",
+      "expectedAccountId": null
+    },
+    {
+      "id": 44,
+      "group": "everyday",
+      "text": "thưởng dự án 5 triệu",
+      "expectedType": "INCOME",
+      "expectedAmount": 5000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-000000000002",
+      "expectedAccountId": null
+    },
+    {
+      "id": 45,
+      "group": "everyday",
+      "text": "tiền làm thêm 800k",
+      "expectedType": "INCOME",
+      "expectedAmount": 800000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-000000000003",
+      "expectedAccountId": null
+    },
+    {
+      "id": 46,
+      "group": "everyday",
+      "text": "nhận tiền freelance 3 triệu",
+      "expectedType": "INCOME",
+      "expectedAmount": 3000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-000000000005",
+      "expectedAccountId": null
+    },
+    {
+      "id": 47,
+      "group": "everyday",
+      "text": "lãi tiết kiệm 350k",
+      "expectedType": "INCOME",
+      "expectedAmount": 350000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-000000000007",
+      "expectedAccountId": null
+    },
+    {
+      "id": 48,
+      "group": "everyday",
+      "text": "nhận cổ tức 1,2 triệu",
+      "expectedType": "INCOME",
+      "expectedAmount": 1200000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-000000000008",
+      "expectedAccountId": null
+    },
+    {
+      "id": 49,
+      "group": "everyday",
+      "text": "Shopee hoàn tiền 89k",
+      "expectedType": "INCOME",
+      "expectedAmount": 89000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-000000000009",
+      "expectedAccountId": null
+    },
+    {
+      "id": 50,
+      "group": "everyday",
+      "text": "bán đồ cũ được 400k",
+      "expectedType": "INCOME",
+      "expectedAmount": 400000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-00000000000a",
+      "expectedAccountId": null
+    },
+    {
+      "id": 51,
+      "group": "everyday",
+      "text": "được mẹ cho 500k",
+      "expectedType": "INCOME",
+      "expectedAmount": 500000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-00000000000b",
+      "expectedAccountId": null
+    },
+    {
+      "id": 52,
+      "group": "everyday",
+      "text": "nhận trợ cấp 1 triệu",
+      "expectedType": "INCOME",
+      "expectedAmount": 1000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-00000000000c",
+      "expectedAccountId": null
+    },
+    {
+      "id": 53,
+      "group": "everyday",
+      "text": "bạn trả nợ 300k",
+      "expectedType": "INCOME",
+      "expectedAmount": 300000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-00000000000d",
+      "expectedAccountId": null
+    },
+    {
+      "id": 54,
+      "group": "everyday",
+      "text": "trả nợ bạn 300k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 300000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000001d",
+      "expectedAccountId": null
+    },
+    {
+      "id": 55,
+      "group": "everyday",
+      "text": "nộp thuế thu nhập 1,5 triệu",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 1500000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000001e",
+      "expectedAccountId": null
+    },
+    {
+      "id": 56,
+      "group": "everyday",
+      "text": "gửi xe cả tháng 120k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 120000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000008",
+      "expectedAccountId": null
+    },
+    {
+      "id": 57,
+      "group": "everyday",
+      "text": "sửa nhà 1 triệu",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 1000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000004",
+      "expectedAccountId": null
+    },
+    {
+      "id": 58,
+      "group": "everyday",
+      "text": "đi chợ 200k hôm qua",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 200000,
+      "expectedDaysOffset": 1,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 59,
+      "group": "everyday",
+      "text": "uống trà sữa 45k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 45000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 60,
+      "group": "everyday",
+      "text": "ăn lẩu với lớp 250k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 250000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 61,
+      "group": "informal",
+      "text": "an trua 45k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 45000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 62,
+      "group": "informal",
+      "text": "cf 30k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 30000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000005",
+      "expectedAccountId": null
+    },
+    {
+      "id": 63,
+      "group": "informal",
+      "text": "đổ xăng 70 cành",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 70000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000007",
+      "expectedAccountId": null
+    },
+    {
+      "id": 64,
+      "group": "informal",
+      "text": "do xang 50k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 50000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000007",
+      "expectedAccountId": null
+    },
+    {
+      "id": 65,
+      "group": "informal",
+      "text": "gui xe 5k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 5000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000008",
+      "expectedAccountId": null
+    },
+    {
+      "id": 66,
+      "group": "informal",
+      "text": "tien dien 700k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 700000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000009",
+      "expectedAccountId": null
+    },
+    {
+      "id": 67,
+      "group": "informal",
+      "text": "an sang 25k hom qua",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 25000,
+      "expectedDaysOffset": 1,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 68,
+      "group": "informal",
+      "text": "cafe 40k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 40000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000005",
+      "expectedAccountId": null
+    },
+    {
+      "id": 69,
+      "group": "informal",
+      "text": "ca phe 29k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 29000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000005",
+      "expectedAccountId": null
+    },
+    {
+      "id": 70,
+      "group": "informal",
+      "text": "grab 42k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 42000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000003",
+      "expectedAccountId": null
+    },
+    {
+      "id": 71,
+      "group": "informal",
+      "text": "tra sua 50k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 50000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 72,
+      "group": "informal",
+      "text": "nap dt 50k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 50000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000000c",
+      "expectedAccountId": null
+    },
+    {
+      "id": 73,
+      "group": "informal",
+      "text": "mua ao 1tr2",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 1200000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000006",
+      "expectedAccountId": null
+    },
+    {
+      "id": 74,
+      "group": "informal",
+      "text": "luong 15tr",
+      "expectedType": "INCOME",
+      "expectedAmount": 15000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 75,
+      "group": "informal",
+      "text": "thuong tet 5tr",
+      "expectedType": "INCOME",
+      "expectedAmount": 5000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-000000000002",
+      "expectedAccountId": null
+    },
+    {
+      "id": 76,
+      "group": "informal",
+      "text": "tien nha 3tr5",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 3500000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000004",
+      "expectedAccountId": null
+    },
+    {
+      "id": 77,
+      "group": "informal",
+      "text": "an toi 150k hqua",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 150000,
+      "expectedDaysOffset": 1,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 78,
+      "group": "informal",
+      "text": "cf 25k momo",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 25000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000005",
+      "expectedAccountId": "acc-momo"
+    },
+    {
+      "id": 79,
+      "group": "informal",
+      "text": "an trua 50k tien mat",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 50000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": "acc-cash"
+    },
+    {
+      "id": 80,
+      "group": "informal",
+      "text": "do xang 80k vcb",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 80000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000007",
+      "expectedAccountId": "acc-vcb"
+    },
+    {
+      "id": 81,
+      "group": "informal",
+      "text": "mua thuoc 1 trăm",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 100000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000011",
+      "expectedAccountId": null
+    },
+    {
+      "id": 82,
+      "group": "informal",
+      "text": "di taxi 150 nghin",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 150000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000003",
+      "expectedAccountId": null
+    },
+    {
+      "id": 83,
+      "group": "informal",
+      "text": "xem fim 100k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 100000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000012",
+      "expectedAccountId": null
+    },
+    {
+      "id": 84,
+      "group": "informal",
+      "text": "hoc phi 5tr",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 5000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000000d",
+      "expectedAccountId": null
+    },
+    {
+      "id": 85,
+      "group": "informal",
+      "text": "mua sach 85k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 85000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000000e",
+      "expectedAccountId": null
+    },
+    {
+      "id": 86,
+      "group": "informal",
+      "text": "cat toc 60k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 60000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000000f",
+      "expectedAccountId": null
+    },
+    {
+      "id": 87,
+      "group": "informal",
+      "text": "kham benh 300k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 300000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000010",
+      "expectedAccountId": null
+    },
+    {
+      "id": 88,
+      "group": "informal",
+      "text": "me cho 1 củ",
+      "expectedType": "INCOME",
+      "expectedAmount": 1000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-00000000000b",
+      "expectedAccountId": null
+    },
+    {
+      "id": 89,
+      "group": "informal",
+      "text": "bun bo 40k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 40000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 90,
+      "group": "informal",
+      "text": "hom kia di nhau 300k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 300000,
+      "expectedDaysOffset": 2,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 91,
+      "group": "tricky",
+      "text": "năm chục tiền gửi xe",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 50000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000008",
+      "expectedAccountId": null
+    },
+    {
+      "id": 92,
+      "group": "tricky",
+      "text": "ăn trưa hết năm mươi nghìn",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 50000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 93,
+      "group": "tricky",
+      "text": "mua 2 ly trà sữa 90k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 90000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 94,
+      "group": "tricky",
+      "text": "mua 3 cái áo thun 450k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 450000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000006",
+      "expectedAccountId": null
+    },
+    {
+      "id": 95,
+      "group": "tricky",
+      "text": "tiền điện tháng 9 850k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 850000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000009",
+      "expectedAccountId": null
+    },
+    {
+      "id": 96,
+      "group": "tricky",
+      "text": "lương tháng 10 15 triệu",
+      "expectedType": "INCOME",
+      "expectedAmount": 15000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 97,
+      "group": "tricky",
+      "text": "nước mía 10k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 10000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 98,
+      "group": "tricky",
+      "text": "sửa ống nước 300k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 300000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000004",
+      "expectedAccountId": null
+    },
+    {
+      "id": 99,
+      "group": "tricky",
+      "text": "grab food 65k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 65000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 100,
+      "group": "tricky",
+      "text": "cho mẹ 1 triệu",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 1000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000015",
+      "expectedAccountId": null
+    },
+    {
+      "id": 101,
+      "group": "tricky",
+      "text": "hoàn tiền vé máy bay 1,2 triệu",
+      "expectedType": "INCOME",
+      "expectedAmount": 1200000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-000000000009",
+      "expectedAccountId": null
+    },
+    {
+      "id": 102,
+      "group": "tricky",
+      "text": "bán xe cũ được 8 triệu",
+      "expectedType": "INCOME",
+      "expectedAmount": 8000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-00000000000a",
+      "expectedAccountId": null
+    },
+    {
+      "id": 103,
+      "group": "tricky",
+      "text": "mua đồ 1 củ 2",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 1200000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000002",
+      "expectedAccountId": null
+    },
+    {
+      "id": 104,
+      "group": "tricky",
+      "text": "ăn trưa 45",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 45000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 105,
+      "group": "tricky",
+      "text": "cf 30",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 30000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000005",
+      "expectedAccountId": null
+    },
+    {
+      "id": 106,
+      "group": "tricky",
+      "text": "chi linh tinh 100k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 100000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000001f",
+      "expectedAccountId": null
+    },
+    {
+      "id": 107,
+      "group": "tricky",
+      "text": "tiêu 200k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 200000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000001f",
+      "expectedAccountId": null
+    },
+    {
+      "id": 108,
+      "group": "tricky",
+      "text": "hôm nay vui quá",
+      "expectedType": "EXPENSE",
+      "expectedAmount": null,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000001f",
+      "expectedAccountId": null
+    },
+    {
+      "id": 109,
+      "group": "tricky",
+      "text": "ok",
+      "expectedType": "EXPENSE",
+      "expectedAmount": null,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000001f",
+      "expectedAccountId": null
+    },
+    {
+      "id": 110,
+      "group": "tricky",
+      "text": "ăn bún 35k với trà đá 5k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 40000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 111,
+      "group": "tricky",
+      "text": "3 ngày trước ăn lẩu 300k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 300000,
+      "expectedDaysOffset": 3,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 112,
+      "group": "tricky",
+      "text": "hôm 15/10 đổ xăng 60k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 60000,
+      "expectedDaysOffset": 3,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000007",
+      "expectedAccountId": null
+    },
+    {
+      "id": 113,
+      "group": "tricky",
+      "text": "tối qua đi nhậu 400k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 400000,
+      "expectedDaysOffset": 1,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000001",
+      "expectedAccountId": null
+    },
+    {
+      "id": 114,
+      "group": "tricky",
+      "text": "sáng nay cf 25k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 25000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000005",
+      "expectedAccountId": null
+    },
+    {
+      "id": 115,
+      "group": "tricky",
+      "text": "1.500.000 tiền học thêm",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 1500000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000000d",
+      "expectedAccountId": null
+    },
+    {
+      "id": 116,
+      "group": "tricky",
+      "text": "mua sữa cho con 450k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 450000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000016",
+      "expectedAccountId": null
+    },
+    {
+      "id": 117,
+      "group": "tricky",
+      "text": "lì xì cháu 200k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 200000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000014",
+      "expectedAccountId": null
+    },
+    {
+      "id": 118,
+      "group": "tricky",
+      "text": "được lì xì 200k",
+      "expectedType": "INCOME",
+      "expectedAmount": 200000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "20000000-0000-4000-8000-00000000000b",
+      "expectedAccountId": null
+    },
+    {
+      "id": 119,
+      "group": "tricky",
+      "text": "chuyển khoản Vietcombank trả tiền nhà 4 triệu",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 4000000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-000000000004",
+      "expectedAccountId": "acc-vcb"
+    },
+    {
+      "id": 120,
+      "group": "tricky",
+      "text": "200k",
+      "expectedType": "EXPENSE",
+      "expectedAmount": 200000,
+      "expectedDaysOffset": 0,
+      "expectedCategoryId": "10000000-0000-4000-8000-00000000001f",
+      "expectedAccountId": null
+    }
+  ]
+}
