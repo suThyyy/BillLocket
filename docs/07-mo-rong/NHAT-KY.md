@@ -504,3 +504,9 @@ Nhận định "tail 5–12 s" trích từ tài liệu được đánh dấu th�
 - **QĐ-48** — Dùng Gemini cho demo và số đo, vì vm-01 chỉ vào được từ mạng nội bộ. Đánh đổi: ảnh hóa đơn được gửi sang Google; phải nói rõ trong báo cáo.
 - **QĐ-49** — Không bật schema rút gọn làm mặc định: giảm token nhưng không nhanh hơn đo được, số món đúng giảm 1.
 - **QĐ-50** — Hóa đơn không phải VND thì bỏ trống số tiền. Trước đó S$4.398 bị đọc thành 439.800 ₫ (có gắn cờ).
+
+## Phase 7 — Báo cáo V3 (07/12)
+
+- `docs/01-bao-cao/BAO-CAO-V3.md/.docx/.pdf`, 43 trang (V2 là 41), giữ format V2. Phần cũ được rút gọn, thêm H15–H20, mục 2.8, 3.5, 4.8; tài liệu tham khảo còn 36 mục, đánh lại số.
+- **QĐ-51** — Bỏ khỏi báo cáo các nguồn chưa kiểm tra được ([41], [47], [48] của bản nháp).
+- Nhánh Backend `feat/mo-rong` đã push. Nhánh App chưa push vì repo công khai và nhánh chứa nhật ký nội bộ; chờ người dùng quyết.

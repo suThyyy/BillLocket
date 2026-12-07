@@ -270,6 +270,7 @@ function cover() {
     L('[Họ tên thành viên 1 – MSSV]', { hl: true }),
     L('[Họ tên thành viên 2 – MSSV]', { hl: true }),
     L('[Họ tên thành viên 3 – MSSV]', { hl: true }),
+    L('[Họ tên thành viên 4 – MSSV]', { hl: true }),
     L('Lớp:', { it: true }),
     L('L03 – Nhóm [số nhóm]', { hl: true }),
     C('Hà Nội, 2026', 28, { before: 720 }),
@@ -313,7 +314,7 @@ while (idx < lines.length) {
     skipUntilHeading = false;
     inOrdered = false;
     children.push(heading(level, text));
-    if (/^MỤC LỤC/.test(text)) { children.push(new TableOfContents('Mục lục', { hyperlink: true, headingStyleRange: '1-3' })); skipUntilHeading = true; }
+    if (/^MỤC LỤC/.test(text)) { children.push(new TableOfContents('Mục lục', { hyperlink: true, headingStyleRange: process.argv.includes('--muc-luc-2') ? '1-2' : '1-3' })); skipUntilHeading = true; }
     else if (/^DANH MỤC HÌNH/.test(text)) { children.push(captionToc('CapHinh')); skipUntilHeading = true; }
     else if (/^DANH MỤC BẢNG/.test(text)) { children.push(captionToc('CapBang')); skipUntilHeading = true; }
     else if (/^DANH MỤC ĐOẠN MÃ/.test(text)) { children.push(captionToc('CapMa')); skipUntilHeading = true; }

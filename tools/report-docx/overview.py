@@ -26,6 +26,10 @@ areas = [
     ('Năng lượng', ['WorkManager, wakelock', 'Vị trí, cảm biến', 'Doze, batch'], 'out', 'Ngoài phạm vi'),
     ('Kích thước ứng dụng', ['R8 shrink', 'App Bundle, ABI', 'Tải tính năng động'], 'part', 'Kết quả phụ của R8'),
 ]
+if '--v3' in sys.argv:
+    areas[4] = (*areas[4][:3], 'Mục 3.4, 3.5')
+    areas[5] = ('Mạng', ['Dữ liệu lưu sẵn, ETag', 'Hủy yêu cầu thừa', 'Giảm dung lượng gửi'], 'focus', 'Mục 3.5')
+    areas[6] = ('Tác vụ nền & năng lượng', ['Thông báo đẩy', 'Doze, đóng băng tiến trình', 'Vị trí, cảm biến'], 'focus', 'Mục 3.5')
 cols, bw, bh, gx, gy = 4, 340, 250, 26, 30
 x0 = (W - cols * bw - (cols - 1) * gx) / 2
 y0 = 20
