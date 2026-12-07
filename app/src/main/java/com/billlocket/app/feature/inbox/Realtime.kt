@@ -79,14 +79,17 @@ class SocialNotifier @Inject constructor(@ApplicationContext private val context
             .setGroup("billlocket.$type")
             .setContentIntent(pending)
             .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(collapseKey, NOTIFICATION_ID, notification) }
     }
 
     private fun ensureChannel(localized: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.getSystemService(NotificationManager::class.java).deleteNotificationChannel(LEGACY_CHANNEL_ID)
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, localized.getString(R.string.social_channel_name), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                NotificationChannel(CHANNEL_ID, localized.getString(R.string.social_channel_name), NotificationManager.IMPORTANCE_HIGH).apply {
+                    enableVibration(true)
                     description = localized.getString(R.string.social_channel_desc)
                 },
             )
@@ -94,7 +97,9 @@ class SocialNotifier @Inject constructor(@ApplicationContext private val context
     }
 
     private companion object {
-        const val CHANNEL_ID = "billlocket_social"
+        // Android never raises the importance of an existing channel, so the heads-up version needs a new id.
+        const val LEGACY_CHANNEL_ID = "billlocket_social"
+        const val CHANNEL_ID = "billlocket_social_v2"
         const val NOTIFICATION_ID = 7001
     }
 }

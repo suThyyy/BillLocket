@@ -488,3 +488,9 @@ Nhận định "tail 5–12 s" trích từ tài liệu được đánh dấu th�
 - Đã xóa các bill do phép đo N4/N5 tạo ra khỏi DB local.
 - **QĐ-46** — Đổi trọng tâm N5 từ "tiết kiệm pin" sang "thông báo có tới được không". Lý do: số đo trái giả thuyết, polling không tốn pin vì bị đóng băng. Không dùng số mAh để so hai chế độ.
 - **Treo:** hủy bill, đăng xuất, đăng ký trên máy (máy đã khóa); eval OCR trên vm-01.
+
+## Phase 6.4 — Hoàn tất chạy thử trên máy (07/12 sáng)
+
+- Đạt trên RMX3370: đăng xuất (server gỡ luôn device token), đăng ký user mới, user mới không thấy bạn bè/bill của người trước, đăng nhập lại, hủy bill.
+- Người dùng không thấy thông báo của phép đo đêm: cả 6 thông báo đã hiện nhưng bị xóa lúc 02:14:04 khi script thử nghiệm `force-stop` app (Android xóa thông báo của app bị buộc dừng). Không phải lỗi app.
+- **QĐ-47** — Nâng kênh thông báo lên IMPORTANCE_HIGH kèm rung, dùng id mới `billlocket_social_v2`. Lý do: kênh cũ không banner, không rung, máy để im lặng thì dễ bỏ lỡ; Android không cho nâng mức của kênh đã tạo.
