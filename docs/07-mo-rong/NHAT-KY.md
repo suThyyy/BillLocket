@@ -494,3 +494,4 @@ Nhận định "tail 5–12 s" trích từ tài liệu được đánh dấu th�
 - Đạt trên RMX3370: đăng xuất (server gỡ luôn device token), đăng ký user mới, user mới không thấy bạn bè/bill của người trước, đăng nhập lại, hủy bill.
 - Người dùng không thấy thông báo của phép đo đêm: cả 6 thông báo đã hiện nhưng bị xóa lúc 02:14:04 khi script thử nghiệm `force-stop` app (Android xóa thông báo của app bị buộc dừng). Không phải lỗi app.
 - **QĐ-47** — Nâng kênh thông báo lên IMPORTANCE_HIGH kèm rung, dùng id mới `billlocket_social_v2`. Lý do: kênh cũ không banner, không rung, máy để im lặng thì dễ bỏ lỡ; Android không cho nâng mức của kênh đã tạo.
+  - Kiểm tra trên RMX3370: kênh mới đã ở mức 4 (banner + rung), nhưng từng thông báo vẫn bị hệ thống xếp mức 3 và không hiện banner; chỉ có biểu tượng trên thanh trạng thái. Chưa xác định nguyên nhân. Khi demo: bật "Biểu ngữ" cho BillLocket trong cài đặt thông báo và tắt chế độ im lặng, rồi thử lại.
