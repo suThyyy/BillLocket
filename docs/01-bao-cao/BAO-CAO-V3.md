@@ -504,7 +504,7 @@ Mỗi chỉ số được đo bằng một công cụ phù hợp và lặp lại
 | Ảnh gửi AI | AiPipelineBenchActivity | 15 lần mỗi chế độ |
 | Danh sách bạn, tìm bạn | Script adb điều khiển giao diện, PerfStats | 12 lần mở; 10 lượt gõ |
 | Nhận thông báo khi tắt màn hình | Script adb, batterystats | 1 phiên 30 phút mỗi chế độ, 5 sự kiện |
-| Đọc hóa đơn | eval_receipts.py, 18 hóa đơn | 2 lượt mỗi cấu hình |
+| Đọc hóa đơn | eval_receipts.py, 18 hóa đơn và 8 ảnh khác | 2 lượt mỗi cấu hình |
 
 Trên máy thật, nhóm giữ pin trên 50%, đóng ứng dụng nền và cài lại sạch trước mỗi cấu hình. Khởi động lạnh được đo qua các cấu hình lũy tiến: A0 là bản gốc; A1 thêm các tối ưu dữ liệu; A2a thêm R8; A2 thêm khởi tạo trì hoãn; A3 thêm Baseline Profile.
 
@@ -629,6 +629,8 @@ Việc đọc hóa đơn được đo với mô hình gemini-3.5-flash-lite trê
 
 Trường hợp sai là một hóa đơn có thuế VAT 100%: mô hình lấy tổng trước thuế và hệ thống đã gắn cờ. Rút gọn đầu ra giảm 12,6% số token nhưng không nhanh hơn đo được, nên nhóm giữ cấu hình đầy đủ. Mỗi cấu hình gọi 36 lần, trong đó 2 và 5 lần không được trả lời do giới hạn của gói miễn phí; mỗi hóa đơn đều có ít nhất một lần được trả lời.
 
+Nhóm thử thêm 8 ảnh khác, mỗi ảnh hai lần. Với 6 ảnh đồ ăn, đồ uống, mô hình gợi ý danh mục và ghi chú như "Bún bò", "Bánh giò" và để trống số tiền ở cả 12 lần gọi. Với 2 ảnh chuyển khoản đã che thông tin cá nhân, số tiền đúng cả 4 lần.
+
 Với nhập nhanh, bộ 100 câu đầu tiên do chính người viết quy tắc soạn cho kết quả đúng 100%, không đủ khách quan. Nhóm lập bộ 120 câu khác, soạn mà không xem mã quy tắc. Trên bộ này, 95 câu (79,2%) được xử lý ngay trên máy, số tiền đúng 95/95, danh mục đúng 86/95 (90,5%). Sau khi sửa hai lỗi về ngày cụ thể và từ hai chiều, tỷ lệ xử lý trên máy còn 76,7% và loại thu chi đúng 92/92; số sau khi sửa chỉ để tham khảo vì nhóm đã xem bộ câu này.
 
 #### 4.8.2. Danh sách bạn và tìm bạn
@@ -677,7 +679,7 @@ Kết quả khác với dự đoán ban đầu. Trên máy này polling không t
 * Các phép đo luồng chụp có số lượt ít, thao tác bấm chạy qua adb thay cho người dùng, máy đặt úp nên ảnh tối và lấy nét lâu hơn khi chụp ngoài trời.
 * Dung lượng ảnh chưa được đo thật vì bộ dữ liệu dùng liên kết cứng tới 12 ảnh mẫu. Theo ước tính khoảng 1 MB mỗi ảnh, bộ D3 cần khoảng 30 GB, tức bộ nhớ trong có thể đầy trước khi truy vấn trở nên chậm.
 * Sau R8, APK còn khoảng 47 MiB, chủ yếu là thư viện native của ML Kit và CameraX. Phần mở rộng làm APK tăng thêm 0,9%.
-* Phần kết nối và AI đo với máy chủ trên cùng máy tính và mạng giả lập; mỗi chế độ thông báo mới có một phiên đo. Bộ hóa đơn nhỏ, chưa có ảnh không phải hóa đơn để kiểm tra trường hợp AI tự đưa ra số tiền. Ảnh được gửi sang dịch vụ của Google nên người dùng phải chủ động bật chức năng này.
+* Phần kết nối và AI đo với máy chủ trên cùng máy tính và mạng giả lập; mỗi chế độ thông báo mới có một phiên đo. Bộ ảnh thử AI còn nhỏ, gồm 18 hóa đơn và 8 ảnh khác. Ảnh được gửi sang dịch vụ của Google nên người dùng phải chủ động bật chức năng này.
 
 ### 4.10. Kết luận chương
 

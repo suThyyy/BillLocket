@@ -510,3 +510,4 @@ Nhận định "tail 5–12 s" trích từ tài liệu được đánh dấu th�
 - `docs/01-bao-cao/BAO-CAO-V3.md/.docx/.pdf`, 43 trang (V2 là 41), giữ format V2. Phần cũ được rút gọn, thêm H15–H20, mục 2.8, 3.5, 4.8; tài liệu tham khảo còn 36 mục, đánh lại số.
 - **QĐ-51** — Bỏ khỏi báo cáo các nguồn chưa kiểm tra được ([41], [47], [48] của bản nháp).
 - Nhánh Backend `feat/mo-rong` đã push. Nhánh App chưa push vì repo công khai và nhánh chứa nhật ký nội bộ; chờ người dùng quyết.
+- Thử 8 ảnh khác với Gemini, 2 lượt: 6 ảnh đồ ăn/đồ uống để trống số tiền 12/12 lần; 2 ảnh chuyển khoản (đã che tên, số tài khoản) đúng số tiền 4/4 lần. Đã đưa vào V3 mục 4.8.1.
