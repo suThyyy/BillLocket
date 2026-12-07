@@ -239,9 +239,9 @@ Tín hiệu GPS suy hao mạnh khi ở trong nhà, nên điện thoại thườn
 
 ### 2.8. Đồng bộ qua mạng, thông báo và ảnh cho AI
 
-Với dữ liệu ít thay đổi như danh sách bạn, cách tải lại toàn bộ mỗi lần mở màn bắt người dùng chờ đủ một vòng mạng. Chiến lược stale-while-revalidate hiển thị ngay dữ liệu đã lưu rồi làm mới ở nền [23]. Yêu cầu có điều kiện giảm tiếp lượng dữ liệu: máy chủ trả kèm mã phiên bản ETag, lần sau ứng dụng gửi lại mã này trong If-None-Match; nếu dữ liệu chưa đổi, máy chủ trả 304 với thân rỗng [24]. Khi đó thời gian đến lúc hiển thị chỉ còn là thời gian đọc cơ sở dữ liệu cục bộ:
+Với dữ liệu ít thay đổi như danh sách bạn, cách tải lại toàn bộ mỗi lần mở màn bắt người dùng chờ đủ một vòng mạng. Chiến lược stale-while-revalidate hiển thị ngay dữ liệu đã lưu rồi làm mới ở nền [23]. Yêu cầu có điều kiện giảm tiếp lượng dữ liệu: máy chủ trả kèm mã phiên bản ETag, lần sau ứng dụng gửi lại mã này trong If-None-Match; nếu dữ liệu chưa đổi, máy chủ trả 304 với thân rỗng [24]. Cách tải lại toàn bộ phải chờ đủ các thành phần trong (2.10), còn khi hiển thị từ dữ liệu đã lưu thì chỉ còn thời gian đọc cơ sở dữ liệu cục bộ:
 
-$$\text{TTFD}_{\text{full}} = T_{\text{RTT}} + T_{\text{server}} + T_{\text{download}} + T_{\text{DB}} \qquad \text{TTFD}_{\text{SWR}} = T_{\text{DB}} \qquad (2.10)$$
+$$\text{TTFD}_{\text{full}} = T_{\text{RTT}} + T_{\text{server}} + T_{\text{download}} + T_{\text{DB}} \qquad (2.10)$$
 
 Để biết có sự kiện mới, ứng dụng có thể hỏi định kỳ (polling) hoặc chờ máy chủ đẩy thông báo. Về lý thuyết, polling tốn pin vì sau mỗi gói tin nhỏ, sóng di động còn giữ ở mức công suất cao thêm một khoảng thời gian [25]. Ngoài ra Android giới hạn tác vụ nền bằng Doze và App Standby [26], một số hãng còn đóng băng tiến trình nền sớm hơn. FCM dùng một kết nối chung do Google Play Services duy trì, tin ưu tiên cao có thể đánh thức ứng dụng trong thời gian ngắn [27].
 
