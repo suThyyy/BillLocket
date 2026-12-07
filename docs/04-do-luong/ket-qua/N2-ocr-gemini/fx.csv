@@ -1,0 +1,3 @@
+config_name,run,file,status,image_bytes,expected_amount,amount,amount_source,amount_exact,needs_review,silent_wrong,false_amount,expected_category,category_id,category_ok,expected_item_count,item_count_got,item_count_ok,items_net_sum,items_sum_match,discounts_count,surcharges_count,warnings,note,latency_ms,client_latency_ms,read_ms,preprocess_ms,queue_ms,upstream_ms,parse_ms,prompt_tokens,completion_tokens,cache,replay
+ngoai-te,1,08.jpg,200,337990,,439800,printed,,True,False,True,,,,,2,,,,0,1,"CURRENCY_NOT_VND,LINE_MISMATCH",iPhone 11 Pro,2045,2102.5,0.0,29.5,0.1,2013.9,0.1,1735,290,,
+ngoai-te,1,22.webp,200,4091072,,84454,printed,,True,False,True,,,,,3,,,,0,1,CURRENCY_NOT_VND,Bữa tối Man Wah,2388,2429.6,0.8,155.7,0.1,2229.6,0.1,1738,316,,

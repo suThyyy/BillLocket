@@ -495,3 +495,12 @@ Nhận định "tail 5–12 s" trích từ tài liệu được đánh dấu th�
 - Người dùng không thấy thông báo của phép đo đêm: cả 6 thông báo đã hiện nhưng bị xóa lúc 02:14:04 khi script thử nghiệm `force-stop` app (Android xóa thông báo của app bị buộc dừng). Không phải lỗi app.
 - **QĐ-47** — Nâng kênh thông báo lên IMPORTANCE_HIGH kèm rung, dùng id mới `billlocket_social_v2`. Lý do: kênh cũ không banner, không rung, máy để im lặng thì dễ bỏ lỡ; Android không cho nâng mức của kênh đã tạo.
   - Kiểm tra trên RMX3370: kênh mới đã ở mức 4 (banner + rung), nhưng từng thông báo vẫn bị hệ thống xếp mức 3 và không hiện banner; chỉ có biểu tượng trên thanh trạng thái. Chưa xác định nguyên nhân. Khi demo: bật "Biểu ngữ" cho BillLocket trong cài đặt thông báo và tắt chế độ im lặng, rồi thử lại.
+
+## Phase 6.5 — Chuyển OCR sang Gemini và đo (07/12 sáng)
+
+- Thêm `AI_UPSTREAM_PROVIDER=gemini` cạnh `vllm` (ai@67d880b và commit sau), tự thử lại 429/500/503 tối đa 2 lần, script `scripts/run-gemini.ps1`. Phần Qwen/vm-01 giữ nguyên và vẫn là mặc định.
+- Bộ ảnh: 22 file người dùng gom, chủ yếu từ Internet; bỏ 1 file trùng và 1 ảnh cùng hóa đơn; còn 18 VND + 2 ngoại tệ. Đáp án do LEAD đọc từ ảnh trước khi chạy model, chờ người dùng dò lại.
+- Kết quả 2 lượt xen kẽ: 17/18 đúng tổng tiền ở cả hai cấu hình, `silent_wrong = 0`; token 627→548; trung vị 2.096 và 2.133 ms.
+- **QĐ-48** — Dùng Gemini cho demo và số đo, vì vm-01 chỉ vào được từ mạng nội bộ. Đánh đổi: ảnh hóa đơn được gửi sang Google; phải nói rõ trong báo cáo.
+- **QĐ-49** — Không bật schema rút gọn làm mặc định: giảm token nhưng không nhanh hơn đo được, số món đúng giảm 1.
+- **QĐ-50** — Hóa đơn không phải VND thì bỏ trống số tiền. Trước đó S$4.398 bị đọc thành 439.800 ₫ (có gắn cờ).

@@ -354,19 +354,20 @@ Các bài đo Giai đoạn 2 chạy trên chính realme RMX3370 của Giai đo�
 | Thời gian truyền ở 1,5 Mbps (ms) — *tính từ dung lượng, không phải đo* | 2.203 | 1.254 | 682 | −43,1% |
 | Số lần giải mã ML Kit khi AI server bật | 1 (chạy song song) | 0 (chỉ fallback) | 0 (chỉ fallback) | −100% |
 
-**N2 — OCR trên `vm-01` và cache đĩa.** Đợt thử sơ bộ cũ (10 ảnh trên `qwen35-27b`, ghi trong `billlocket-ai-service/README.md`) mất ~5–6 s cho ảnh thường, ~16 s cho hóa đơn ngắn và ~29 s cho hóa đơn 12 món; số này chỉ mang tính tham khảo ban đầu. Số chính thức chạy bằng `scripts/eval_receipts.py` trên ≥ 30 ảnh thật tại `vm-01` (`qwen38-27b`) và đo cache đĩa qua `force-stop`.
+**N2 — OCR.** Máy chủ GPU `vm-01` không truy cập được từ môi trường demo, nên dịch vụ AI được bổ sung lựa chọn gọi Gemini (`AI_UPSTREAM_PROVIDER=gemini`), giữ nguyên bước tự tính lại tổng tiền. Phép đo dùng `gemini-3.5-flash-lite` (gói miễn phí) trên 18 hóa đơn VND khác nhau, hai lượt xen kẽ cho mỗi cấu hình (36 lần gọi). Ảnh chủ yếu lấy từ Internet, không phải nhóm tự chụp; đáp án ghi trước khi chạy model.
 
-*Bảng 4.11. Phân rã độ trễ theo chặng và chất lượng OCR (N2, ≥ 30 ảnh trên `vm-01`)*
+*Bảng 4.11. Chất lượng và độ trễ OCR với Gemini (N2, 18 hóa đơn)*
 
-| Chỉ số | CŨ (`receipt_v3`, re-encode) | MỚI (`receipt_v4` + `AI_SKIP_REENCODE`) | MỚI + Cache đĩa (`DISK_HIT`) | Thay đổi |
-| --- | --- | --- | --- | --- |
-| `prepareUpload` + upload 3G (ms) | `[CHỜ ĐO: p50 / p95]` | `[CHỜ ĐO: p50 / p95]` | `[CHỜ ĐO: ~0 ms, 0 request]` | `[CHỜ ĐO: %]` |
-| Server `read` + `preprocess` (ms) | `[CHỜ ĐO: p50 / p95]` | `[CHỜ ĐO: p50 / p95]` | 0 | `[CHỜ ĐO: %]` |
-| Server `queue` + `upstream` + `parse` (ms) | `[CHỜ ĐO: p50 / p95]` | `[CHỜ ĐO: p50 / p95]` | 0 | `[CHỜ ĐO: %]` |
-| Tổng độ trễ đầu-cuối (ms) | `[CHỜ ĐO: p50 / p95]` | `[CHỜ ĐO: p50 / p95]` | `[CHỜ ĐO: qua force-stop]` | `[CHỜ ĐO: %]` |
-| `completion_tokens` (p50 / p95) | `[CHỜ ĐO]` | `[CHỜ ĐO]` | 0 | `[CHỜ ĐO: %]` |
-| `exact_amount` / `item_count` / `items_sum_match` | `[CHỜ ĐO: %]` | `[CHỜ ĐO: %]` | Giống lần gốc | `[CHỜ ĐO]` |
-| `silent_wrong` | `[CHỜ ĐO]` | `[CHỜ ĐO: yêu cầu = 0]` | 0 | — |
+| Chỉ số | CŨ (khóa JSON dài, luôn nén lại) | MỚI (khóa ngắn, bỏ nén lại) | Thay đổi |
+| --- | --- | --- | --- |
+| Hóa đơn đúng tổng tiền | 17/18 | 17/18 | 0 |
+| Sai mà không gắn cờ cần xem lại (`silent_wrong`) | 0 | 0 | 0 |
+| Đúng số món (16 hóa đơn có nhãn) | 15/16 | 14/16 | −1 |
+| `completion_tokens` trung bình mỗi ảnh | 627 | 548 | −12,6% |
+| Độ trễ phía dịch vụ, trung vị / p95 (ms) | 2.096 / 5.006 | 2.133 / 3.936 | Không cải thiện trung vị |
+| Lần gọi không được trả lời (429/503 sau 2 lần thử lại) | 2/36 | 5/36 | Do hạn mức gói miễn phí |
+
+Rút gọn khóa JSON giảm 12,6% token nhưng **không làm nhanh hơn một cách đo được**, nên cấu hình CŨ vẫn là mặc định. Ca sai duy nhất là hóa đơn có VAT 100%: model lấy tổng trước thuế, và hệ thống đã gắn cờ cần xem lại. Hai hóa đơn ngoại tệ ban đầu bị điền nhầm thành VND (có gắn cờ); dịch vụ đã được sửa để bỏ trống số tiền. Chưa đo tỷ lệ bịa số tiền trên ảnh không phải hóa đơn vì chưa có ảnh loại này.
 
 **N2 — Quick Entry ưu tiên quy tắc (đã có số liệu thật).** Kết quả đánh giá từ `QuickEntryRuleFirstHoldoutTest` (120 câu độc lập) và `QuickEntryRuleFirstEvaluationTest` (100 câu hồi quy) trình bày ở Bảng 4.12 và 4.13. Theo QĐ-27 và QĐ-30, **v1 trên bộ held-out 120 câu là số chính thức**, còn v2 là bản sau khi sửa 2 lỗi an toàn.
 
@@ -493,7 +494,7 @@ Giới hạn: mỗi chế độ một phiên hợp lệ 30 phút; một phiên p
 
 ## KẾT LUẬN (bổ sung cho Giai đoạn 2)
 
-Giai đoạn 2 mở rộng BillLocket thành hệ thống offline-first ba thành phần có kết nối và AI, lấp đầy hai mảng **Mạng** và **Năng lượng** còn bỏ ngỏ ở V2, giữ nguyên nguyên tắc bật/tắt `PerfFlags` trên cùng một APK (`+455.941 B`, chỉ `+0,92%`) với **688 kiểm thử tự động pass**. Các kết quả đã xác nhận gồm: phát hiện bẫy EF `StartsWith` và chuyển SQL Server sang `Index Seek` (giảm logical reads **−99,3% đến −99,9%** ở 100.007 user); chứng minh hiệu ứng "học tủ" và đạt **79,2% bypass, `silent_wrong = 0`** trên bộ Quick Entry độc lập 120 câu (v1 chính thức); sửa lỗi Pillow giữ JPEG comment; xác nhận 20 request `401` chỉ gọi đúng 1 lần `/auth/refresh` và `Idempotency-Key` chống tạo trùng tuyệt đối. Trên RMX3370: N1 giảm thời gian xử lý ảnh 46,9% và đỉnh native heap 71,5%; N3 giảm TTFD trên 3G giả lập từ 538,5 xuống 29 ms và không tải lại thân dữ liệu khi không đổi; N6 giảm 9 xuống 1 request khi gõ nhanh (9 xuống 7 khi gõ chậm); N5 đưa số thông báo nhận được khi tắt màn hình từ 0/5 lên 5/5. N2 phía OCR: `[CHỜ ĐO: eval trên vm-01]`.
+Giai đoạn 2 mở rộng BillLocket thành hệ thống offline-first ba thành phần có kết nối và AI, lấp đầy hai mảng **Mạng** và **Năng lượng** còn bỏ ngỏ ở V2, giữ nguyên nguyên tắc bật/tắt `PerfFlags` trên cùng một APK (`+455.941 B`, chỉ `+0,92%`) với **688 kiểm thử tự động pass**. Các kết quả đã xác nhận gồm: phát hiện bẫy EF `StartsWith` và chuyển SQL Server sang `Index Seek` (giảm logical reads **−99,3% đến −99,9%** ở 100.007 user); chứng minh hiệu ứng "học tủ" và đạt **79,2% bypass, `silent_wrong = 0`** trên bộ Quick Entry độc lập 120 câu (v1 chính thức); sửa lỗi Pillow giữ JPEG comment; xác nhận 20 request `401` chỉ gọi đúng 1 lần `/auth/refresh` và `Idempotency-Key` chống tạo trùng tuyệt đối. Trên RMX3370: N1 giảm thời gian xử lý ảnh 46,9% và đỉnh native heap 71,5%; N3 giảm TTFD trên 3G giả lập từ 538,5 xuống 29 ms và không tải lại thân dữ liệu khi không đổi; N6 giảm 9 xuống 1 request khi gõ nhanh (9 xuống 7 khi gõ chậm); N5 đưa số thông báo nhận được khi tắt màn hình từ 0/5 lên 5/5. N2 đạt 17/18 hóa đơn đúng tổng tiền với Gemini, không có ca sai nào không được gắn cờ.
 
 **Hướng phát triển tiếp theo:** hoàn thiện `sync_outbox` + Optimistic UI phía app cho N4; nối `items`/`discounts`/`surcharges` sang chia hóa đơn theo món (B3) bằng Largest Remainder có trọng số; chuyển sang Firebase Installation ID, WorkManager expedited cho FCM và chỉ mục phủ `INCLUDE` cho tìm kiếm người dùng.
 
